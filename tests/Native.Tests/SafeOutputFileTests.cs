@@ -173,6 +173,15 @@ public class SafeOutputFileTests
         }
 
         await p.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(30));
+
+        // The OS deletes a delete-pending file when its LAST handle closes; a scanner (e.g. Defender)
+        // can hold one for a moment, during which the file is listed but cannot be opened. It must be
+        // gone shortly after, with nothing left behind.
+        for (var i = 0; i < 50 && dir.AllFiles().Length > 0; i++)
+        {
+            await Task.Delay(100);
+        }
+
         Assert.Empty(dir.AllFiles());
     }
 }

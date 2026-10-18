@@ -140,3 +140,31 @@ public class SandboxCpuBudgetTests
         Assert.Equal(SandboxExit.CpuLimit, p.Classify());
     }
 }
+
+public class SandboxStartFailureTests
+{
+    [Fact]
+    public void Failed_job_assignment_never_leaves_a_suspended_child_behind()
+    {
+        uint pid = 0;
+        Assert.Throws<System.ComponentModel.Win32Exception>(() => SandboxedProcess.Start(
+            SandboxTests.Container(), SandboxTests.Helper, ["spin"], SandboxLimits.Default, failJobAssignmentForTest: true, onCreatedForTest: id => pid = id));
+        Assert.NotEqual(0u, pid);
+
+        // The suspended child must be gone (it was never in the job, so it has to be terminated directly).
+        System.Diagnostics.Process? child = null;
+        try
+        {
+            child = System.Diagnostics.Process.GetProcessById((int)pid);
+        }
+        catch (ArgumentException)
+        {
+            return; // already gone
+        }
+
+        using (child)
+        {
+            Assert.True(child.WaitForExit(5000), "suspended child leaked");
+        }
+    }
+}

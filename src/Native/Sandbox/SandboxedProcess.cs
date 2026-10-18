@@ -63,7 +63,11 @@ public sealed unsafe class SandboxedProcess : IDisposable
     /// <summary>Read side of the child's stdout. Treat everything read from here as untrusted.</summary>
     public Stream StandardOutput { get; }
 
-    public static SandboxedProcess Start(AppContainerProfile container, string exePath, IReadOnlyList<string> arguments, SandboxLimits limits)
+    public static SandboxedProcess Start(AppContainerProfile container, string exePath, IReadOnlyList<string> arguments, SandboxLimits limits) =>
+        Start(container, exePath, arguments, limits, failJobAssignmentForTest: false, onCreatedForTest: null);
+
+    /// <summary>Test seam: optionally force the job assignment to fail and report the child's PID.</summary>
+    internal static SandboxedProcess Start(AppContainerProfile container, string exePath, IReadOnlyList<string> arguments, SandboxLimits limits, bool failJobAssignmentForTest, Action<uint>? onCreatedForTest)
     {
         ArgumentNullException.ThrowIfNull(container);
         ArgumentException.ThrowIfNullOrEmpty(exePath);
@@ -83,6 +87,7 @@ public sealed unsafe class SandboxedProcess : IDisposable
         var port = AssociateCompletionPort(job);
         PROCESS_INFORMATION pi = default;
         nint attributes = 0;
+        var assigned = false;
         try
         {
             nint size = 0;
@@ -136,14 +141,20 @@ public sealed unsafe class SandboxedProcess : IDisposable
             }
 
             var process = new SafeProcessHandle2(pi.hProcess);
-            if (!AssignProcessToJobObject(job, pi.hProcess))
+            onCreatedForTest?.Invoke(pi.dwProcessId);
+            if (failJobAssignmentForTest || !AssignProcessToJobObject(job, pi.hProcess))
             {
-                var error = Marshal.GetLastPInvokeError();
-                TerminateJobObject(job, 1);
+                var error = failJobAssignmentForTest ? 5 : Marshal.GetLastPInvokeError();
+
+                // The child is NOT in the job, so closing the job would not kill it: it would stay
+                // suspended forever. Terminate it directly.
+                TerminateProcess(pi.hProcess, 1);
                 process.Dispose();
+                pi.hProcess = 0;
                 throw new Win32Exception(error);
             }
 
+            assigned = true;
             ResumeThread(pi.hThread);
             CloseHandle(pi.hThread);
             pi.hThread = 0;
@@ -158,7 +169,12 @@ public sealed unsafe class SandboxedProcess : IDisposable
         }
         catch
         {
-            job.Dispose(); // kill-on-close takes the child with it
+            if (pi.hProcess != 0 && !assigned)
+            {
+                TerminateProcess(pi.hProcess, 1);
+            }
+
+            job.Dispose(); // kill-on-close takes an assigned child with it
             port.Dispose();
             parentStdin.Dispose();
             parentStdout.Dispose();
