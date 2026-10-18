@@ -303,14 +303,33 @@ public sealed class ImageConverter : IConverter
     private static void RemoveLocation(MagickImage image)
     {
         var exif = image.GetExifProfile();
-        if (exif is not null && GpsTags.Value.Any(t => exif.Values.Any(v => v.Tag == t)))
+        if (exif is not null)
         {
-            foreach (var tag in GpsTags.Value)
+            // Named GPS tags, plus GPS tags Magick.NET has no name for (it shows them as their number,
+            // e.g. "31" = GPSHPositioningError on iPhone HEIC). GPS tag ids are 0x00-0x1F; every
+            // non-GPS EXIF tag in that range has a name, so an unnamed tag there is GPS.
+            // (ExifProfile.Parts / AllowedIfds were tested and do NOT drop the GPS section on write.)
+            var unnamedGps = exif.Values
+                .Where(v => int.TryParse(v.Tag.ToString(), out var id) && id is >= 0 and <= 0x1F)
+                .Select(v => v.Tag)
+                .ToList();
+            var named = GpsTags.Value.Where(t => exif.Values.Any(v => v.Tag == t)).ToList();
+            if (named.Count + unnamedGps.Count > 0)
             {
-                exif.RemoveValue(tag);
-            }
+                foreach (var tag in named.Concat(unnamedGps))
+                {
+                    exif.RemoveValue(tag);
+                }
 
-            image.SetProfile(exif);
+                image.SetProfile(exif);
+            }
+        }
+
+        // ImageMagick also keeps EXIF values as image properties ("exif:GPSLatitude", ...) and writes
+        // them into PNG text chunks: remove those too (found with real iPhone HEIC -> PNG).
+        foreach (var name in image.AttributeNames.Where(n => n.StartsWith("exif:GPS", StringComparison.OrdinalIgnoreCase)).ToList())
+        {
+            image.RemoveAttribute(name);
         }
 
         var xmp = image.GetProfile("xmp");

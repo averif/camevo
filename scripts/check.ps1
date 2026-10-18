@@ -21,7 +21,18 @@ $artifacts = Join-Path $root 'artifacts/check'
 Step 'restore' { dotnet restore WheelConvt.sln }
 Step 'build' { dotnet build WheelConvt.sln -c Release --artifacts-path $artifacts }
 Step 'format' { dotnet format WheelConvt.sln --verify-no-changes --no-restore }
-Step 'test' { dotnet test WheelConvt.sln --no-build -c Release --artifacts-path $artifacts --filter 'Category!=Performance' }
+Step 'test' { dotnet test WheelConvt.sln --no-build -c Release --artifacts-path $artifacts --filter 'Category!=Performance&Category!=LocalFixtures' }
+
+# Tests on local-only fixtures (license unknown, never committed; docs/LOCAL_FIXTURES.md).
+# They run whenever the files are present; otherwise the skip is printed, never silent.
+$localHeic = Get-ChildItem (Join-Path $root 'fixtures-local/heic') -Filter *.heic -ErrorAction SilentlyContinue
+if ($localHeic) {
+    Step 'local fixtures (HEIC)' { dotnet test tests/Engines.Images.Tests --no-build -c Release --artifacts-path $artifacts --filter 'Category=LocalFixtures' }
+    Step 'local fixtures (HEIC, sandboxed worker)' { dotnet test tests/Integration.Tests --no-build -c Release --artifacts-path $artifacts --filter 'Category=LocalFixtures' }
+}
+else {
+    Write-Host '==> local fixtures: SKIPPED (no files in fixtures-local/heic; see docs/LOCAL_FIXTURES.md)' -ForegroundColor Yellow
+}
 
 # Timing tests run alone afterwards: in the parallel run above they compete for CPU with the
 # sandbox and UI tests and measure contention instead of the conversion.

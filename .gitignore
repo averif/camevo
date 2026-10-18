@@ -7,3 +7,6 @@ TestResults/
 .vs/
 .idea/
 *.swp
+
+# Local-only test fixtures with unknown or restrictive licenses. Never commit.
+fixtures-local/

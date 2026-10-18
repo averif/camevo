@@ -97,6 +97,30 @@ handling was already correct, and so was the HEIC/AVIF container (`irot`) path. 
 unchanged, so XMP-aware viewers rotated the already-upright output again. Now every EXIF and XMP
 orientation record is reset to 1 after rotating. With the fix disabled, 27 of the new tests fail.
 
+### HEIC input with real iPhone-style files (AC1, previously open)
+
+Three real HEIC files (4032×3024 HEVC grids, `irot` + EXIF orientation, Display P3) are kept
+**local-only** in `fixtures-local/heic/` because their license is unknown (git-ignored; source
+recorded in `docs/LOCAL_FIXTURES.md`). `check.ps1` runs their tests whenever the files are present
+and prints a visible SKIPPED line otherwise (e.g. CI). 23 tests cover all 3 files × 6 outputs:
+independent decode of every output (libvips / PdfPig), upright 3024×4032 (from libvips' independent
+read of the HEIC header), no rotation metadata, untagged sRGB, no GPS, P3→sRGB matching libvips +
+LittleCMS within 3 levels at 25 points, and one run through the sandboxed worker. **No independent
+HEVC pixel decoder exists on this PC**, so content-upright (not 180°) and natural colour are manual
+checks (section H).
+
+**Two privacy bugs found with these files, now fixed (with committed regression tests):**
+1. iPhone's `GPSHPositioningError` tag (unknown to Magick.NET) survived GPS removal in JPG/WebP.
+   Unnamed tags in the GPS id range are now removed too. (Magick.NET's `ExifProfile.Parts` and
+   `AllowedIfds` were tested and do *not* drop the GPS section; not used.)
+2. ImageMagick copies EXIF values (including GPS) into **PNG text chunks** (`exif:GPSLatitude`, …),
+   so location survived in every PNG output. These properties are now removed with the GPS data. It
+   affected any GPS photo → PNG, not only HEIC; the new test fails without the fix.
+
+Also: a near-full system drive (0.3 GB free) made the 100 MP test fail as "out of memory", because
+ImageMagick's disk-backed pixel cache had no room. Not a code bug; ~3.5 GB of regenerable build
+output was cleared.
+
 ## What you need to do
 
 1. Run [PHASE1_MANUAL_CHECKS.md](PHASE1_MANUAL_CHECKS.md): sections M, R, S, A on your PC, then I and E

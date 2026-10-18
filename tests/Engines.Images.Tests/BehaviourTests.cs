@@ -133,6 +133,19 @@ public class BehaviourTests
     }
 
     [Fact]
+    public async Task Gps_is_removed_from_every_output_format_including_png_text_chunks()
+    {
+        // Regression: ImageMagick writes EXIF values as PNG text chunks ("exif:GPSLatitude"), which
+        // survived EXIF-only cleaning. Checks every field libvips can see, not just EXIF.
+        foreach (var to in new[] { ImageFormat.Png, ImageFormat.WebP, ImageFormat.Tiff, ImageFormat.Avif })
+        {
+            var (output, _) = await Engine.ConvertAsync(JpegWithGps(), ImageFormat.Jpeg, to);
+            var fields = Decode(output).GetFields();
+            Assert.DoesNotContain(fields, f => f.Contains("GPS", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
     public async Task Gps_is_kept_when_the_setting_is_off()
     {
         var options = ConversionOptions.Default with { RemoveLocation = false };

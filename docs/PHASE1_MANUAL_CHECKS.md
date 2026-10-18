@@ -57,6 +57,24 @@ Mark each row **Pass / Fail / Untested** with a short note.
 | R8 | SVG (e.g. a logo) → PNG | 2048 px on the long side; looks right |
 | R9 | Partially downloaded file (cancel a download half-way) | "This file is incomplete…" |
 
+## H. Real HEIC files (by eye: what the automated tests can't prove)
+
+The automated tests already prove that, for the three files in `fixtures-local/heic`, every output
+format decodes, is 3024×4032 (portrait), carries no rotation or GPS, is untagged sRGB, and matches
+an independent P3→sRGB conversion. They can't prove the picture isn't **upside down** (same size)
+and can't look at it, because no independent HEVC decoder is available on this PC.
+
+Convert each of `classic-car.heic`, `old-safe-wall.heic` and `greyhounds-looking-for-a-table.heic`
+to **JPG** and **PNG** with the wheel, then open them in Photos:
+
+| # | Check | Expected |
+|---|---|---|
+| H1 | Classic car | Upright (portrait), car the right way up, not mirrored |
+| H2 | Old safe in the wall | Upright, any lettering readable (not mirrored) |
+| H3 | Greyhounds | Upright: dogs' heads up, table level (this one is stored rotated the other way, `irot` 90°) |
+| H4 | Colours of all three vs. the same photo on a phone or on heic.digital | Natural, not washed out or oversaturated |
+| H5 | Properties → Details of each output | No GPS / location section |
+
 ## S. Settings and tray
 
 | # | Check | Expected |

@@ -300,3 +300,29 @@ public sealed class OfflineTests : IDisposable
         Assert.False(_accept.IsCompleted, "a conversion opened a network connection");
     }
 }
+
+/// <summary>A real iPhone-style HEIC through the sandboxed worker (local-only fixtures; see
+/// docs/LOCAL_FIXTURES.md). Proves libheif/libde265 work inside the AppContainer.</summary>
+[Trait("Category", "LocalFixtures")]
+public class HeicWorkerTests
+{
+    [Fact]
+    public async Task Real_heic_converts_through_the_sandboxed_worker()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "WheelConvt.sln")))
+        {
+            dir = dir.Parent;
+        }
+
+        var files = Directory.GetFiles(Path.Combine(dir!.FullName, "fixtures-local", "heic"), "*.heic");
+        Assert.NotEmpty(files);
+        using var pool = Workers.Pool();
+        foreach (var f in files)
+        {
+            var (jpg, _) = await Workers.RunAsync(pool, File.ReadAllBytes(f), ImageFormat.Heic, ImageFormat.Jpeg);
+            var img = Fixtures.Decode(jpg);
+            Assert.True(img.Height > img.Width, $"{Path.GetFileName(f)}: expected portrait, got {img.Width}x{img.Height}");
+        }
+    }
+}
