@@ -1,0 +1,67 @@
+# CLAUDE.md — rules for working in this repo
+
+Read SPEC.md first, every session. SPEC.md says what we build; this file says how you must work.
+
+## Current status
+- **Phase 0 (interaction spike) → Phase 1 (image converter) only.** Everything else in SPEC.md is a later phase. Do not implement, scaffold, or add dependencies for later phases. If I ask for something outside the current phase, remind me and ask for confirmation.
+
+## Stack
+C# on .NET 8. WPF for UI. Core and Engines target `net8.0` (cross-platform); Native and App target `net8.0-windows`. Tests: xUnit; FlaUI for UI tests; golden-file/fixture tests for conversions. CI: GitHub Actions (`windows-latest` for the full build, plus a cross-platform job for Core/Engines).
+
+## Environment honesty
+- WPF and Win32 code can only be built and run on **Windows**. If you are not on Windows, say so, work only on Core/Engines/tests, and clearly mark any Native/App code as **unbuilt and untested**. Never claim UI or hook behavior works unless it was actually run.
+- You cannot see the screen or feel drag behavior. For anything interactive, give me a manual test checklist and wait for my results.
+
+## Commands (create these early and keep them working)
+- `dotnet build`, `dotnet test`
+- `dotnet format --verify-no-changes`
+- `dotnet publish -c Release -r win-x64 --self-contained` (and `win-arm64`)
+- `./scripts/check.ps1` runs build, format check, tests, and the license check; it must pass before any commit.
+
+## Non-negotiable rules
+1. **Never touch the user's original files.** Read-only on inputs. Write outputs to a temp file, then rename. Never overwrite; number collisions. Undo moves outputs to the Recycle Bin.
+2. **Inputs are hostile.** Detect formats by magic bytes. Decode in the worker process with time and memory limits. Validate dimensions before allocating. Disable dangerous ImageMagick coders via `policy.xml` if ImageMagick is used. SVG rasterization must not load external resources.
+3. **Stay offline.** No network calls in conversion code, ever. The only permitted network use is the update check (user-disableable) and, in a later phase, license validation. Add and maintain the test that proves conversions make no network connections.
+4. **Privacy in logs and crash reports.** Never log file names, paths, or contents by default. Crash reporting is opt-in. Never send anything derived from user files anywhere.
+5. **Native code discipline.** All Win32 / P/Invoke code lives in `Native` behind interfaces. Hook callbacks must return in well under a millisecond or two: copy minimal data, hand off to a queue, and return. Never block, allocate heavily, or call into UI from a hook callback. Always unhook on exit and on unhandled exceptions. Never leave an invisible overlay capturing input. Per-monitor DPI v2 awareness. Overlay windows are non-activating and must not steal focus.
+6. **Licensing.** Do not add any dependency without asking me first and stating its license. **No AGPL or GPL code linked into the app** (no iText, no Ghostscript, no x264/x265 in-process). GPL tools may only be considered as separate executables after I approve. Maintain `docs/THIRD_PARTY_LICENSES.md`; the check script fails if a bundled library is missing from it.
+7. **No invented APIs.** Before writing code against Magick.NET, NetVips, libheif, PDFsharp, FlaUI, or any Win32 API, check the current docs and the installed package's real types. If you are not sure a function, flag, or behavior exists, say so instead of guessing.
+8. **Tests are the definition of done.** A feature is done only when its tests pass and the Phase 1 acceptance criteria that apply (SPEC.md section 5.4) are green. Never weaken, skip, or delete a test to make it pass; fix the code or explain why the test is wrong.
+9. **Originality.** Do not copy Tangerine's name, artwork, icons, copy, or screenshots. Our visuals and text are our own.
+10. **Ask before** changing the capability matrix, adding a dependency, changing a setting's default, or deviating from SPEC.md.
+
+## Code standards
+- `Nullable` enabled, warnings as errors, analyzers on. No `async void` except event handlers. Always pass `CancellationToken`.
+- Core logic (capability matrix, naming/collision rules, job pipeline, allowance gate) is pure and unit-testable with no UI or Win32.
+- Every converter implements `IConverter` and declares its supported input→output pairs; the wheel is generated from that data. Never hard-code wheel items.
+- Errors are typed and mapped to short friendly messages; no silent `catch`.
+- User-facing text goes through resource files (ready for localization).
+- Accessibility is part of "done": keyboard operation, screen-reader names, high contrast, reduced motion.
+
+## Workflow for every task
+1. Restate the task and list the SPEC.md sections and acceptance criteria it touches.
+2. For anything non-trivial, give a short plan and wait for my OK.
+3. Write tests first or alongside. Implement in small steps.
+4. Run `./scripts/check.ps1`. Fix failures.
+5. **Hostile review pass:** re-read your diff as an attacker and as a careless user. List ways a malicious file could crash or exploit the app, ways a conversion could damage or overwrite a user file, and ways a hook or overlay could get stuck. Fix or report each.
+6. Summarize: what changed, tests added, what is unverified, and what I must test manually on Windows. Then commit.
+
+Keep each session to one slice. Do not start the next slice unprompted.
+
+## Phase 0 reporting
+The spike is throwaway. When done, give me a written result against every pass criterion in SPEC.md section 4, including: which modifier keys worked best, how Explorer's own drag cursor behaved, any focus or stuck-hook issues, and a recommendation (continue, or use the fallback design).
+
+## Manual checks I must run (remind me)
+- Drag from Explorer, Desktop, a browser downloads list, and an email client.
+- Single and multi-monitor; mixed DPI.
+- Clean Windows 10 and 11 VMs, x64 and ARM64, no admin.
+- Elevated-window behavior (documented limitation).
+- Real-world files: iPhone HEIC, huge panoramas, transparent PNGs, CMYK JPEGs, animated GIFs, multi-page TIFFs, broken downloads.
+- Read hook, overlay, and worker-process code line by line.
+
+## Decision log (append when we decide; do not contradict without asking)
+- Language and UI: C# / .NET 8 / WPF.
+- Offline-only; no uploads; opt-in crash reporting.
+- Phase order: spike → image converter → image tools → audio/video → archives/docs/sheets/subtitles → PDF/slides → file actions → licensing and release.
+- HEIC output: not shipped in Phase 1 unless a licensing decision says otherwise.
+- Payments if selling direct: Dodo Payments (owner is India-based).
