@@ -64,6 +64,9 @@ public sealed class ImageConverter : IConverter
     {
         MagickResourceLimitErrorException => ConversionErrorCode.TooLarge,
 
+        // Allocation failures (the sandbox's memory cap) surface as cache/resource errors.
+        MagickException when IsOutOfMemory(ex.Message) => ConversionErrorCode.OutOfMemory,
+
         // ImageMagick reports its width/height/area limits as an image error, not a resource error.
         MagickException when ex.Message.Contains("exceeds", StringComparison.OrdinalIgnoreCase) && ex.Message.Contains("limit", StringComparison.OrdinalIgnoreCase) => ConversionErrorCode.TooLarge,
         MagickPolicyErrorException or MagickMissingDelegateErrorException => ConversionErrorCode.UnsupportedFormat,
@@ -74,6 +77,12 @@ public sealed class ImageConverter : IConverter
         InvalidOperationException or ArgumentException or NotSupportedException => ConversionErrorCode.Internal,
         _ => null,
     };
+
+    private static bool IsOutOfMemory(string message) =>
+        message.Contains("memory allocation failed", StringComparison.OrdinalIgnoreCase)
+        || message.Contains("cache resources exhausted", StringComparison.OrdinalIgnoreCase)
+        || message.Contains("unable to extend", StringComparison.OrdinalIgnoreCase)
+        || message.Contains("unable to allocate", StringComparison.OrdinalIgnoreCase);
 
     private static async Task<byte[]> ReadAllAsync(Stream input, long maxBytes, CancellationToken ct)
     {

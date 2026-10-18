@@ -53,8 +53,12 @@ internal static class MagickSetup
             ResourceLimits.Height = (ulong)limits.MaxSide;
             ResourceLimits.Area = (ulong)limits.MaxPixels;
             ResourceLimits.ListLength = (ulong)limits.MaxPages;
-            ResourceLimits.Memory = 1536UL * 1024 * 1024;
+            // Keep at most 512 MB of pixel cache on the heap; larger images spill to memory-mapped
+            // files in the sandbox's own temp folder, which do not count against the worker's
+            // committed-memory cap. Measured: 100 MP JPG->WebP peaks at ~1.5 GB instead of ~2.1 GB.
+            ResourceLimits.Memory = 512UL * 1024 * 1024;
             ResourceLimits.MaxMemoryRequest = 1024UL * 1024 * 1024;
+            ResourceLimits.Disk = 8UL * 1024 * 1024 * 1024;
 
             // No ResourceLimits.Time: ImageMagick measures it from process start, which would break a
             // long-lived worker. Wall-clock limits are enforced by the worker sandbox instead.

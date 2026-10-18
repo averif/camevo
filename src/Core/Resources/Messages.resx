@@ -17,6 +17,7 @@
   <data name="Error_CannotWriteOutput" xml:space="preserve"><value>Couldn't save next to the original. Choose an output folder in Settings.</value></data>
   <data name="Error_SourceUnreadable" xml:space="preserve"><value>Couldn't open this file. It may be in use or moved.</value></data>
   <data name="Error_Internal" xml:space="preserve"><value>Something went wrong. No file was created.</value></data>
+  <data name="Error_AllowanceExhausted" xml:space="preserve"><value>You've used all your free conversions for now.</value></data>
 
   <!-- Notes (ConversionNote) -->
   <data name="Note_FirstFrameOnly" xml:space="preserve"><value>Only the first page or frame was converted.</value></data>

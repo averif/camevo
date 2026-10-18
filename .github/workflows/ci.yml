@@ -14,6 +14,9 @@ jobs:
           global-json-file: global.json
       - name: Check (build, format, tests, licenses)
         shell: pwsh
+        env:
+          # docs/perf-baseline.json was recorded on the owner's PC; shared runners are slower.
+          PERF_TOLERANCE: "4"
         run: ./scripts/check.ps1
 
   cross-platform:

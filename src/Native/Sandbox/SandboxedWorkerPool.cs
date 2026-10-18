@@ -12,8 +12,14 @@ public sealed record WorkerPoolOptions
 
     public SandboxLimits Limits { get; init; } = SandboxLimits.Default;
 
-    /// <summary>Wall-clock cap per conversion (the CPU cap alone misses a worker stuck waiting).</summary>
+    /// <summary>Base wall-clock cap per conversion (the CPU cap alone misses a worker stuck waiting).</summary>
     public TimeSpan WallClock { get; init; } = TimeSpan.FromSeconds(120);
+
+    /// <summary>Extra wall-clock time per MB of input, so big photos on slow PCs are not cut off.</summary>
+    public TimeSpan WallClockPerMegabyte { get; init; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>Hard ceiling for the scaled wall clock.</summary>
+    public TimeSpan MaxWallClock { get; init; } = TimeSpan.FromMinutes(10);
 
     /// <summary>Upper bound on output bytes accepted from a worker.</summary>
     public long MaxOutputBytes { get; init; } = 4L * 1024 * 1024 * 1024;
@@ -113,7 +119,9 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IDisposable
         try
         {
             worker = Acquire();
-            using var timeout = new CancellationTokenSource(_options.WallClock);
+            var wallClock = WallClockFor(input);
+            worker.SetCpuBudget(wallClock * Math.Clamp(Environment.ProcessorCount, 1, 8));
+            using var timeout = new CancellationTokenSource(wallClock);
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
 
             // Blocking pipe I/O can't observe a token; killing the worker unblocks it.
@@ -162,6 +170,22 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IDisposable
 
             _slots.Release();
         }
+    }
+
+    private TimeSpan WallClockFor(Stream input)
+    {
+        long megabytes = 0;
+        try
+        {
+            megabytes = input.CanSeek ? input.Length / (1024 * 1024) : 0;
+        }
+        catch (NotSupportedException)
+        {
+            // Unknown length: base timeout only.
+        }
+
+        var scaled = _options.WallClock + (_options.WallClockPerMegabyte * megabytes);
+        return scaled < _options.MaxWallClock ? scaled : _options.MaxWallClock;
     }
 
     private async Task<ConversionOutcome> ExchangeAsync(SandboxedProcess worker, ConversionJob job, Stream input, Stream output, IProgress<ConversionProgress> progress, CancellationToken ct)

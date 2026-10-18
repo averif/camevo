@@ -186,7 +186,7 @@ public class WorkerTests
     public async Task Wall_clock_limit_stops_a_slow_conversion()
     {
         var input = Workers.NoisyPng(3000);
-        using var pool = Workers.Pool(o => o with { WallClock = TimeSpan.FromSeconds(1) });
+        using var pool = Workers.Pool(o => o with { WallClock = TimeSpan.FromSeconds(1), WallClockPerMegabyte = TimeSpan.Zero });
         var sw = Stopwatch.StartNew();
         var code = await Workers.FailAsync(pool, input, ImageFormat.Png, ImageFormat.Avif);
         Assert.Equal(ConversionErrorCode.TimedOut, code);

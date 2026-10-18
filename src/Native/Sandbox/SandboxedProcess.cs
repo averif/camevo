@@ -271,6 +271,31 @@ public sealed unsafe class SandboxedProcess : IDisposable
         return port;
     }
 
+    /// <summary>
+    /// The job's per-process CPU limit counts the process's whole lifetime, and workers are reused.
+    /// Before each conversion, move the limit to "CPU used so far + <paramref name="budget"/>" so it
+    /// caps this conversion only.
+    /// </summary>
+    public void SetCpuBudget(TimeSpan budget)
+    {
+        if (!GetProcessTimes(_process.DangerousGetHandle(), out _, out _, out _, out var used))
+        {
+            throw new Win32Exception(Marshal.GetLastPInvokeError());
+        }
+
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION info;
+        if (!QueryInformationJobObject(_job, JobObjectExtendedLimitInformation, &info, (uint)sizeof(JOBOBJECT_EXTENDED_LIMIT_INFORMATION), out _))
+        {
+            throw new Win32Exception(Marshal.GetLastPInvokeError());
+        }
+
+        info.BasicLimitInformation.PerProcessUserTimeLimit = used + budget.Ticks;
+        if (!SetInformationJobObject(_job, JobObjectExtendedLimitInformation, &info, (uint)sizeof(JOBOBJECT_EXTENDED_LIMIT_INFORMATION)))
+        {
+            throw new Win32Exception(Marshal.GetLastPInvokeError());
+        }
+    }
+
     public uint ExitCode => GetExitCodeProcess(_process.DangerousGetHandle(), out var code) ? code : 0;
 
     public void Dispose()

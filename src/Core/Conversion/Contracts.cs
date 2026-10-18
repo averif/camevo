@@ -68,6 +68,9 @@ public enum ConversionErrorCode
     CannotWriteOutput,
     SourceUnreadable,
     Internal,
+
+    /// <summary>The conversion allowance is used up (Phase 7; the Phase 1 gate always allows).</summary>
+    AllowanceExhausted,
 }
 
 /// <summary>Typed failure. The message is for developers only; users see the text mapped from

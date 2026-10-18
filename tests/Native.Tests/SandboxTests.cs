@@ -114,3 +114,29 @@ public class SandboxTests
         }
     }
 }
+
+public class SandboxCpuBudgetTests
+{
+    [Fact]
+    public async Task Cpu_budget_is_per_conversion_not_per_lifetime()
+    {
+        // A reused worker that already burned CPU must get a fresh budget for the next job.
+        var limits = SandboxLimits.Default with { CpuTime = TimeSpan.FromSeconds(1) };
+        using var p = SandboxedProcess.Start(SandboxTests.Container(), SandboxTests.Helper, ["spin"], limits);
+        using var r = new StreamReader(p.StandardOutput, leaveOpen: true);
+        Assert.Equal("READY", await r.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(60)));
+
+        // Keep extending the budget: the process must outlive its original 1 s lifetime cap.
+        for (var i = 0; i < 6; i++)
+        {
+            p.SetCpuBudget(TimeSpan.FromSeconds(1));
+            await Task.Delay(500);
+        }
+
+        Assert.False(p.HasExited, "budget reset did not take effect");
+
+        // Stop extending: the cap fires within about a second.
+        await SandboxTests.WaitExit(p, TimeSpan.FromSeconds(15));
+        Assert.Equal(SandboxExit.CpuLimit, p.Classify());
+    }
+}
