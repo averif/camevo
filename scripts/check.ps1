@@ -15,15 +15,22 @@ function Step([string]$name, [scriptblock]$body) {
     }
 }
 
-Step 'restore' { dotnet restore WheelConvt.sln }
-Step 'build' { dotnet build WheelConvt.sln --no-restore -c Release }
-Step 'format' { dotnet format WheelConvt.sln --verify-no-changes --no-restore }
-Step 'test' { dotnet test WheelConvt.sln --no-build -c Release }
+# Separate output folder so a running copy of the app (locked DLLs) never breaks the check.
+$artifacts = Join-Path $root 'artifacts/check'
 
-# License check: every NuGet package (incl. transitive) of a shipped project must be listed
-# in docs/THIRD_PARTY_LICENSES.md. Test projects are not shipped and are skipped.
+Step 'restore' { dotnet restore WheelConvt.sln }
+Step 'build' { dotnet build WheelConvt.sln -c Release --artifacts-path $artifacts }
+Step 'format' { dotnet format WheelConvt.sln --verify-no-changes --no-restore }
+Step 'test' { dotnet test WheelConvt.sln --no-build -c Release --artifacts-path $artifacts }
+
+# License check: every NuGet package (incl. transitive) of a shipped project (src/, spike/) must be
+# listed in the "Bundled" part of docs/THIRD_PARTY_LICENSES.md. Packages listed only in the
+# "Build and test only" part are approved for test projects and must never reach a shipped project.
 Write-Host '==> license check' -ForegroundColor Cyan
-$licenses = Get-Content -Raw (Join-Path $root 'docs/THIRD_PARTY_LICENSES.md')
+$licenseDoc = Get-Content -Raw (Join-Path $root 'docs/THIRD_PARTY_LICENSES.md')
+$split = $licenseDoc -split '(?m)^## Build and test only', 2
+$licenses = $split[0]
+$testOnly = if ($split.Count -gt 1) { $split[1] } else { '' }
 $shipped = Get-ChildItem -Recurse -Filter *.csproj -Path (Join-Path $root 'src'), (Join-Path $root 'spike') -ErrorAction SilentlyContinue
 $missing = @()
 foreach ($proj in $shipped) {
@@ -39,8 +46,14 @@ foreach ($proj in $shipped) {
             $all = @($fw.topLevelPackages) + @($fw.transitivePackages)
             foreach ($pkg in $all) {
                 if ($null -eq $pkg) { continue }
-                if ($licenses -notmatch [regex]::Escape("``$($pkg.id)``")) {
-                    $missing += "$($pkg.id) (in $($proj.Name))"
+                $token = [regex]::Escape("``$($pkg.id)``")
+                if ($licenses -notmatch $token) {
+                    if ($testOnly -match $token) {
+                        $missing += "$($pkg.id) (in $($proj.Name)) is approved for TESTS ONLY and must not ship"
+                    }
+                    else {
+                        $missing += "$($pkg.id) (in $($proj.Name))"
+                    }
                 }
             }
         }

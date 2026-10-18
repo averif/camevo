@@ -71,3 +71,11 @@ The spike is throwaway. When done, give me a written result against every pass c
 - Never fetch a URL from a drag. The offline guarantee stays intact.
 - Virtual files (email attachments and similar) are out of scope for Phase 1; they need their own spike later.
 - Read drag data once on DragEnter, cache the result (including a failure), log it once. No retry loops, no per-mouse-move reads.
+- Phase 1 plan approved (docs/PHASE1_PLAN.md). Build slice by slice; stop after S5 and S10 for a full report.
+- HEIC input: decode via Magick.NET (libheif + libde265), option D-a. **Open risk:** HEVC patent exposure from shipping libde265; revisit before paid release.
+- Mixed selections: a target shows if every convertible file supports it; files already in that format are skipped.
+- Folders dropped on the wheel in Phase 1: skipped with "Folders aren't supported yet" (SPEC 10.4 still open).
+- Location (GPS) metadata is removed by default; the rest of the metadata is kept by default.
+- Phase 1 settings defaults in PHASE1_PLAN.md section 8 are approved.
+- Test-only dependencies approved: FlaUI, PdfPig, NetVips + NetVips.Native. Test projects only; the license check fails if a shipped project references them.
+- HEIC test fixtures come from the owner later; HEIC tests are added when they arrive.

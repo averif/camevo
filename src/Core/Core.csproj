@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Pure domain logic: no UI, no Win32, no image libraries. Builds and tests on any OS. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>WheelConvt.Core</AssemblyName>
+    <RootNamespace>WheelConvt.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="WheelConvt.Core.Tests" />
+  </ItemGroup>
+
+</Project>
