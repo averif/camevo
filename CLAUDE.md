@@ -65,3 +65,9 @@ The spike is throwaway. When done, give me a written result against every pass c
 - Phase order: spike → image converter → image tools → audio/video → archives/docs/sheets/subtitles → PDF/slides → file actions → licensing and release.
 - HEIC output: not shipped in Phase 1 unless a licensing decision says otherwise.
 - Payments if selling direct: Dodo Payments (owner is India-based).
+- Phase 0 result (docs/PHASE0_REPORT.md): wheel opens in ~5 ms, focus never stolen, correct paths on Win 11 x64. Several items still untested.
+- Default wheel key is Shift (provisional). Ctrl is a Settings option. Alt is excluded unless it tests clean.
+- Phase 1 converts only real files on disk (non-empty file-drop list). Web-page drags and anything without a real path show "Save the file first, then drag it" and offer no conversions.
+- Never fetch a URL from a drag. The offline guarantee stays intact.
+- Virtual files (email attachments and similar) are out of scope for Phase 1; they need their own spike later.
+- Read drag data once on DragEnter, cache the result (including a failure), log it once. No retry loops, no per-mouse-move reads.
