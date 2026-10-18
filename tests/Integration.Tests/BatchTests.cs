@@ -146,6 +146,7 @@ public sealed class BatchTests : IDisposable
     /// <summary>AC7: 12 MP JPG→WebP. The baseline lives in docs/perf-baseline.json (recorded on the
     /// owner's dev PC); the test fails on a regression beyond PERF_TOLERANCE × baseline (default 2).</summary>
     [Fact]
+    [Trait("Category", "Performance")]
     public async Task Twelve_megapixel_jpeg_to_webp_stays_within_the_baseline()
     {
         var photo = Image.Gaussnoise(4000, 3000, mean: 128, sigma: 30).Cast(Enums.BandFormat.Uchar);

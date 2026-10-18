@@ -82,7 +82,27 @@ Mark each row **Pass / Fail / Untested** with a short note.
 | A5 | Wheel opens quickly | The log line "wheel opened in N ms" stays well under 150 ms |
 | A6 | Focus | The window you dragged from keeps focus (title bar stays active) |
 
+## I. Install on clean machines (AC8): use the slice 10 packages
+
+Build them with `./scripts/publish.ps1`, then copy the whole folder to the other PC (USB stick or
+zip). There's no installer yet (Phase 7); nothing needs admin rights or .NET.
+
+| # | Machine | Steps | Expected |
+|---|---|---|---|
+| I1 | Windows 11 x64 (clean VM), standard user | Copy `artifacts\publish\win-x64`, run `WheelConvt.exe --self-test` in a terminal, then `echo %errorlevel%` | `0`, and the log says `self-test: PASS` |
+| I2 | Same | Run `WheelConvt.exe`, do M1, M3, M6, M8 | As above |
+| I3 | Windows 10 22H2 x64 (clean VM), standard user | Same as I1 and I2 | Same |
+| I4 | Windows on ARM64 (e.g. Snapdragon) | Copy `artifacts\publish\win-arm64`; same as I1 and I2 | Same. **I haven't run the ARM64 build**, only checked that it's a real ARM64 build |
+| I5 | Any | Copy the folder to a path with spaces or non-English letters (e.g. `Desktop\Ünïcode test`) | Self-test passes |
+| I6 | Any | Run from a USB stick or a network share | Note what happens (the sandbox must set permissions on the folder; a share may refuse) |
+
+## E. Elevated windows (documented limitation)
+
+| # | Check | Expected |
+|---|---|---|
+| E1 | Explorer or Notepad running as administrator: drag from it, tap Shift | No wheel (Windows blocks it). Nothing gets stuck; normal dragging still works afterwards |
+
 ## Still pending from Phase 0 (spike checklist P1–P13)
 
-Alt key (not offered in the app until it tests clean), email attachments, browser downloads list,
-Windows 10, ARM64, elevated window. Windows 10 and ARM64 builds come with slice 10 packaging.
+The Alt key (not offered in the app until it tests clean), plus email attachments and the browser
+downloads list (also covered by M14 here).

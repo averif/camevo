@@ -21,7 +21,11 @@ $artifacts = Join-Path $root 'artifacts/check'
 Step 'restore' { dotnet restore WheelConvt.sln }
 Step 'build' { dotnet build WheelConvt.sln -c Release --artifacts-path $artifacts }
 Step 'format' { dotnet format WheelConvt.sln --verify-no-changes --no-restore }
-Step 'test' { dotnet test WheelConvt.sln --no-build -c Release --artifacts-path $artifacts }
+Step 'test' { dotnet test WheelConvt.sln --no-build -c Release --artifacts-path $artifacts --filter 'Category!=Performance' }
+
+# Timing tests run alone afterwards: in the parallel run above they compete for CPU with the
+# sandbox and UI tests and measure contention instead of the conversion.
+Step 'performance' { dotnet test tests/Integration.Tests --no-build -c Release --artifacts-path $artifacts --filter 'Category=Performance' }
 
 # License check: every NuGet package (incl. transitive) of a shipped project (src/, spike/) must be
 # listed in the "Bundled" part of docs/THIRD_PARTY_LICENSES.md. Packages listed only in the

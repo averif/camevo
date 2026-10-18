@@ -1,0 +1,50 @@
+using WheelConvt.App.Logging;
+using WheelConvt.Core.Conversion;
+using WheelConvt.Core.Formats;
+using WheelConvt.Native.Sandbox;
+
+namespace WheelConvt.App;
+
+/// <summary>
+/// <c>WheelConvt.exe --self-test</c>: proves on a fresh install that the sandboxed worker starts and
+/// converts. Uses a built-in 1×1 PNG in memory only (no user files, no network); writes PASS/FAIL to the
+/// log and returns it as the exit code (0 = pass).
+/// </summary>
+internal static class SelfTest
+{
+    // A valid 1×1 red PNG.
+    private static readonly byte[] TinyPng =
+    [
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+        0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53,
+        0xDE, 0x00, 0x00, 0x00, 0x0C, 0x49, 0x44, 0x41, 0x54, 0x08, 0xD7, 0x63, 0xF8, 0xCF, 0xC0, 0x00,
+        0x00, 0x03, 0x01, 0x01, 0x00, 0x18, 0xDD, 0x8D, 0xB0, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E,
+        0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+
+    public static async Task<bool> RunAsync(AppLog log, string workerPath, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var pool = new SandboxedWorkerPool(new WorkerPoolOptions { WorkerPath = workerPath, MaxWorkers = 1 });
+            var jpg = await ConvertAsync(pool, ImageFormat.Jpeg, cancellationToken);
+            var pdf = await ConvertAsync(pool, ImageFormat.Pdf, cancellationToken);
+            var ok = FormatDetector.Detect(jpg).Format == ImageFormat.Jpeg && pdf.AsSpan().StartsWith("%PDF-"u8);
+            log.Info($"self-test: {(ok ? "PASS" : "FAIL (unexpected output)")}; {Environment.OSVersion.VersionString}; {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}");
+            return ok;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            log.Error("self-test: FAIL " + AppLog.Describe(ex));
+            return false;
+        }
+    }
+
+    private static async Task<byte[]> ConvertAsync(IConversionRunner runner, ImageFormat to, CancellationToken ct)
+    {
+        using var input = new MemoryStream(TinyPng, writable: false);
+        using var output = new MemoryStream();
+        await runner.RunAsync(new ConversionJob(ImageFormat.Png, to, ConversionOptions.Default), input, output, new Progress<ConversionProgress>(), ct);
+        return output.ToArray();
+    }
+}

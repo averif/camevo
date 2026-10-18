@@ -14,9 +14,17 @@ public sealed partial class App : Application
     private bool _ownsMutex;
     private AppHost? _host;
 
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args.Contains("--self-test"))
+        {
+            // Install check: no hooks, no tray, no single-instance lock; just the sandboxed converter.
+            var ok = await SelfTest.RunAsync(_log, Path.Combine(AppContext.BaseDirectory, "WheelConvt.Worker.exe"), CancellationToken.None);
+            Shutdown(ok ? 0 : 1);
+            return;
+        }
+
         _singleInstance = new Mutex(initiallyOwned: true, @"Local\WheelConvt.App", out _ownsMutex);
         if (!_ownsMutex)
         {

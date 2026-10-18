@@ -240,3 +240,13 @@ public class ArchitectureTests
         Assert.DoesNotContain(app.GetReferencedAssemblies(), a => a.Name!.StartsWith("Magick", StringComparison.OrdinalIgnoreCase));
     }
 }
+
+public class SelfTestTests
+{
+    [Fact]
+    public async Task Self_test_converts_through_the_real_sandbox()
+    {
+        var log = new WheelConvt.App.Logging.AppLog(Path.Combine(Path.GetTempPath(), "wcvt-selftest-logs", Guid.NewGuid().ToString("N")));
+        Assert.True(await WheelConvt.App.SelfTest.RunAsync(log, Path.Combine(AppContext.BaseDirectory, "WheelConvt.Worker.exe"), CancellationToken.None));
+    }
+}
