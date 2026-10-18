@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="WheelConvt.Native.Tests" />
+    <InternalsVisibleTo Include="WheelConvt.Integration.Tests" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,307 @@
+using WheelConvt.Core.Conversion;
+using WheelConvt.Core.Worker;
+
+namespace WheelConvt.Native.Sandbox;
+
+public sealed record WorkerPoolOptions
+{
+    /// <summary>Full path of WheelConvt.Worker.exe.</summary>
+    public required string WorkerPath { get; init; }
+
+    public int MaxWorkers { get; init; } = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+
+    public SandboxLimits Limits { get; init; } = SandboxLimits.Default;
+
+    /// <summary>Wall-clock cap per conversion (the CPU cap alone misses a worker stuck waiting).</summary>
+    public TimeSpan WallClock { get; init; } = TimeSpan.FromSeconds(120);
+
+    /// <summary>Upper bound on output bytes accepted from a worker.</summary>
+    public long MaxOutputBytes { get; init; } = 4L * 1024 * 1024 * 1024;
+
+    public string ContainerName { get; init; } = AppContainerProfile.DefaultName;
+}
+
+/// <summary>
+/// Runs conversions in sandboxed worker processes (AppContainer + job object). Workers are reused
+/// across conversions and replaced after any crash, timeout, limit hit or protocol violation.
+/// Everything a worker sends back is treated as untrusted: frame sizes, types and total output are
+/// bounded, and a worker that misbehaves is killed.
+/// </summary>
+public sealed class SandboxedWorkerPool : IConversionRunner, IDisposable
+{
+    private readonly WorkerPoolOptions _options;
+    private readonly AppContainerProfile _container;
+    private readonly SemaphoreSlim _slots;
+    private readonly Stack<SandboxedProcess> _idle = new();
+    private readonly HashSet<SandboxedProcess> _all = [];
+    private readonly object _gate = new();
+    private int _started;
+    private bool _disposed;
+
+    public SandboxedWorkerPool(WorkerPoolOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        if (!File.Exists(options.WorkerPath))
+        {
+            throw new FileNotFoundException("Worker executable not found.", Path.GetFileName(options.WorkerPath));
+        }
+
+        _options = options;
+        _container = AppContainerProfile.CreateOrOpen(options.ContainerName);
+        _container.GrantReadExecute(Path.GetDirectoryName(Path.GetFullPath(options.WorkerPath))!);
+        _slots = new SemaphoreSlim(options.MaxWorkers, options.MaxWorkers);
+        CleanContainerTemp(_container);
+    }
+
+    /// <summary>Workers killed mid-conversion can leave decoder temp files in the container's own
+    /// Temp folder (never anywhere else). Remove stale ones at start-up.</summary>
+    private static void CleanContainerTemp(AppContainerProfile container)
+    {
+        var temp = new DirectoryInfo(Path.Combine(container.FolderPath, "Temp"));
+        if (!temp.Exists)
+        {
+            return;
+        }
+
+        foreach (var file in temp.EnumerateFiles("*", SearchOption.TopDirectoryOnly))
+        {
+            if (file.LastWriteTimeUtc > DateTime.UtcNow.AddHours(-1))
+            {
+                continue; // may belong to a worker of another running instance
+            }
+
+            try
+            {
+                file.Delete();
+            }
+            catch (IOException)
+            {
+                // In use by a live worker; it will be removed on a later start.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Same as above.
+            }
+        }
+    }
+
+    /// <summary>How many worker processes have been started so far (tests: reuse and replacement).</summary>
+    public int WorkersStarted => Volatile.Read(ref _started);
+
+    /// <summary>Process ids of live workers (tests use this to simulate a crash).</summary>
+    internal IReadOnlyList<uint> LiveWorkerIds
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _all.Select(w => w.ProcessId)];
+            }
+        }
+    }
+
+    public async Task<ConversionOutcome> RunAsync(ConversionJob job, Stream input, Stream output, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentNullException.ThrowIfNull(progress);
+
+        await _slots.WaitAsync(cancellationToken).ConfigureAwait(false);
+        SandboxedProcess? worker = null;
+        var reusable = false;
+        try
+        {
+            worker = Acquire();
+            using var timeout = new CancellationTokenSource(_options.WallClock);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
+
+            // Blocking pipe I/O can't observe a token; killing the worker unblocks it.
+            await using var killOnCancel = linked.Token.Register(worker.Kill).ConfigureAwait(false);
+            try
+            {
+                var outcome = await ExchangeAsync(worker, job, input, output, progress, linked.Token).ConfigureAwait(false);
+                reusable = !worker.HasExited;
+                return outcome;
+            }
+            catch (ConversionException ex) when (ex.Code is not (ConversionErrorCode.OutOfMemory or ConversionErrorCode.Internal))
+            {
+                reusable = !worker.HasExited && !linked.IsCancellationRequested;
+                throw;
+            }
+            catch (Exception ex) when (ex is not ConversionException)
+            {
+                worker.Kill();
+                await WaitForExitAsync(worker).ConfigureAwait(false);
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    throw new ConversionException(ConversionErrorCode.Cancelled, ex);
+                }
+
+                if (timeout.IsCancellationRequested)
+                {
+                    throw new ConversionException(ConversionErrorCode.TimedOut, ex);
+                }
+
+                throw new ConversionException(
+                    worker.Classify() switch
+                    {
+                        SandboxExit.MemoryLimit => ConversionErrorCode.OutOfMemory,
+                        SandboxExit.CpuLimit => ConversionErrorCode.TimedOut,
+                        _ => worker.MemoryLimitHit ? ConversionErrorCode.OutOfMemory : ConversionErrorCode.WorkerCrashed,
+                    },
+                    ex);
+            }
+        }
+        finally
+        {
+            if (worker is not null)
+            {
+                Release(worker, reusable);
+            }
+
+            _slots.Release();
+        }
+    }
+
+    private async Task<ConversionOutcome> ExchangeAsync(SandboxedProcess worker, ConversionJob job, Stream input, Stream output, IProgress<ConversionProgress> progress, CancellationToken ct)
+    {
+        // Send and receive concurrently so neither side can block the other on a full pipe.
+        var send = Task.Run(() => SendAsync(worker.StandardInput, job, input, ct), ct);
+        var receive = Task.Run(() => ReceiveAsync(worker.StandardOutput, output, progress, ct), ct);
+        try
+        {
+            await send.ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            // The worker may stop reading early (e.g. refused the input as too large) and close the
+            // pipe; its answer arrives on the receive side.
+        }
+
+        return await receive.ConfigureAwait(false);
+    }
+
+    private static async Task SendAsync(Stream stdin, ConversionJob job, Stream input, CancellationToken ct)
+    {
+        await Frames.WriteJsonAsync(stdin, FrameType.Request, new WorkerRequest(job.From, job.To, job.Options), ct).ConfigureAwait(false);
+        var buffer = new byte[Frames.DataChunk];
+        int read;
+        while ((read = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+        {
+            await Frames.WriteAsync(stdin, FrameType.Data, buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+        }
+
+        await Frames.WriteAsync(stdin, FrameType.End, ReadOnlyMemory<byte>.Empty, ct).ConfigureAwait(false);
+        await stdin.FlushAsync(ct).ConfigureAwait(false);
+    }
+
+    private async Task<ConversionOutcome> ReceiveAsync(Stream stdout, Stream output, IProgress<ConversionProgress> progress, CancellationToken ct)
+    {
+        long written = 0;
+        while (true)
+        {
+            var frame = await Frames.ReadAsync(stdout, ct).ConfigureAwait(false)
+                ?? throw new WorkerProtocolException("Worker closed the pipe without answering.");
+            switch (frame.Type)
+            {
+                case FrameType.Progress:
+                    var p = Frames.ReadJson<WorkerProgress>(frame.Payload);
+                    progress.Report(new ConversionProgress(p.Stage, Math.Clamp(p.Fraction, 0, 1)));
+                    break;
+                case FrameType.Data:
+                    written += frame.Payload.Length;
+                    if (written > _options.MaxOutputBytes)
+                    {
+                        throw new WorkerProtocolException("Worker output exceeds the limit.");
+                    }
+
+                    await output.WriteAsync(frame.Payload, ct).ConfigureAwait(false);
+                    break;
+                case FrameType.Result:
+                    var r = Frames.ReadJson<WorkerResult>(frame.Payload);
+                    return new ConversionOutcome([.. r.Notes.Where(Enum.IsDefined).Distinct()]);
+                case FrameType.Error:
+                    var e = Frames.ReadJson<WorkerError>(frame.Payload);
+                    throw new ConversionException(Enum.IsDefined(e.Code) ? e.Code : ConversionErrorCode.Internal);
+                default:
+                    throw new WorkerProtocolException("Unexpected frame from worker.");
+            }
+        }
+    }
+
+    private SandboxedProcess Acquire()
+    {
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            while (_idle.TryPop(out var idle))
+            {
+                if (!idle.HasExited)
+                {
+                    return idle;
+                }
+
+                _all.Remove(idle);
+                idle.Dispose();
+            }
+        }
+
+        var worker = SandboxedProcess.Start(_container, _options.WorkerPath, [], _options.Limits);
+        Interlocked.Increment(ref _started);
+        lock (_gate)
+        {
+            _all.Add(worker);
+        }
+
+        return worker;
+    }
+
+    private void Release(SandboxedProcess worker, bool reusable)
+    {
+        lock (_gate)
+        {
+            if (reusable && !_disposed && !worker.HasExited)
+            {
+                _idle.Push(worker);
+                return;
+            }
+
+            _all.Remove(worker);
+        }
+
+        worker.Dispose();
+    }
+
+    private static async Task WaitForExitAsync(SandboxedProcess worker)
+    {
+        for (var i = 0; i < 100 && !worker.HasExited; i++)
+        {
+            await Task.Delay(20).ConfigureAwait(false);
+        }
+    }
+
+    public void Dispose()
+    {
+        SandboxedProcess[] all;
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            all = [.. _all];
+            _all.Clear();
+            _idle.Clear();
+        }
+
+        foreach (var w in all)
+        {
+            w.Dispose();
+        }
+
+        _slots.Dispose();
+    }
+}

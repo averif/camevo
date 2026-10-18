@@ -1,8 +1,24 @@
 using WheelConvt.Native.Files;
+using WheelConvt.Native.TestHelper;
 
 // Test-only child process. Usage:
 //   write-then-hang <directory>   create a safe output file, write 4 MB, print READY, hang until killed
 //   write-then-throw <directory>  same, then crash with an unhandled exception
+//   probe <forbidden file> <port>  (run inside the sandbox) report what the process may do
+//   alloc                          (inside the sandbox) allocate until memory runs out
+//   spin                           (inside the sandbox) burn CPU forever
+switch (args.FirstOrDefault())
+{
+    case "probe" when args.Length == 3:
+        return SandboxProbe.Run(args[1], int.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture));
+    case "alloc":
+        return SandboxProbe.Alloc();
+    case "alloc-native":
+        return SandboxProbe.AllocNative();
+    case "spin":
+        return SandboxProbe.Spin();
+}
+
 if (args.Length != 2)
 {
     Console.Error.WriteLine("usage: <mode> <directory>");

@@ -57,7 +57,7 @@ versions), and keep `Magick.Native-*.dll` a separate, replaceable file.
 |---|---|---|
 | `xunit`, `xunit.runner.visualstudio` | Apache-2.0 | all test projects |
 | `Microsoft.NET.Test.Sdk` | MIT | all test projects |
-| `NetVips` | MIT | Engines.Images.Tests (independent decoder / fixture generator) |
-| `NetVips.Native` | LGPL-3.0-or-later (libvips + deps) | Engines.Images.Tests |
+| `NetVips` | MIT | Engines.Images.Tests, Integration.Tests (independent decoder / fixture generator) |
+| `NetVips.Native` | LGPL-3.0-or-later (libvips + deps) | Engines.Images.Tests, Integration.Tests |
 | `PdfPig` | Apache-2.0 | Engines.Images.Tests (independent PDF reader) |
 | `FlaUI.UIA3`, `FlaUI.Core` | MIT | App.UITests (slice 9) |

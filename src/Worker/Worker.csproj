@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- WheelConvt.Worker.exe: decodes untrusted images inside the AppContainer sandbox.
+       Talks only over stdin/stdout frames (Core/Worker/WorkerProtocol.cs). No file paths, no network. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>WheelConvt.Worker</AssemblyName>
+    <RootNamespace>WheelConvt.Worker</RootNamespace>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Core\Core.csproj" />
+    <ProjectReference Include="..\Engines.Images\Engines.Images.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -26,7 +26,12 @@ internal static class PdfWriter
             gfx.DrawImage(image, 0, 0, w, h);
         }
 
-        document.Save(output, closeStream: false);
+        // PDFsharp needs a seekable stream (it reads Position for the xref table); the worker's
+        // output is a forward-only pipe, so build the file in memory and copy it out.
+        using var buffer = new MemoryStream();
+        document.Save(buffer, closeStream: false);
+        buffer.Position = 0;
+        buffer.CopyTo(output);
     }
 
     internal static (double Width, double Height) PageSize(PdfPage p)
