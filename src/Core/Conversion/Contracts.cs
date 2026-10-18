@@ -35,6 +35,9 @@ public enum ConversionNote
 {
     /// <summary>The source had several frames or pages; only the first was converted.</summary>
     FirstFrameOnly,
+
+    /// <summary>An SVG referred to other files or web addresses; those parts were not loaded.</summary>
+    ExternalContentSkipped,
 }
 
 public sealed record ConversionOutcome(IReadOnlyList<ConversionNote> Notes)

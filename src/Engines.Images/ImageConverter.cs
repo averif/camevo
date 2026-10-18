@@ -1,0 +1,429 @@
+using System.Reflection;
+using System.Xml;
+using System.Xml.Linq;
+using ImageMagick;
+using ImageMagick.Formats;
+using WheelConvt.Core.Conversion;
+using WheelConvt.Core.Formats;
+
+namespace WheelConvt.Engines.Images;
+
+/// <summary>
+/// The Phase 1 image engine (ImageMagick for decode/encode, PDFsharp for PDF output). Works on
+/// streams only. Every input is decoded with its format forced to the one detected from magic
+/// bytes, so a polyglot can never steer ImageMagick to another coder.
+/// </summary>
+public sealed class ImageConverter : IConverter
+{
+    private const string ExifNs = "http://ns.adobe.com/exif/1.0/";
+
+    private static readonly Lazy<ExifTag[]> GpsTags = new(() =>
+        [.. typeof(ExifTag).GetProperties(BindingFlags.Public | BindingFlags.Static)
+            .Where(p => p.Name.StartsWith("GPS", StringComparison.Ordinal))
+            .Select(p => p.GetValue(null))
+            .OfType<ExifTag>()]);
+
+    public string Id => "images";
+
+    public IReadOnlyList<ConversionPair> Pairs => ImagePairs.All;
+
+    public async Task<ConversionOutcome> ConvertAsync(ConversionRequest request, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(progress);
+        var pair = ImagePairs.All.FirstOrDefault(p => p.From == request.From && p.To == request.To);
+        if (pair is not { IsEnabled: true })
+        {
+            throw new ConversionException(ConversionErrorCode.UnsupportedFormat);
+        }
+
+        MagickSetup.EnsureInitialized();
+        progress.Report(new ConversionProgress(ConversionStage.Reading, 0));
+        var input = await ReadAllAsync(request.Input, request.Options.Limits.MaxInputBytes, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        try
+        {
+            return Convert(input, request, progress, cancellationToken);
+        }
+        catch (ConversionException)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (Map(ex) is { } code)
+        {
+            throw new ConversionException(code, ex);
+        }
+    }
+
+    internal static ConversionErrorCode? Map(Exception ex) => ex switch
+    {
+        MagickResourceLimitErrorException => ConversionErrorCode.TooLarge,
+        MagickPolicyErrorException or MagickMissingDelegateErrorException => ConversionErrorCode.UnsupportedFormat,
+        MagickCorruptImageErrorException or MagickCoderErrorException or MagickBlobErrorException => ConversionErrorCode.Corrupt,
+        MagickException => ConversionErrorCode.Corrupt,
+        OutOfMemoryException or InsufficientMemoryException => ConversionErrorCode.OutOfMemory,
+        XmlException => ConversionErrorCode.Corrupt,
+        InvalidOperationException or ArgumentException or NotSupportedException => ConversionErrorCode.Internal,
+        _ => null,
+    };
+
+    private static async Task<byte[]> ReadAllAsync(Stream input, long maxBytes, CancellationToken ct)
+    {
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        int read;
+        while ((read = await input.ReadAsync(chunk, ct).ConfigureAwait(false)) > 0)
+        {
+            if (buffer.Length + read > maxBytes)
+            {
+                throw new ConversionException(ConversionErrorCode.TooLarge);
+            }
+
+            buffer.Write(chunk, 0, read);
+        }
+
+        if (buffer.Length == 0)
+        {
+            throw new ConversionException(ConversionErrorCode.Corrupt);
+        }
+
+        return buffer.ToArray();
+    }
+
+    private static ConversionOutcome Convert(byte[] input, ConversionRequest request, IProgress<ConversionProgress> progress, CancellationToken ct)
+    {
+        var notes = new List<ConversionNote>();
+        var options = request.Options;
+        var settings = new MagickReadSettings { Format = ToMagick(request.From) };
+
+        if (request.From == ImageFormat.Svg)
+        {
+            var svg = SvgSanitizer.Sanitize(input, options.SvgLongSide);
+            if (svg.RemovedReferences > 0)
+            {
+                notes.Add(ConversionNote.ExternalContentSkipped);
+            }
+
+            input = svg.Svg;
+            settings.Density = new Density(96, 96, DensityUnit.PixelsPerInch);
+            settings.BackgroundColor = MagickColors.Transparent;
+        }
+        else
+        {
+            CheckHeader(input, settings, options.Limits);
+        }
+
+        ct.ThrowIfCancellationRequested();
+        progress.Report(new ConversionProgress(ConversionStage.Decoding, 0.2));
+
+        var allPages = request.To == ImageFormat.Pdf && request.From == ImageFormat.Tiff;
+        using var frames = new MagickImageCollection();
+        var warnings = new List<MagickWarningException>();
+        frames.Warning += (_, e) => warnings.Add(e.Exception);
+        if (allPages)
+        {
+            frames.Read(input, settings);
+        }
+        else
+        {
+            var total = request.From == ImageFormat.Svg ? 1 : CountFrames(input, settings);
+            settings.FrameIndex = 0;
+            settings.FrameCount = 1;
+            frames.Read(input, settings);
+            if (total > 1)
+            {
+                notes.Add(ConversionNote.FirstFrameOnly);
+            }
+        }
+
+        ThrowIfTruncated(warnings);
+        if (frames.Count == 0)
+        {
+            throw new ConversionException(ConversionErrorCode.Corrupt);
+        }
+
+        ct.ThrowIfCancellationRequested();
+        progress.Report(new ConversionProgress(ConversionStage.Encoding, 0.6));
+
+        if (request.To == ImageFormat.Pdf)
+        {
+            var pages = new List<PdfPage>();
+            foreach (var frame in frames)
+            {
+                ct.ThrowIfCancellationRequested();
+                pages.Add(ToPdfPage((MagickImage)frame, request.From, input, frames.Count == 1, options));
+            }
+
+            PdfWriter.Write(pages, request.Output);
+        }
+        else
+        {
+            var image = (MagickImage)frames[0];
+            Prepare(image, request.To, options);
+            Encode(image, request.To, options, request.Output);
+        }
+
+        request.Output.Flush();
+        progress.Report(new ConversionProgress(ConversionStage.Writing, 1));
+        return new ConversionOutcome(notes);
+    }
+
+    private static void CheckHeader(byte[] input, MagickReadSettings settings, ConversionLimits limits)
+    {
+        // Ping reads only headers: dimensions are validated before any pixel buffer exists.
+        using var pinged = new MagickImageCollection();
+        pinged.Ping(input, settings);
+        if (pinged.Count > limits.MaxPages)
+        {
+            throw new ConversionException(ConversionErrorCode.TooLarge);
+        }
+
+        foreach (var f in pinged)
+        {
+            if (f.Width == 0 || f.Height == 0)
+            {
+                throw new ConversionException(ConversionErrorCode.Corrupt);
+            }
+
+            if (f.Width > limits.MaxSide || f.Height > limits.MaxSide || (long)f.Width * f.Height > limits.MaxPixels)
+            {
+                throw new ConversionException(ConversionErrorCode.TooLarge);
+            }
+        }
+    }
+
+    private static int CountFrames(byte[] input, MagickReadSettings settings)
+    {
+        using var pinged = new MagickImageCollection();
+        pinged.Ping(input, settings);
+        return pinged.Count;
+    }
+
+    // libjpeg and friends report a cut-off file as a *warning* and fill the rest with grey. A file
+    // that ends early is reported as a failure instead of producing a silently damaged output.
+    private static void ThrowIfTruncated(List<MagickWarningException> warnings)
+    {
+        foreach (var w in warnings)
+        {
+            var m = w.Message;
+            if (m.Contains("premature end", StringComparison.OrdinalIgnoreCase)
+                || m.Contains("truncat", StringComparison.OrdinalIgnoreCase)
+                || m.Contains("unexpected end", StringComparison.OrdinalIgnoreCase)
+                || m.Contains("insufficient image data", StringComparison.OrdinalIgnoreCase)
+                || m.Contains("read error", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ConversionException(ConversionErrorCode.Truncated, w);
+            }
+        }
+    }
+
+    /// <summary>Orientation, colour, metadata and alpha handling shared by every target.</summary>
+    private static void Prepare(MagickImage image, ImageFormat target, ConversionOptions o)
+    {
+        image.AutoOrient();
+
+        var keepIcc = o.ColorHandling == ColorHandling.KeepOriginalProfile ? image.GetColorProfile() : null;
+        if (o.ColorHandling == ColorHandling.ConvertToSrgb)
+        {
+            ToSrgb(image);
+        }
+
+        if (!o.KeepMetadata)
+        {
+            image.Strip();
+            if (keepIcc is not null)
+            {
+                image.SetProfile(keepIcc);
+            }
+        }
+        else if (o.RemoveLocation)
+        {
+            RemoveLocation(image);
+        }
+
+        if (target == ImageFormat.Jpeg && image.HasAlpha)
+        {
+            var bg = o.JpegBackground;
+            image.BackgroundColor = new MagickColor((ushort)(bg.R * 257), (ushort)(bg.G * 257), (ushort)(bg.B * 257));
+            image.Alpha(AlphaOption.Remove);
+            image.Alpha(AlphaOption.Off);
+        }
+    }
+
+    private static void ToSrgb(MagickImage image)
+    {
+        var profile = image.GetColorProfile();
+        if (profile is not null)
+        {
+            image.TransformColorSpace(ColorProfiles.SRGB, ColorTransformMode.HighRes);
+            image.RemoveProfile("icc"); // untagged = sRGB; keeps files small
+            image.RemoveProfile("icm");
+        }
+        else if (image.ColorSpace == ColorSpace.CMYK)
+        {
+            image.TransformColorSpace(ColorProfiles.USWebCoatedSWOP, ColorProfiles.SRGB, ColorTransformMode.HighRes);
+            image.RemoveProfile("icc");
+        }
+        else if (image.ColorSpace is not (ColorSpace.sRGB or ColorSpace.Gray or ColorSpace.LinearGray))
+        {
+            image.ColorSpace = ColorSpace.sRGB;
+        }
+    }
+
+    private static void RemoveLocation(MagickImage image)
+    {
+        var exif = image.GetExifProfile();
+        if (exif is not null && GpsTags.Value.Any(t => exif.Values.Any(v => v.Tag == t)))
+        {
+            foreach (var tag in GpsTags.Value)
+            {
+                exif.RemoveValue(tag);
+            }
+
+            image.SetProfile(exif);
+        }
+
+        var xmp = image.GetProfile("xmp");
+        if (xmp is null)
+        {
+            return;
+        }
+
+        var cleaned = RemoveXmpGps(xmp.ToByteArray());
+        image.RemoveProfile("xmp");
+        if (cleaned is not null)
+        {
+            image.SetProfile(new ImageProfile("xmp", cleaned));
+        }
+
+        // If the XMP could not be parsed it is dropped entirely: location privacy wins over keeping it.
+    }
+
+    internal static byte[]? RemoveXmpGps(byte[] xmp)
+    {
+        try
+        {
+            using var stream = new MemoryStream(xmp, writable: false);
+            using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+            var doc = XDocument.Load(reader, LoadOptions.PreserveWhitespace);
+            XNamespace exifNs = ExifNs;
+            doc.Descendants().Where(e => e.Name.Namespace == exifNs && e.Name.LocalName.StartsWith("GPS", StringComparison.Ordinal)).Remove();
+            doc.Descendants().Attributes().Where(a => a.Name.Namespace == exifNs && a.Name.LocalName.StartsWith("GPS", StringComparison.Ordinal)).Remove();
+            using var output = new MemoryStream();
+            using (var writer = XmlWriter.Create(output, new XmlWriterSettings { OmitXmlDeclaration = true, Encoding = new System.Text.UTF8Encoding(false) }))
+            {
+                doc.Save(writer);
+            }
+
+            return output.ToArray();
+        }
+        catch (XmlException)
+        {
+            return null;
+        }
+    }
+
+    private static void Encode(MagickImage image, ImageFormat target, ConversionOptions o, Stream output)
+    {
+        switch (target)
+        {
+            case ImageFormat.Jpeg:
+                image.Quality = (uint)Math.Clamp(o.JpegQuality, 1, 100);
+                image.Write(output, MagickFormat.Jpeg);
+                break;
+            case ImageFormat.Png:
+                image.Write(output, new PngWriteDefines { CompressionLevel = (uint)Math.Clamp(o.PngCompressionLevel, 0, 9) });
+                break;
+            case ImageFormat.WebP:
+                image.Quality = (uint)Math.Clamp(o.WebPQuality, 1, 100);
+                image.Write(output, new WebPWriteDefines { Lossless = o.WebPLossless });
+                break;
+            case ImageFormat.Tiff:
+                image.Settings.Compression = o.TiffCompression switch
+                {
+                    TiffCompression.None => CompressionMethod.NoCompression,
+                    TiffCompression.Zip => CompressionMethod.Zip,
+                    _ => CompressionMethod.LZW,
+                };
+                image.Write(output, MagickFormat.Tiff);
+                break;
+            case ImageFormat.Avif:
+                image.Quality = (uint)Math.Clamp(o.AvifQuality, 1, 100);
+                image.Settings.SetDefine(MagickFormat.Heic, "speed", o.AvifSpeed switch
+                {
+                    AvifSpeed.Best => 4,
+                    AvifSpeed.Fast => 8,
+                    _ => 6,
+                });
+                image.Write(output, MagickFormat.Avif);
+                break;
+            default:
+                throw new ConversionException(ConversionErrorCode.UnsupportedFormat);
+        }
+    }
+
+    private static PdfPage ToPdfPage(MagickImage image, ImageFormat from, byte[] original, bool singleFrame, ConversionOptions o)
+    {
+        var dpi = Dpi(image);
+        if (from == ImageFormat.Jpeg && singleFrame && o.PdfImageMode == PdfImageMode.Lossless && CanPassThroughJpeg(image, o))
+        {
+            // Original JPEG bytes, no recompression (no rotation, colour or privacy change needed).
+            return new PdfPage(original, (int)image.Width, (int)image.Height, dpi);
+        }
+
+        Prepare(image, o.PdfImageMode == PdfImageMode.SmallerJpeg && !image.HasAlpha ? ImageFormat.Jpeg : ImageFormat.Png, o);
+        using var ms = new MemoryStream();
+        if (o.PdfImageMode == PdfImageMode.SmallerJpeg && !image.HasAlpha)
+        {
+            image.Quality = 90;
+            image.Write(ms, MagickFormat.Jpeg);
+        }
+        else
+        {
+            // Truecolour 8-bit PNG: PDFsharp cannot import palette (indexed) PNGs, which ImageMagick
+            // picks automatically for images with few colours.
+            image.Write(ms, image.HasAlpha ? MagickFormat.Png32 : MagickFormat.Png24);
+        }
+
+        return new PdfPage(ms.ToArray(), (int)image.Width, (int)image.Height, dpi);
+    }
+
+    private static bool CanPassThroughJpeg(MagickImage image, ConversionOptions o)
+    {
+        var upright = image.Orientation is OrientationType.TopLeft or OrientationType.Undefined;
+        var plainColour = image.ColorSpace is ColorSpace.sRGB or ColorSpace.Gray && image.GetColorProfile() is null;
+        var noLocation = !o.RemoveLocation || image.GetExifProfile() is not { } exif || !GpsTags.Value.Any(t => exif.Values.Any(v => v.Tag == t));
+        var metadataOk = o.KeepMetadata || (image.GetExifProfile() is null && image.GetProfile("xmp") is null);
+        return upright && plainColour && noLocation && metadataOk;
+    }
+
+    private static double Dpi(MagickImage image)
+    {
+        var d = image.Density;
+        var dpi = d.Units switch
+        {
+            DensityUnit.PixelsPerInch => d.X,
+            DensityUnit.PixelsPerCentimeter => d.X * 2.54,
+            _ => 0,
+        };
+        return dpi is >= 10 and <= 2400 ? dpi : 72;
+    }
+
+    internal static MagickFormat ToMagick(ImageFormat f) => f switch
+    {
+        ImageFormat.Jpeg => MagickFormat.Jpeg,
+        ImageFormat.Png => MagickFormat.Png,
+        ImageFormat.WebP => MagickFormat.WebP,
+        ImageFormat.Heic => MagickFormat.Heic,
+        ImageFormat.Tiff => MagickFormat.Tiff,
+        ImageFormat.Avif => MagickFormat.Avif,
+        ImageFormat.Svg => MagickFormat.Rsvg, // librsvg directly: never the Inkscape delegate or the internal MSVG renderer
+        ImageFormat.Bmp => MagickFormat.Bmp,
+        _ => throw new ConversionException(ConversionErrorCode.UnsupportedFormat),
+    };
+}

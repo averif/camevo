@@ -2,7 +2,8 @@
 
 Every library bundled with the app must be listed here with its license. `scripts/check.ps1`
 fails if a NuGet package used by a shipped project (anything under `src/` or `spike/`) is not
-listed below by its package id in backticks.
+listed in the **Bundled** part below by its package id in backticks. It also fails if a shipped
+project uses a package that is only approved in the **Build and test only** part.
 
 Rule: no AGPL or GPL code is linked into the app (see CLAUDE.md rule 6).
 
@@ -10,11 +11,53 @@ Rule: no AGPL or GPL code is linked into the app (see CLAUDE.md rule 6).
 
 | Package | Version | License | Notes |
 |---|---|---|---|
-| _none yet_ | | | Phase 0 spike uses only .NET 8 / WPF (MIT, part of the runtime). |
+| `Magick.NET-Q16-AnyCPU` | 14.17.2 | Apache-2.0 | Image decode/encode. Contains the native `Magick.Native-Q16-*` libraries listed below. |
+| `Magick.NET.Core` | 14.17.2 | Apache-2.0 | Dependency of Magick.NET. |
+| `PDFsharp` | 6.2.4 | MIT | PDF output only (never reads PDFs). |
+| `Microsoft.Extensions.Logging.Abstractions` | 8.0.3 | MIT | Dependency of PDFsharp. |
+| `Microsoft.Extensions.DependencyInjection.Abstractions` | 8.0.2 | MIT | Dependency of PDFsharp. |
+| `System.Security.Cryptography.Pkcs` | 8.0.1 | MIT | Dependency of PDFsharp. |
+
+The .NET 8 runtime and WPF are MIT (Microsoft).
+
+### Native libraries inside Magick.NET 14.17.2 (from the package's `Notice.txt`)
+
+The full license texts are in the package's `Notice.txt`, which must ship with the app (slice 10).
+
+| Library | License |
+|---|---|
+| ImageMagick 7.1.2-32 | ImageMagick License (Apache-2.0 style) |
+| aom 3.15.1 | BSD-2-Clause (+ AOMedia patent license) |
+| brotli, libffi, harfbuzz, libxml2, lcms2, fontconfig, pixman, libraqm | MIT / MIT-style |
+| libbzip2, zlib, zstd, libzip, libjpeg-turbo, libpng, libtiff, libwebp, openjpeg, openjph, openexr, imath, libjxl, libhwy, openh264 | BSD / Zlib / IJG / libpng / Apache-2.0 style permissive |
+| freetype 2.14.3 | FreeType License (FTL), used under FTL, not GPL-2 |
+| liblzma | Public domain / 0BSD |
+| cairo 1.18.6 | LGPL-2.1 / MPL-1.1 |
+| **libheif 1.23.5** | **LGPL-3.0** (HEIC/AVIF container) |
+| **libde265 1.1.3** | **LGPL-3.0** (HEVC decoder for HEIC input; see patent risk in CLAUDE.md) |
+| **librsvg 2.40.20**, libcroco, pango, glib, gdk-pixbuf, fribidi | **LGPL-2.0/2.1** (SVG rendering) |
+| **liblqr 0.4.2** | **LGPL-3.0** |
+| **libraw 0.22.2** | **LGPL-2.1** (or CDDL-1.0) |
+
+**GPL check (slice 4, Magick.NET 14.17.2):** FFTW and JBIG-KIT are not in `Notice.txt`, and
+their code is not in the win-x64 or win-arm64 DLLs (no `fftw_*` / `jbg_*` symbols). JBIG isn't a
+registered format at runtime (`MagickNET.SupportedFormats`). x265 and kvazaar are absent too, so
+there's no HEVC *encoder*. Runtime delegate list: `bzlib cairo freetype gslib heic jng jp2 jpeg
+jxl lcms lqr lzma openexr pangocairo png ps raqm raw rsvg tiff webp xml zip zlib zstd`.
+`gslib`/`ps` would call an externally installed Ghostscript (AGPL). Our `policy.xml` denies the
+PDF/PS/EPS/XPS coders and all delegates, so it can't be reached.
+
+**LGPL obligations (before release, Phase 7):** ship the license texts (`Notice.txt`), offer
+the corresponding source (link to the Magick.NET / ImageMagick dependency sources at the shipped
+versions), and keep `Magick.Native-*.dll` a separate, replaceable file.
 
 ## Build and test only (not shipped)
 
-| Package | License |
-|---|---|
-| `xunit`, `xunit.runner.visualstudio` | Apache-2.0 |
-| `Microsoft.NET.Test.Sdk` | MIT |
+| Package | License | Approved for |
+|---|---|---|
+| `xunit`, `xunit.runner.visualstudio` | Apache-2.0 | all test projects |
+| `Microsoft.NET.Test.Sdk` | MIT | all test projects |
+| `NetVips` | MIT | Engines.Images.Tests (independent decoder / fixture generator) |
+| `NetVips.Native` | LGPL-3.0-or-later (libvips + deps) | Engines.Images.Tests |
+| `PdfPig` | Apache-2.0 | Engines.Images.Tests (independent PDF reader) |
+| `FlaUI.UIA3`, `FlaUI.Core` | MIT | App.UITests (slice 9) |

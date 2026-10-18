@@ -5,18 +5,8 @@ namespace WheelConvt.Engines.Images.Tests;
 
 public class MatrixDocTests
 {
-    // Declaration-only stand-in until the real converter exists (slice 4 swaps this for it).
-    private sealed class Declared : IConverter
-    {
-        public string Id => "images";
-
-        public IReadOnlyList<ConversionPair> Pairs => ImagePairs.All;
-
-        public Task<ConversionOutcome> ConvertAsync(ConversionRequest request, IProgress<ConversionProgress> progress, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
-    }
-
-    internal static CapabilityMatrix Matrix() => CapabilityMatrix.Build([new Declared()]);
+    // The real registered converters.
+    internal static CapabilityMatrix Matrix() => CapabilityMatrix.Build([new ImageConverter()]);
 
     [Fact]
     public void Image_matrix_has_50_pairs_and_43_enabled()
