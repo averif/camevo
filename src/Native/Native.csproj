@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- All Win32 / P/Invoke lives here, behind interfaces (CLAUDE.md rule 5). -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <AssemblyName>WheelConvt.Native</AssemblyName>
+    <RootNamespace>WheelConvt.Native</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Core\Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="WheelConvt.Native.Tests" />
+  </ItemGroup>
+
+</Project>

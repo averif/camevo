@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Child process used by Native.Tests to simulate crashes (killed mid-write, etc.). Not shipped. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <AssemblyName>WheelConvt.Native.TestHelper</AssemblyName>
+    <RootNamespace>WheelConvt.Native.TestHelper</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Native\Native.csproj" />
+  </ItemGroup>
+
+</Project>
