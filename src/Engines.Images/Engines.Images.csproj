@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Image conversion behind IConverter. Works on streams only; never touches paths. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>WheelConvt.Engines.Images</AssemblyName>
+    <RootNamespace>WheelConvt.Engines.Images</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Core\Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="WheelConvt.Engines.Images.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -26,3 +26,4 @@ jobs:
           global-json-file: global.json
       - run: dotnet test tests/Spike.Logic.Tests -c Release
       - run: dotnet test tests/Core.Tests -c Release
+      - run: dotnet test tests/Engines.Images.Tests -c Release
