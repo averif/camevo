@@ -218,7 +218,7 @@ public class SettingsAndNotificationUiTests
     }
 
     [Fact]
-    public void Notification_summarises_and_offers_undo()
+    public void Notification_summarises_and_does_not_offer_undo_while_it_is_postponed()
     {
         using var host = new Host("notify");
         var note = Host.WaitFor(() => host.TopLevel("Notification"), "notification");
@@ -226,8 +226,9 @@ public class SettingsAndNotificationUiTests
         var details = Host.Find(note, cf => cf.ByAutomationId("NotificationDetails"), "details").Name;
         Assert.Contains("1 skipped", details, StringComparison.Ordinal);
         Assert.Contains("1 failed: This file looks damaged and couldn't be read.", details, StringComparison.Ordinal);
-        Host.Find(note, cf => cf.ByAutomationId("Undo"), "Undo button").AsButton().Invoke();
-        Assert.Equal("UNDO", host.WaitForStatus(s => s == "UNDO", "undo"));
+        Assert.NotNull(note.FindFirstDescendant(cf => cf.ByAutomationId("ShowInFolder")));
+        Assert.Null(note.FindFirstDescendant(cf => cf.ByAutomationId("Undo")));
+        Assert.DoesNotContain(note.FindAllDescendants(), e => e.Name.Contains("Undo", StringComparison.OrdinalIgnoreCase));
     }
 }
 

@@ -78,4 +78,5 @@ The spike is throwaway. When done, give me a written result against every pass c
 - Location (GPS) metadata is removed by default; the rest of the metadata is kept by default.
 - Phase 1 settings defaults in PHASE1_PLAN.md section 8 are approved.
 - Test-only dependencies approved: FlaUI, PdfPig, NetVips + NetVips.Native. Test projects only; the license check fails if a shipped project references them.
-- HEIC test fixtures come from the owner later; HEIC tests are added when they arrive.
+- HEIC test fixtures come from the owner later; HEIC tests are added when they arrive.- Manual test (owner, Phase 1): **Undo is postponed.** It failed (no Undo button appeared) and is removed from the notification, tray menu and help until it works. Known issue in docs/PHASE1_REPORT.md. The tested Core Undo + Native RecycleBin stay in the code, unused.
+- Manual test (owner, Phase 1): a sideways photo stayed sideways. Fixed: XMP tiff:Orientation is now reset to 1 with EXIF after pixels are made upright (ImageMagick only updated EXIF). All 8 orientations x JPEG/TIFF/WebP sources x all outputs are covered by tests.

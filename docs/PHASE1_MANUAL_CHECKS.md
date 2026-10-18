@@ -30,7 +30,7 @@ Mark each row **Pass / Fail / Untested** with a short note.
 | M3 | Drop on JPG | Wheel closes; a notification bottom-right shows progress then "Converted to JPG."; `name.jpg` appears next to the original; the original is unchanged |
 | M4 | Do M3 again | New file is `name (1).jpg`; nothing is overwritten |
 | M5 | Click **Show in folder** | Explorer opens with the new file selected |
-| M6 | Click **Undo** | The new file goes to the Recycle Bin (check it's there); the original stays |
+| M6 | ~~Undo~~ | **Postponed** (known issue K1): there is no Undo in the app for now. Check that no Undo button or menu item appears anywhere |
 | M7 | Drag, tap Shift, use **→ / ←** then **Enter** | Highlight moves around the ring; Enter converts the highlighted format; the wheel shows "Converting…" until you release the mouse; releasing over the wheel does nothing else |
 | M8 | Drag, tap Shift, press **Esc** | Wheel closes, Explorer cancels the drag, no file created |
 | M9 | Drag, tap Shift, release on the centre, or away from the wheel | Nothing is converted; the wheel closes within about 1 s. Released over a folder, Explorer does its normal move or copy |
@@ -90,7 +90,7 @@ zip). There's no installer yet (Phase 7); nothing needs admin rights or .NET.
 | # | Machine | Steps | Expected |
 |---|---|---|---|
 | I1 | Windows 11 x64 (clean VM), standard user | Copy `artifacts\publish\win-x64`, run `WheelConvt.exe --self-test` in a terminal, then `echo %errorlevel%` | `0`, and the log says `self-test: PASS` |
-| I2 | Same | Run `WheelConvt.exe`, do M1, M3, M6, M8 | As above |
+| I2 | Same | Run `WheelConvt.exe`, do M1, M3, M8 | As above |
 | I3 | Windows 10 22H2 x64 (clean VM), standard user | Same as I1 and I2 | Same |
 | I4 | Windows on ARM64 (e.g. Snapdragon) | Copy `artifacts\publish\win-arm64`; same as I1 and I2 | Same. **I haven't run the ARM64 build**, only checked that it's a real ARM64 build |
 | I5 | Any | Copy the folder to a path with spaces or non-English letters (e.g. `Desktop\Ünïcode test`) | Self-test passes |

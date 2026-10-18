@@ -73,7 +73,6 @@ internal static class Program
                     break;
                 case "notify":
                     var n = new NotificationWindow();
-                    n.UndoRequested += (_, _) => Report("UNDO");
                     n.ShowSummary(
                         new BatchSummary(
                         [

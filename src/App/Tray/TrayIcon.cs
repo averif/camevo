@@ -12,14 +12,13 @@ internal sealed class TrayIcon : IDisposable
     private readonly Forms.NotifyIcon _icon;
     private readonly Icon _image;
 
-    public TrayIcon(string tooltip, Action settings, Action help, Action undo, Action cancel, Action quit)
+    public TrayIcon(string tooltip, Action settings, Action help, Action cancel, Action quit)
     {
         _image = DrawIcon();
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add(Strings.TraySettings, null, (_, _) => settings());
         menu.Items.Add(Strings.TrayHelp, null, (_, _) => help());
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add(Strings.TrayUndo, null, (_, _) => undo());
         menu.Items.Add(Strings.TrayCancel, null, (_, _) => cancel());
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(Strings.TrayQuit, null, (_, _) => quit());

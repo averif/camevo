@@ -250,6 +250,7 @@ public sealed class ImageConverter : IConverter
     private static void Prepare(MagickImage image, ImageFormat target, ConversionOptions o)
     {
         image.AutoOrient();
+        ResetOrientationMetadata(image);
 
         var keepIcc = o.ColorHandling == ColorHandling.KeepOriginalProfile ? image.GetColorProfile() : null;
         if (o.ColorHandling == ColorHandling.ConvertToSrgb)
@@ -326,6 +327,79 @@ public sealed class ImageConverter : IConverter
         }
 
         // If the XMP could not be parsed it is dropped entirely: location privacy wins over keeping it.
+    }
+
+    /// <summary>
+    /// After the pixels are upright, every orientation record must say "normal" (1), or a viewer rotates
+    /// the output a second time. ImageMagick updates the EXIF tag itself but leaves XMP tiff:Orientation
+    /// (written by Windows, Lightroom, phones) untouched — found in manual testing.
+    /// </summary>
+    private static void ResetOrientationMetadata(MagickImage image)
+    {
+        image.Orientation = OrientationType.TopLeft;
+        var exif = image.GetExifProfile();
+        if (exif?.GetValue(ExifTag.Orientation) is { } tag && tag.Value != 1)
+        {
+            exif.SetValue(ExifTag.Orientation, (ushort)1);
+            image.SetProfile(exif);
+        }
+
+        var xmp = image.GetProfile("xmp");
+        if (xmp is null)
+        {
+            return;
+        }
+
+        var fixedXmp = ResetXmpOrientation(xmp.ToByteArray());
+        image.RemoveProfile("xmp");
+        if (fixedXmp is not null)
+        {
+            image.SetProfile(new ImageProfile("xmp", fixedXmp));
+        }
+
+        // Unparseable XMP is dropped: a stale rotation hint is worse than losing the packet.
+    }
+
+    /// <summary>Sets every tiff:Orientation (attribute or element form) to 1. Returns null if the XMP
+    /// can't be parsed.</summary>
+    internal static byte[]? ResetXmpOrientation(byte[] xmp)
+    {
+        try
+        {
+            using var stream = new MemoryStream(xmp, writable: false);
+            using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+            var doc = XDocument.Load(reader, LoadOptions.PreserveWhitespace);
+            XNamespace tiff = "http://ns.adobe.com/tiff/1.0/";
+            var changed = false;
+            foreach (var a in doc.Descendants().Attributes(tiff + "Orientation").Where(a => a.Value.Trim() != "1"))
+            {
+                a.Value = "1";
+                changed = true;
+            }
+
+            foreach (var e in doc.Descendants(tiff + "Orientation").Where(e => e.Value.Trim() != "1"))
+            {
+                e.Value = "1";
+                changed = true;
+            }
+
+            if (!changed)
+            {
+                return xmp;
+            }
+
+            using var output = new MemoryStream();
+            using (var writer = XmlWriter.Create(output, new XmlWriterSettings { OmitXmlDeclaration = true, Encoding = new System.Text.UTF8Encoding(false) }))
+            {
+                doc.Save(writer);
+            }
+
+            return output.ToArray();
+        }
+        catch (XmlException)
+        {
+            return null;
+        }
     }
 
     internal static byte[]? RemoveXmpGps(byte[] xmp)

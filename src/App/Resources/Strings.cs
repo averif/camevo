@@ -30,8 +30,6 @@ public static class Strings
 
     public static string TrayHelp => Get("TrayHelp");
 
-    public static string TrayUndo => Get("TrayUndo");
-
     public static string TrayCancel => Get("TrayCancel");
 
     public static string TrayQuit => Get("TrayQuit");
@@ -54,15 +52,9 @@ public static class Strings
 
     public static string NotifyShowInFolder => Get("NotifyShowInFolder");
 
-    public static string NotifyUndo => Get("NotifyUndo");
-
     public static string NotifyCancel => Get("NotifyCancel");
 
     public static string NotifyClose => Get("NotifyClose");
-
-    public static string NotifyUndone => Get("NotifyUndone");
-
-    public static string NotifyUndoPartial => Get("NotifyUndoPartial");
 
     public static string SettingsTitle => Get("SettingsTitle");
 

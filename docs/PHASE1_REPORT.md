@@ -81,6 +81,22 @@ x64 (build 26300). Nothing ran on Windows 10 or ARM64.
 9. The CI UI tests need an interactive desktop on the GitHub runner. That hasn't been checked
    because no CI has run yet: the repo has no GitHub remote.
 
+## Known issues after the owner's manual test
+
+| # | Issue | Status |
+|---|---|---|
+| K1 | **Undo**: no Undo button appeared in the notification (manual test 8) | **Postponed.** Removed from the notification, the tray menu and "How to use" until it works, so the app doesn't promise it. The engine part (Core `Undo`, Native `RecycleBin`) is still in the code with its tests, unused. Re-enabling it is its own slice |
+| K2 | A sideways photo stayed sideways (manual test 4) | **Fixed** (see below). Still to confirm whether the test photo had an EXIF tag at all |
+
+### Orientation fix (K2)
+
+New tests cover all 8 EXIF orientation values, from JPEG, TIFF and WebP, to all 6 output formats
+(250 cases), checked with libvips for upright pixels and for no remaining rotation tag. EXIF
+handling was already correct, and so was the HEIC/AVIF container (`irot`) path. **Bug found:** XMP
+`tiff:Orientation` (written by Windows, Lightroom and phone editors) was carried into the output
+unchanged, so XMP-aware viewers rotated the already-upright output again. Now every EXIF and XMP
+orientation record is reset to 1 after rotating. With the fix disabled, 27 of the new tests fail.
+
 ## What you need to do
 
 1. Run [PHASE1_MANUAL_CHECKS.md](PHASE1_MANUAL_CHECKS.md): sections M, R, S, A on your PC, then I and E

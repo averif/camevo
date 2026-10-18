@@ -9,27 +9,24 @@ using WheelConvt.Core.Wheel;
 namespace WheelConvt.App.Notifications;
 
 /// <summary>Runs a batch (in the sandboxed workers) and reports it in the notification window.
-/// Remembers the last finished batch for Undo. UI thread for all public members.</summary>
+/// UI thread for all public members. Undo is postponed (known issue in the Phase 1 report).</summary>
 internal sealed class ConversionService
 {
     private readonly Func<AppSettings> _settings;
     private readonly BatchPipeline _pipeline;
-    private readonly IRecycleBin _recycleBin;
     private readonly AppLog _log;
     private readonly Lazy<NotificationWindow> _window;
     private CancellationTokenSource? _current;
 
-    public ConversionService(Func<AppSettings> settings, IConversionRunner runner, IOutputFileFactory outputs, CapabilityMatrix matrix, IRecycleBin recycleBin, AppLog log, int maxParallel)
+    public ConversionService(Func<AppSettings> settings, IConversionRunner runner, IOutputFileFactory outputs, CapabilityMatrix matrix, AppLog log, int maxParallel)
     {
         _settings = settings;
         _pipeline = new BatchPipeline(runner, outputs, AlwaysAllowGate.Instance, matrix, maxParallel);
-        _recycleBin = recycleBin;
         _log = log;
         _window = new Lazy<NotificationWindow>(() =>
         {
             var w = new NotificationWindow();
             w.CancelRequested += (_, _) => Cancel();
-            w.UndoRequested += (_, _) => UndoLast();
             return w;
         });
     }
@@ -45,22 +42,6 @@ internal sealed class ConversionService
     }
 
     public void Cancel() => _current?.Cancel();
-
-    public void UndoLast()
-    {
-        if (LastSummary is null)
-        {
-            return;
-        }
-
-        var results = Undo.Run(LastSummary, _recycleBin);
-        var recycled = results.Count(r => r.Outcome == UndoOutcome.Recycled);
-        _log.Info($"undo: {recycled} recycled, {results.Count - recycled} left in place");
-        LastSummary = null;
-        _window.Value.ShowMessage(
-            Strings.Format(Strings.NotifyUndone, recycled),
-            recycled < results.Count ? Strings.NotifyUndoPartial : string.Empty);
-    }
 
     private async Task RunAsync(WheelItem item, List<string> paths)
     {

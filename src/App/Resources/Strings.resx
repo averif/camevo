@@ -20,7 +20,6 @@
   <!-- Tray -->
   <data name="TraySettings" xml:space="preserve"><value>Settings…</value></data>
   <data name="TrayHelp" xml:space="preserve"><value>How to use…</value></data>
-  <data name="TrayUndo" xml:space="preserve"><value>Undo last conversion</value></data>
   <data name="TrayCancel" xml:space="preserve"><value>Cancel conversion</value></data>
   <data name="TrayQuit" xml:space="preserve"><value>Quit</value></data>
   <data name="TrayTooltip" xml:space="preserve"><value>WheelConvt: drag a file and tap {0}</value></data>
@@ -34,11 +33,8 @@
   <data name="NotifyCancelled" xml:space="preserve"><value>{0} cancelled</value></data>
   <data name="NotifyNothingConverted" xml:space="preserve"><value>Nothing was converted.</value></data>
   <data name="NotifyShowInFolder" xml:space="preserve"><value>Show in folder</value></data>
-  <data name="NotifyUndo" xml:space="preserve"><value>Undo</value></data>
   <data name="NotifyCancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="NotifyClose" xml:space="preserve"><value>Close</value></data>
-  <data name="NotifyUndone" xml:space="preserve"><value>Moved {0} file(s) to the Recycle Bin.</value></data>
-  <data name="NotifyUndoPartial" xml:space="preserve"><value>Some files were left in place (changed since, moved, or no Recycle Bin there).</value></data>
 
   <!-- Settings -->
   <data name="SettingsTitle" xml:space="preserve"><value>WheelConvt settings</value></data>
@@ -83,7 +79,7 @@
 2. While still holding the mouse button, tap {0} (press and release it quickly).
 3. Drop the files on a format in the wheel, or use the arrow keys and press Enter. Esc closes the wheel.
 
-New files are saved next to the originals (or in the folder chosen in Settings). Originals are never changed. Use Undo in the notification or the tray menu to move new files to the Recycle Bin.
+New files are saved next to the originals (or in the folder chosen in Settings). Originals are never changed.
 
 Limitations: dragging from apps that run as administrator doesn't open the wheel. Pictures dragged straight from web pages and email attachments must be saved first.
 
