@@ -1,0 +1,88 @@
+# Phase 1 — manual checks (the app, after slice 9)
+
+Automated tests cover the logic, the sandboxed worker, the conversions and the windows (UI
+Automation). They can't drag files across your desktop or look at the screen. Please run these
+and send back the results with `%LOCALAPPDATA%\WheelConvt\logs\wheelconvt.log` (it contains no
+file names unless you turn on debug logging).
+
+## Before you start
+
+1. **Quit the Phase 0 spike** (`WheelConvtSpike.exe`, still running since 13:09). Two apps hooking
+   the same gesture would both open a wheel.
+2. Run the app (no admin):
+
+   ```powershell
+   dotnet run --project src/App -c Release
+   ```
+
+   A ring icon appears in the notification area (it may be under the ^ arrow). The first start
+   takes a few seconds (one-time sandbox setup); later starts are faster.
+3. Use copies of images in a test folder (the app never changes originals, but be safe).
+
+Mark each row **Pass / Fail / Untested** with a short note.
+
+## M. Core flow
+
+| # | Check | Expected |
+|---|---|---|
+| M1 | Drag a PNG from Explorer, tap Shift | Wheel opens under the cursor: JPG, WEBP, TIFF, AVIF, PDF (no PNG, no HEIC). The centre says "1 file" |
+| M2 | Hover each segment | It highlights; the centre shows its name; the cursor shows Copy (+) over segments and "no" over the centre |
+| M3 | Drop on JPG | Wheel closes; a notification bottom-right shows progress then "Converted to JPG."; `name.jpg` appears next to the original; the original is unchanged |
+| M4 | Do M3 again | New file is `name (1).jpg`; nothing is overwritten |
+| M5 | Click **Show in folder** | Explorer opens with the new file selected |
+| M6 | Click **Undo** | The new file goes to the Recycle Bin (check it's there); the original stays |
+| M7 | Drag, tap Shift, use **→ / ←** then **Enter** | Highlight moves around the ring; Enter converts the highlighted format; the wheel shows "Converting…" until you release the mouse; releasing over the wheel does nothing else |
+| M8 | Drag, tap Shift, press **Esc** | Wheel closes, Explorer cancels the drag, no file created |
+| M9 | Drag, tap Shift, release on the centre, or away from the wheel | Nothing is converted; the wheel closes within about 1 s. Released over a folder, Explorer does its normal move or copy |
+| M10 | Select 5 images of different types (JPG, PNG, WebP, …), drag, tap, drop on WEBP | One notification for the batch; summary counts are right; files already WebP are "skipped" |
+| M11 | Include a broken image (rename a .txt to .jpg, or cut a JPG in half) in a batch | Others convert; the summary says "1 failed: This file looks damaged…" |
+| M12 | Start a large batch (e.g. 20 big photos → AVIF), click **Cancel** in the notification | Stops within a couple of seconds; no half-written files; already-finished files stay |
+| M13 | Drag a folder, tap Shift | Wheel says "Folders aren't supported yet." and offers nothing |
+| M14 | Drag an image from a web page (not the downloads list), tap Shift | Wheel says "Save the file first, then drag it." and offers nothing |
+| M15 | Drag a GIF or a text file | "No supported images." |
+| M16 | Hold Shift for the **whole** drag (Explorer's move) | No wheel; Explorer moves as usual |
+| M17 | Normal drag without tapping | Explorer behaves exactly as without the app |
+
+## R. Real-world files
+
+| # | Check | Expected |
+|---|---|---|
+| R1 | iPhone **HEIC** → JPG and PNG | Correct colours (not washed out or oversaturated), upright, no location data (check Properties → Details) |
+| R2 | Phone photo shot sideways (EXIF rotated) → PNG | Output is upright |
+| R3 | **CMYK** JPEG (print file) → PNG | Colours look right, not inverted |
+| R4 | Transparent PNG → JPG | Transparent areas become white |
+| R5 | Transparent PNG → WebP / AVIF / TIFF | Transparency kept |
+| R6 | Multi-page TIFF (scanner) → PDF | One PDF page per TIFF page |
+| R7 | Huge panorama (50 MP or more) → WebP | Converts (may take a while); the app stays responsive |
+| R8 | SVG (e.g. a logo) → PNG | 2048 px on the long side; looks right |
+| R9 | Partially downloaded file (cancel a download half-way) | "This file is incomplete…" |
+
+## S. Settings and tray
+
+| # | Check | Expected |
+|---|---|---|
+| S1 | Tray icon → right-click → **Settings…** | Settings window. Change JPG quality to 50, Save, convert → smaller file |
+| S2 | Wheel key → **Ctrl**, Save | Tapping Ctrl opens the wheel; Shift doesn't. Tooltip shows Ctrl |
+| S3 | Output → **In this folder** + Browse | New files land in that folder |
+| S4 | Output folder you can't write to (e.g. `C:\Windows`) | Conversion fails with "Couldn't save… choose an output folder in Settings" |
+| S5 | **Remove location** on (default) vs off with a GPS photo | Location removed vs kept in the output's Properties → Details |
+| S6 | **Start with Windows** on, sign out and in | App starts in the tray |
+| S7 | Tray menu with the keyboard: **Win+B**, arrows to the icon, menu key, arrows, Enter | Menu items work without a mouse |
+| S8 | **How to use…** | Help text, including the admin-window limitation and the privacy statement |
+| S9 | **Quit**, then drag and tap | Nothing happens; no WheelConvt processes remain in Task Manager |
+
+## A. Accessibility and displays
+
+| # | Check | Expected |
+|---|---|---|
+| A1 | High contrast (Left Alt + Left Shift + Print Screen), open the wheel | Wheel uses system colours with visible outlines; still readable |
+| A2 | Narrator on (Ctrl+Win+Enter), open the wheel, use the arrows | Narrator announces the highlighted format (e.g. "PNG") |
+| A3 | Screen edges and corners: tap with the cursor at each edge and corner, incl. next to the taskbar | The **whole** wheel stays on screen (it moves inward) |
+| A4 | Second monitor; mixed scaling (100% + 150%) | Wheel is placed and sized correctly on both; the cursor-to-segment hit area matches what you see |
+| A5 | Wheel opens quickly | The log line "wheel opened in N ms" stays well under 150 ms |
+| A6 | Focus | The window you dragged from keeps focus (title bar stays active) |
+
+## Still pending from Phase 0 (spike checklist P1–P13)
+
+Alt key (not offered in the app until it tests clean), email attachments, browser downloads list,
+Windows 10, ARM64, elevated window. Windows 10 and ARM64 builds come with slice 10 packaging.
