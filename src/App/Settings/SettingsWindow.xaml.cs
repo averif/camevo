@@ -1,0 +1,142 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using WheelConvt.App.Resources;
+using WheelConvt.Core.Conversion;
+using WheelConvt.Core.Interaction;
+using WheelConvt.Core.Pipeline;
+using WheelConvt.Core.Settings;
+
+namespace WheelConvt.App.Settings;
+
+/// <summary>Edits a copy of <see cref="AppSettings"/>. On Save the result is in <see cref="Result"/>.
+/// Invalid entries are highlighted and announced; nothing is saved until all are valid.</summary>
+internal sealed partial class SettingsWindow : Window
+{
+    private readonly AppSettings _original;
+
+    public SettingsWindow(AppSettings settings)
+    {
+        InitializeComponent();
+        _original = settings;
+        Load(settings);
+    }
+
+    public AppSettings? Result { get; private set; }
+
+    private void Load(AppSettings s)
+    {
+        var c = s.Conversion;
+        (s.WheelKey == ModifierKey.Ctrl ? KeyCtrl : KeyShift).IsChecked = true;
+        (s.OutputLocation == OutputLocation.ChosenFolder ? InFolder : NextToOriginal).IsChecked = true;
+        FolderBox.Text = s.OutputFolder ?? string.Empty;
+        JpegQuality.Text = c.JpegQuality.ToString(CultureInfo.CurrentCulture);
+        WebpQuality.Text = c.WebPQuality.ToString(CultureInfo.CurrentCulture);
+        WebpLossless.IsChecked = c.WebPLossless;
+        AvifQuality.Text = c.AvifQuality.ToString(CultureInfo.CurrentCulture);
+        AvifSpeed.SelectedIndex = (int)c.AvifSpeed;
+        PngLevel.Text = c.PngCompressionLevel.ToString(CultureInfo.CurrentCulture);
+        TiffCompression.SelectedIndex = (int)c.TiffCompression;
+        PdfMode.SelectedIndex = (int)c.PdfImageMode;
+        SvgSize.Text = c.SvgLongSide.ToString(CultureInfo.CurrentCulture);
+        KeepMetadata.IsChecked = c.KeepMetadata;
+        RemoveLocation.IsChecked = c.RemoveLocation;
+        KeepProfile.IsChecked = c.ColorHandling == ColorHandling.KeepOriginalProfile;
+        JpegBackground.Text = $"#{c.JpegBackground.R:X2}{c.JpegBackground.G:X2}{c.JpegBackground.B:X2}";
+        StartWithWindows.IsChecked = s.StartWithWindows;
+        DebugLogging.IsChecked = s.DebugLogging;
+    }
+
+    private void OnBrowse(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Multiselect = false };
+        if (Directory.Exists(FolderBox.Text))
+        {
+            dialog.InitialDirectory = FolderBox.Text;
+        }
+
+        if (dialog.ShowDialog(this) == true)
+        {
+            FolderBox.Text = dialog.FolderName;
+            InFolder.IsChecked = true;
+        }
+    }
+
+    private void OnSave(object sender, RoutedEventArgs e)
+    {
+        var errors = new List<Control>();
+        int Number(TextBox box, int min, int max)
+        {
+            if (int.TryParse(box.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out var v) && v >= min && v <= max)
+            {
+                box.ClearValue(BorderBrushProperty);
+                return v;
+            }
+
+            box.BorderBrush = Brushes.Firebrick;
+            errors.Add(box);
+            return min;
+        }
+
+        var jpeg = Number(JpegQuality, 1, 100);
+        var webp = Number(WebpQuality, 1, 100);
+        var avif = Number(AvifQuality, 1, 100);
+        var png = Number(PngLevel, 0, 9);
+        var svg = Number(SvgSize, 256, 16384);
+        var background = ParseColor(JpegBackground.Text);
+        if (background is null)
+        {
+            JpegBackground.BorderBrush = Brushes.Firebrick;
+            errors.Add(JpegBackground);
+        }
+
+        var useFolder = InFolder.IsChecked == true;
+        if (useFolder && !Directory.Exists(FolderBox.Text))
+        {
+            FolderBox.BorderBrush = Brushes.Firebrick;
+            errors.Add(FolderBox);
+        }
+
+        if (errors.Count > 0)
+        {
+            ValidationText.Text = Strings.SettingsInvalid;
+            errors[0].Focus();
+            return;
+        }
+
+        Result = (_original with
+        {
+            WheelKey = KeyCtrl.IsChecked == true ? ModifierKey.Ctrl : ModifierKey.Shift,
+            OutputLocation = useFolder ? OutputLocation.ChosenFolder : OutputLocation.NextToOriginal,
+            OutputFolder = useFolder ? FolderBox.Text : _original.OutputFolder,
+            StartWithWindows = StartWithWindows.IsChecked == true,
+            DebugLogging = DebugLogging.IsChecked == true,
+            Conversion = _original.Conversion with
+            {
+                JpegQuality = jpeg,
+                WebPQuality = webp,
+                WebPLossless = WebpLossless.IsChecked == true,
+                AvifQuality = avif,
+                AvifSpeed = (AvifSpeed)Math.Max(0, AvifSpeed.SelectedIndex),
+                PngCompressionLevel = png,
+                TiffCompression = (TiffCompression)Math.Max(0, TiffCompression.SelectedIndex),
+                PdfImageMode = (PdfImageMode)Math.Max(0, PdfMode.SelectedIndex),
+                SvgLongSide = svg,
+                KeepMetadata = KeepMetadata.IsChecked == true,
+                RemoveLocation = RemoveLocation.IsChecked == true,
+                ColorHandling = KeepProfile.IsChecked == true ? ColorHandling.KeepOriginalProfile : ColorHandling.ConvertToSrgb,
+                JpegBackground = background!.Value,
+            },
+        }).Normalized();
+        DialogResult = true;
+    }
+
+    internal static RgbColor? ParseColor(string text)
+    {
+        var t = text.Trim().TrimStart('#');
+        return t.Length == 6 && uint.TryParse(t, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var v)
+            ? new RgbColor((byte)(v >> 16), (byte)(v >> 8), (byte)v)
+            : null;
+    }
+}

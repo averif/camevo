@@ -254,10 +254,23 @@ public sealed class OleDropTarget : IOleDropTarget
 }
 
 /// <summary>Registers a window as an OLE drop target (the UI thread must be STA with OLE initialised;
-/// WPF does that). The window must not also be a WPF drop target (AllowDrop = false).</summary>
+/// WPF does that). WPF registers its own drop target on every window it creates (even with
+/// AllowDrop = false), so that registration is revoked first and replaced by ours.</summary>
 public static partial class DropTargetRegistration
 {
-    public static void Register(nint hwnd, IOleDropTarget target) => Marshal.ThrowExceptionForHR(RegisterDragDrop(hwnd, target));
+    private const int DRAGDROP_E_ALREADYREGISTERED = unchecked((int)0x80040101);
+
+    public static void Register(nint hwnd, IOleDropTarget target)
+    {
+        var hr = RegisterDragDrop(hwnd, target);
+        if (hr == DRAGDROP_E_ALREADYREGISTERED)
+        {
+            _ = RevokeDragDrop(hwnd);
+            hr = RegisterDragDrop(hwnd, target);
+        }
+
+        Marshal.ThrowExceptionForHR(hr);
+    }
 
     public static void Revoke(nint hwnd) => _ = RevokeDragDrop(hwnd);
 

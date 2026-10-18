@@ -1,0 +1,196 @@
+using System.Threading.Channels;
+using System.Windows;
+using System.Windows.Threading;
+using WheelConvt.App.Logging;
+using WheelConvt.App.Notifications;
+using WheelConvt.App.Resources;
+using WheelConvt.App.Settings;
+using WheelConvt.App.Tray;
+using WheelConvt.App.Wheel;
+using WheelConvt.Core.Conversion;
+using WheelConvt.Core.Interaction;
+using WheelConvt.Core.Settings;
+using WheelConvt.Core.Wheel;
+using WheelConvt.Native.Files;
+using WheelConvt.Native.Interaction;
+using WheelConvt.Native.Sandbox;
+using WheelConvt.Native.SystemIntegration;
+
+namespace WheelConvt.App;
+
+/// <summary>
+/// Composition root: settings, sandboxed worker pool, wheel, drop target, hooks, tray, notifications.
+/// Disposal (exit or crash) removes the hooks first, then the drop target, then kills the workers.
+/// </summary>
+internal sealed class AppHost : IDisposable
+{
+    private static readonly TimeSpan MaxTap = TimeSpan.FromMilliseconds(400);
+
+    private readonly Dispatcher _ui;
+    private readonly AppLog _log;
+    private readonly SettingsStore _store;
+    private readonly IStartupRegistration _startup = new StartupRegistration();
+    private readonly Channel<InputEvent> _input = Channel.CreateUnbounded<InputEvent>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
+    private readonly CancellationTokenSource _cts = new();
+    private readonly object _gate = new();
+    private readonly CapabilityMatrix _matrix = DeclaredImageConverter.Matrix();
+    private readonly IScreen _screen = new Screen();
+    private AppSettings _settings;
+    private InteractionController? _controller;
+    private SandboxedWorkerPool? _pool;
+    private WheelWindow? _wheelWindow;
+    private WheelController? _wheel;
+    private OleDropTarget? _dropTarget;
+    private LowLevelInputHook? _hook;
+    private TrayIcon? _tray;
+    private ConversionService? _conversions;
+    private Task? _pump;
+    private int _disposed;
+
+    public AppHost(Dispatcher ui, AppLog log, SettingsStore store)
+    {
+        _ui = ui;
+        _log = log;
+        _store = store;
+        var (settings, result) = store.Load();
+        _settings = settings;
+        _log.DebugEnabled = settings.DebugLogging;
+        _log.Info($"starting; settings {result}; {Environment.OSVersion.VersionString}; {(Environment.Is64BitProcess ? "64" : "32")}-bit");
+    }
+
+    public void Start()
+    {
+        _pool = new SandboxedWorkerPool(new WorkerPoolOptions { WorkerPath = Path.Combine(AppContext.BaseDirectory, "WheelConvt.Worker.exe") });
+        _conversions = new ConversionService(() => _settings, _pool, new SafeOutputFileFactory(), _matrix, new RecycleBin(), _log, Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
+
+        _wheelWindow = new WheelWindow();
+        _wheel = new WheelController(_wheelWindow, _matrix, _screen, _log, (item, files) => _ = _conversions.Start(item, files), OnWheelClosed);
+        _dropTarget = new OleDropTarget(_wheel, _wheelWindow.Handle);
+        _dropTarget.SinkFailed += (_, ex) => _log.Error("drop sink: " + AppLog.Describe(ex));
+        _wheel.DropTarget = _dropTarget;
+        DropTargetRegistration.Register(_wheelWindow.Handle, _dropTarget);
+
+        var (dx, dy) = _screen.DragThreshold;
+        _controller = new InteractionController(dx, dy, _settings.WheelKey, MaxTap);
+        _hook = new LowLevelInputHook(_input.Writer);
+        _pump = Task.Run(() => PumpAsync(_cts.Token));
+
+        _tray = new TrayIcon(Tooltip(), OpenSettings, ShowHelp, () => _conversions.UndoLast(), () => _conversions.Cancel(), () => Application.Current.Shutdown());
+        _log.Info("ready");
+    }
+
+    private string Tooltip() => Strings.Format(Strings.TrayTooltip, _settings.WheelKey == ModifierKey.Ctrl ? Strings.SettingsKeyCtrl : Strings.SettingsKeyShift);
+
+    private async Task PumpAsync(CancellationToken ct)
+    {
+        try
+        {
+            await foreach (var e in _input.Reader.ReadAllAsync(ct).ConfigureAwait(false))
+            {
+                ControllerOutput o;
+                lock (_gate)
+                {
+                    o = _controller!.Handle(e);
+                }
+
+                if (o.Action != ControllerAction.None)
+                {
+                    _ = _ui.BeginInvoke(DispatcherPriority.Send, () => OnAction(o));
+                }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Normal shutdown.
+        }
+    }
+
+    private void OnAction(ControllerOutput o)
+    {
+        switch (o.Action)
+        {
+            case ControllerAction.OpenWheel:
+                _wheel!.Open(new PixelPoint(o.X, o.Y), o.TriggerTimestamp);
+                break;
+            case ControllerAction.DragEnded:
+                _wheel!.DragEnded();
+                break;
+            case ControllerAction.CancelWheel:
+                _wheel!.Cancel();
+                break;
+            case ControllerAction.Navigate:
+                _wheel!.Navigate(o.Step);
+                break;
+            case ControllerAction.Apply:
+                _wheel!.ApplyHighlighted();
+                break;
+        }
+    }
+
+    private void OnWheelClosed()
+    {
+        lock (_gate)
+        {
+            _controller?.NotifyWheelClosed();
+        }
+    }
+
+    private void OpenSettings()
+    {
+        var window = new SettingsWindow(_settings);
+        if (window.ShowDialog() != true || window.Result is not { } updated)
+        {
+            return;
+        }
+
+        _settings = updated;
+        _store.Save(updated);
+        _log.DebugEnabled = updated.DebugLogging;
+        lock (_gate)
+        {
+            _controller!.Key = updated.WheelKey;
+        }
+
+        try
+        {
+            _startup.Set(updated.StartWithWindows, Environment.ProcessPath!);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            _log.Error("start-with-Windows setting: " + AppLog.Describe(ex));
+        }
+
+        _tray?.SetTooltip(Tooltip());
+        _log.Info("settings saved");
+    }
+
+    private void ShowHelp() =>
+        MessageBox.Show(Strings.Format(Strings.HelpText, _settings.WheelKey == ModifierKey.Ctrl ? Strings.SettingsKeyCtrl : Strings.SettingsKeyShift), Strings.HelpTitle);
+
+    /// <summary>Safe from any thread and more than once (exit and crash paths).</summary>
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
+        _hook?.Dispose();          // 1. stop seeing input
+        _cts.Cancel();
+        _input.Writer.TryComplete();
+        if (_ui.CheckAccess())
+        {
+            if (_wheelWindow is not null)
+            {
+                DropTargetRegistration.Revoke(_wheelWindow.Handle); // 2. no more drops
+                _wheelWindow.Close();
+            }
+
+            _tray?.Dispose();
+        }
+
+        _pool?.Dispose();          // 3. kill workers (kill-on-close would do it anyway)
+        _cts.Dispose();
+        _log.Info("stopped");
+    }
+}

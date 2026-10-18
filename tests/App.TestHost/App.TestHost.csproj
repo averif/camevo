@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Test-only host for FlaUI: shows the app's real wheel / settings / notification windows with
+       chosen inputs, driven by the real low-level keyboard hook. Not shipped. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>WheelConvt.App.TestHost</AssemblyName>
+    <RootNamespace>WheelConvt.App.TestHost</RootNamespace>
+    <ApplicationManifest>..\..\src\App\app.manifest</ApplicationManifest>
+    <IsPackable>false</IsPackable>
+    <StartupObject>WheelConvt.App.TestHost.Program</StartupObject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\App\App.csproj" />
+  </ItemGroup>
+
+</Project>

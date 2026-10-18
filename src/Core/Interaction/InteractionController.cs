@@ -105,6 +105,16 @@ public sealed class InteractionController
         }
     }
 
+    /// <summary>Keys that control an open wheel: arrows choose, Enter applies, Esc cancels.</summary>
+    public static (ControllerAction Action, int Step)? MapWheelKey(int virtualKey) => virtualKey switch
+    {
+        VkEscape => (ControllerAction.CancelWheel, 0),
+        VkRight or VkDown => (ControllerAction.Navigate, +1),
+        VkLeft or VkUp => (ControllerAction.Navigate, -1),
+        VkReturn => (ControllerAction.Apply, 0),
+        _ => null,
+    };
+
     /// <summary>The UI closed the wheel (drop handled, watchdog, Esc).</summary>
     public void NotifyWheelClosed() => WheelOpen = false;
 
@@ -119,20 +129,14 @@ public sealed class InteractionController
         }
 
         var isUp = e.Kind == InputKind.KeyUp;
-        if (!isUp && WheelOpen)
+        if (!isUp && WheelOpen && MapWheelKey(e.VirtualKey) is { } key)
         {
-            switch (e.VirtualKey)
+            if (key.Action == ControllerAction.CancelWheel)
             {
-                case VkEscape:
-                    WheelOpen = false;
-                    return new ControllerOutput(ControllerAction.CancelWheel, _lastX, _lastY, e.Timestamp);
-                case VkRight or VkDown:
-                    return new ControllerOutput(ControllerAction.Navigate, _lastX, _lastY, e.Timestamp, +1);
-                case VkLeft or VkUp:
-                    return new ControllerOutput(ControllerAction.Navigate, _lastX, _lastY, e.Timestamp, -1);
-                case VkReturn:
-                    return new ControllerOutput(ControllerAction.Apply, _lastX, _lastY, e.Timestamp);
+                WheelOpen = false;
             }
+
+            return new ControllerOutput(key.Action, _lastX, _lastY, e.Timestamp, key.Step);
         }
 
         var ms = e.Timestamp * 1000 / Stopwatch.Frequency;

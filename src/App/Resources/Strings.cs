@@ -1,0 +1,145 @@
+using System.Globalization;
+using System.Resources;
+
+namespace WheelConvt.App.Resources;
+
+/// <summary>User-facing text from Strings.resx (one property per key, for code and {x:Static} in XAML).</summary>
+public static class Strings
+{
+    private static readonly ResourceManager Resources = new("WheelConvt.App.Resources.Strings", typeof(Strings).Assembly);
+
+    public static string AppName => Get("AppName");
+
+    public static string AlreadyRunning => Get("AlreadyRunning");
+
+    public static string StartupFailed => Get("StartupFailed");
+
+    public static string WheelName => Get("WheelName");
+
+    public static string WheelLoading => Get("WheelLoading");
+
+    public static string WheelConverting => Get("WheelConverting");
+
+    public static string WheelItemName => Get("WheelItemName");
+
+    public static string WheelFileCount => Get("WheelFileCount");
+
+    public static string WheelOneFile => Get("WheelOneFile");
+
+    public static string TraySettings => Get("TraySettings");
+
+    public static string TrayHelp => Get("TrayHelp");
+
+    public static string TrayUndo => Get("TrayUndo");
+
+    public static string TrayCancel => Get("TrayCancel");
+
+    public static string TrayQuit => Get("TrayQuit");
+
+    public static string TrayTooltip => Get("TrayTooltip");
+
+    public static string NotifyConverting => Get("NotifyConverting");
+
+    public static string NotifyDoneOne => Get("NotifyDoneOne");
+
+    public static string NotifyDoneMany => Get("NotifyDoneMany");
+
+    public static string NotifySkipped => Get("NotifySkipped");
+
+    public static string NotifyFailed => Get("NotifyFailed");
+
+    public static string NotifyCancelled => Get("NotifyCancelled");
+
+    public static string NotifyNothingConverted => Get("NotifyNothingConverted");
+
+    public static string NotifyShowInFolder => Get("NotifyShowInFolder");
+
+    public static string NotifyUndo => Get("NotifyUndo");
+
+    public static string NotifyCancel => Get("NotifyCancel");
+
+    public static string NotifyClose => Get("NotifyClose");
+
+    public static string NotifyUndone => Get("NotifyUndone");
+
+    public static string NotifyUndoPartial => Get("NotifyUndoPartial");
+
+    public static string SettingsTitle => Get("SettingsTitle");
+
+    public static string SettingsWheelKey => Get("SettingsWheelKey");
+
+    public static string SettingsKeyShift => Get("SettingsKeyShift");
+
+    public static string SettingsKeyCtrl => Get("SettingsKeyCtrl");
+
+    public static string SettingsOutput => Get("SettingsOutput");
+
+    public static string SettingsNextToOriginal => Get("SettingsNextToOriginal");
+
+    public static string SettingsInFolder => Get("SettingsInFolder");
+
+    public static string SettingsBrowse => Get("SettingsBrowse");
+
+    public static string SettingsQuality => Get("SettingsQuality");
+
+    public static string SettingsJpegQuality => Get("SettingsJpegQuality");
+
+    public static string SettingsWebpQuality => Get("SettingsWebpQuality");
+
+    public static string SettingsWebpLossless => Get("SettingsWebpLossless");
+
+    public static string SettingsAvifQuality => Get("SettingsAvifQuality");
+
+    public static string SettingsAvifSpeed => Get("SettingsAvifSpeed");
+
+    public static string SettingsSpeedBest => Get("SettingsSpeedBest");
+
+    public static string SettingsSpeedBalanced => Get("SettingsSpeedBalanced");
+
+    public static string SettingsSpeedFast => Get("SettingsSpeedFast");
+
+    public static string SettingsPngLevel => Get("SettingsPngLevel");
+
+    public static string SettingsTiffCompression => Get("SettingsTiffCompression");
+
+    public static string SettingsPdf => Get("SettingsPdf");
+
+    public static string SettingsPdfLossless => Get("SettingsPdfLossless");
+
+    public static string SettingsPdfSmaller => Get("SettingsPdfSmaller");
+
+    public static string SettingsMetadata => Get("SettingsMetadata");
+
+    public static string SettingsKeepMetadata => Get("SettingsKeepMetadata");
+
+    public static string SettingsRemoveLocation => Get("SettingsRemoveLocation");
+
+    public static string SettingsKeepProfile => Get("SettingsKeepProfile");
+
+    public static string SettingsJpegBackground => Get("SettingsJpegBackground");
+
+    public static string SettingsSvgSize => Get("SettingsSvgSize");
+
+    public static string SettingsGeneral => Get("SettingsGeneral");
+
+    public static string SettingsStartWithWindows => Get("SettingsStartWithWindows");
+
+    public static string SettingsDebugLogging => Get("SettingsDebugLogging");
+
+    public static string SettingsPrivacy => Get("SettingsPrivacy");
+
+    public static string SettingsSave => Get("SettingsSave");
+
+    public static string SettingsCancel => Get("SettingsCancel");
+
+    public static string SettingsInvalid => Get("SettingsInvalid");
+
+    public static string HelpTitle => Get("HelpTitle");
+
+    public static string HelpText => Get("HelpText");
+
+    public static string Format(string template, params object[] args) => string.Format(CultureInfo.CurrentCulture, template, args);
+
+    private static string Get(string key) =>
+        Resources.GetString(key, CultureInfo.CurrentUICulture) ?? throw new InvalidOperationException($"Missing string '{key}'.");
+}

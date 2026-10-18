@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- WheelConvt.exe: tray app, wheel overlay, notifications, settings.
+       Never decodes images itself: conversions run in the sandboxed WheelConvt.Worker.exe.
+       References Engines.Images only for the declared conversion pairs (no ImageMagick calls). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>WheelConvt</AssemblyName>
+    <RootNamespace>WheelConvt.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- WFAC010 asks WinForms apps to set DPI mode in code. This is a WPF app; per-monitor V2 comes
+         from app.manifest (the documented WPF way). WinForms is used only for the tray icon. -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Core\Core.csproj" />
+    <ProjectReference Include="..\Native\Native.csproj" />
+    <ProjectReference Include="..\Engines.Images\Engines.Images.csproj" />
+    <!-- Copies WheelConvt.Worker.exe (and its native libraries) next to the app. -->
+    <ProjectReference Include="..\Worker\Worker.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="WheelConvt.App.TestHost" />
+    <InternalsVisibleTo Include="WheelConvt.App.UITests" />
+  </ItemGroup>
+
+</Project>

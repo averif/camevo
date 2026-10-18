@@ -60,4 +60,5 @@ versions), and keep `Magick.Native-*.dll` a separate, replaceable file.
 | `NetVips` | MIT | Engines.Images.Tests, Integration.Tests (independent decoder / fixture generator) |
 | `NetVips.Native` | LGPL-3.0-or-later (libvips + deps) | Engines.Images.Tests, Integration.Tests |
 | `PdfPig` | Apache-2.0 | Engines.Images.Tests (independent PDF reader) |
-| `FlaUI.UIA3`, `FlaUI.Core` | MIT | App.UITests (slice 9) |
+| `FlaUI.UIA3`, `FlaUI.Core` | MIT | App.UITests |
+| `Interop.UIAutomationClient` | MIT (dependency of FlaUI.UIA3) | App.UITests |

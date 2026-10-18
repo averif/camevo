@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+
+  <data name="AppName" xml:space="preserve"><value>WheelConvt</value></data>
+  <data name="AlreadyRunning" xml:space="preserve"><value>WheelConvt is already running. Look for its icon in the notification area.</value></data>
+  <data name="StartupFailed" xml:space="preserve"><value>WheelConvt couldn't start. Please try again; if this keeps happening, reinstall the app.</value></data>
+
+  <!-- Wheel -->
+  <data name="WheelName" xml:space="preserve"><value>Conversion wheel</value></data>
+  <data name="WheelLoading" xml:space="preserve"><value>Reading…</value></data>
+  <data name="WheelConverting" xml:space="preserve"><value>Converting…</value></data>
+  <data name="WheelItemName" xml:space="preserve"><value>Convert to {0}</value></data>
+  <data name="WheelFileCount" xml:space="preserve"><value>{0} files</value></data>
+  <data name="WheelOneFile" xml:space="preserve"><value>1 file</value></data>
+
+  <!-- Tray -->
+  <data name="TraySettings" xml:space="preserve"><value>Settings…</value></data>
+  <data name="TrayHelp" xml:space="preserve"><value>How to use…</value></data>
+  <data name="TrayUndo" xml:space="preserve"><value>Undo last conversion</value></data>
+  <data name="TrayCancel" xml:space="preserve"><value>Cancel conversion</value></data>
+  <data name="TrayQuit" xml:space="preserve"><value>Quit</value></data>
+  <data name="TrayTooltip" xml:space="preserve"><value>WheelConvt: drag a file and tap {0}</value></data>
+
+  <!-- Notifications -->
+  <data name="NotifyConverting" xml:space="preserve"><value>Converting {0} of {1}…</value></data>
+  <data name="NotifyDoneOne" xml:space="preserve"><value>Converted to {0}.</value></data>
+  <data name="NotifyDoneMany" xml:space="preserve"><value>{0} converted to {1}.</value></data>
+  <data name="NotifySkipped" xml:space="preserve"><value>{0} skipped</value></data>
+  <data name="NotifyFailed" xml:space="preserve"><value>{0} failed</value></data>
+  <data name="NotifyCancelled" xml:space="preserve"><value>{0} cancelled</value></data>
+  <data name="NotifyNothingConverted" xml:space="preserve"><value>Nothing was converted.</value></data>
+  <data name="NotifyShowInFolder" xml:space="preserve"><value>Show in folder</value></data>
+  <data name="NotifyUndo" xml:space="preserve"><value>Undo</value></data>
+  <data name="NotifyCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="NotifyClose" xml:space="preserve"><value>Close</value></data>
+  <data name="NotifyUndone" xml:space="preserve"><value>Moved {0} file(s) to the Recycle Bin.</value></data>
+  <data name="NotifyUndoPartial" xml:space="preserve"><value>Some files were left in place (changed since, moved, or no Recycle Bin there).</value></data>
+
+  <!-- Settings -->
+  <data name="SettingsTitle" xml:space="preserve"><value>WheelConvt settings</value></data>
+  <data name="SettingsWheelKey" xml:space="preserve"><value>Wheel key (tap while dragging)</value></data>
+  <data name="SettingsKeyShift" xml:space="preserve"><value>Shift</value></data>
+  <data name="SettingsKeyCtrl" xml:space="preserve"><value>Ctrl</value></data>
+  <data name="SettingsOutput" xml:space="preserve"><value>Save converted files</value></data>
+  <data name="SettingsNextToOriginal" xml:space="preserve"><value>Next to the original</value></data>
+  <data name="SettingsInFolder" xml:space="preserve"><value>In this folder:</value></data>
+  <data name="SettingsBrowse" xml:space="preserve"><value>Browse…</value></data>
+  <data name="SettingsQuality" xml:space="preserve"><value>Quality</value></data>
+  <data name="SettingsJpegQuality" xml:space="preserve"><value>JPG quality (1–100)</value></data>
+  <data name="SettingsWebpQuality" xml:space="preserve"><value>WebP quality (1–100)</value></data>
+  <data name="SettingsWebpLossless" xml:space="preserve"><value>Lossless WebP</value></data>
+  <data name="SettingsAvifQuality" xml:space="preserve"><value>AVIF quality (1–100)</value></data>
+  <data name="SettingsAvifSpeed" xml:space="preserve"><value>AVIF speed</value></data>
+  <data name="SettingsSpeedBest" xml:space="preserve"><value>Best (slow)</value></data>
+  <data name="SettingsSpeedBalanced" xml:space="preserve"><value>Balanced</value></data>
+  <data name="SettingsSpeedFast" xml:space="preserve"><value>Fast</value></data>
+  <data name="SettingsPngLevel" xml:space="preserve"><value>PNG compression (0–9)</value></data>
+  <data name="SettingsTiffCompression" xml:space="preserve"><value>TIFF compression</value></data>
+  <data name="SettingsPdf" xml:space="preserve"><value>PDF images</value></data>
+  <data name="SettingsPdfLossless" xml:space="preserve"><value>Lossless</value></data>
+  <data name="SettingsPdfSmaller" xml:space="preserve"><value>Smaller file (JPG 90)</value></data>
+  <data name="SettingsMetadata" xml:space="preserve"><value>Metadata and colour</value></data>
+  <data name="SettingsKeepMetadata" xml:space="preserve"><value>Keep photo details (EXIF, camera, date)</value></data>
+  <data name="SettingsRemoveLocation" xml:space="preserve"><value>Remove location (GPS) from converted files</value></data>
+  <data name="SettingsKeepProfile" xml:space="preserve"><value>Keep the original colour profile (otherwise convert to sRGB)</value></data>
+  <data name="SettingsJpegBackground" xml:space="preserve"><value>JPG background for transparent areas (#RRGGBB)</value></data>
+  <data name="SettingsSvgSize" xml:space="preserve"><value>SVG size, long side in pixels (256–16384)</value></data>
+  <data name="SettingsGeneral" xml:space="preserve"><value>General</value></data>
+  <data name="SettingsStartWithWindows" xml:space="preserve"><value>Start with Windows</value></data>
+  <data name="SettingsDebugLogging" xml:space="preserve"><value>Debug logging (log files will contain file names)</value></data>
+  <data name="SettingsPrivacy" xml:space="preserve"><value>WheelConvt works offline. Your files are never uploaded and no file names are logged unless you turn on debug logging.</value></data>
+  <data name="SettingsSave" xml:space="preserve"><value>Save</value></data>
+  <data name="SettingsCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="SettingsInvalid" xml:space="preserve"><value>Please check the highlighted value.</value></data>
+
+  <!-- Help -->
+  <data name="HelpTitle" xml:space="preserve"><value>How to use WheelConvt</value></data>
+  <data name="HelpText" xml:space="preserve"><value>1. Start dragging one or more images (from File Explorer, the desktop, or a browser's downloads list).
+2. While still holding the mouse button, tap {0} (press and release it quickly).
+3. Drop the files on a format in the wheel, or use the arrow keys and press Enter. Esc closes the wheel.
+
+New files are saved next to the originals (or in the folder chosen in Settings). Originals are never changed. Use Undo in the notification or the tray menu to move new files to the Recycle Bin.
+
+Limitations: dragging from apps that run as administrator doesn't open the wheel. Pictures dragged straight from web pages and email attachments must be saved first.
+
+Privacy: WheelConvt works completely offline. Images are converted in an isolated, locked-down process that can't use the network or read your other files.</value></data>
+</root>
