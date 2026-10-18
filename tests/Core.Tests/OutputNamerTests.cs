@@ -63,3 +63,34 @@ public class OutputNamerTests
     public void Candidate_count_is_bounded() =>
         Assert.Equal(OutputNamer.MaxAttempts, OutputNamer.Candidates(Path.Combine(Dir, "a.jpg"), Dir, ImageFormat.Png).Count());
 }
+
+public class UserMessagesTests
+{
+    [Fact]
+    public void Every_error_note_message_and_skip_reason_has_text()
+    {
+        foreach (var c in Enum.GetValues<WheelConvt.Core.Conversion.ConversionErrorCode>())
+        {
+            Assert.False(string.IsNullOrWhiteSpace(UserMessages.For(c)), c.ToString());
+        }
+
+        foreach (var n in Enum.GetValues<WheelConvt.Core.Conversion.ConversionNote>())
+        {
+            Assert.False(string.IsNullOrWhiteSpace(UserMessages.For(n)), n.ToString());
+        }
+
+        foreach (var r in Enum.GetValues<WheelConvt.Core.Wheel.SkipReason>())
+        {
+            Assert.False(string.IsNullOrWhiteSpace(UserMessages.For(r)), r.ToString());
+        }
+
+        foreach (var m in Enum.GetValues<WheelConvt.Core.Wheel.WheelMessage>().Where(m => m != WheelConvt.Core.Wheel.WheelMessage.None))
+        {
+            Assert.False(string.IsNullOrWhiteSpace(UserMessages.For(m)), m.ToString());
+        }
+    }
+
+    [Fact]
+    public void Web_drag_message_matches_decision() =>
+        Assert.Equal("Save the file first, then drag it.", UserMessages.For(WheelConvt.Core.Wheel.WheelMessage.NoFilesInDrag));
+}

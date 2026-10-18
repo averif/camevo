@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+
+  <!-- Conversion errors (ConversionErrorCode). Short, plain, no file names. -->
+  <data name="Error_UnsupportedFormat" xml:space="preserve"><value>This kind of file can't be converted.</value></data>
+  <data name="Error_Corrupt" xml:space="preserve"><value>This file looks damaged and couldn't be read.</value></data>
+  <data name="Error_Truncated" xml:space="preserve"><value>This file is incomplete. It may not have finished downloading.</value></data>
+  <data name="Error_TooLarge" xml:space="preserve"><value>This image is too large to convert safely.</value></data>
+  <data name="Error_TimedOut" xml:space="preserve"><value>Converting this file took too long and was stopped.</value></data>
+  <data name="Error_OutOfMemory" xml:space="preserve"><value>Converting this file needed too much memory and was stopped.</value></data>
+  <data name="Error_WorkerCrashed" xml:space="preserve"><value>Something went wrong while converting this file. No file was created.</value></data>
+  <data name="Error_Cancelled" xml:space="preserve"><value>Cancelled.</value></data>
+  <data name="Error_CannotWriteOutput" xml:space="preserve"><value>Couldn't save next to the original. Choose an output folder in Settings.</value></data>
+  <data name="Error_SourceUnreadable" xml:space="preserve"><value>Couldn't open this file. It may be in use or moved.</value></data>
+  <data name="Error_Internal" xml:space="preserve"><value>Something went wrong. No file was created.</value></data>
+
+  <!-- Notes (ConversionNote) -->
+  <data name="Note_FirstFrameOnly" xml:space="preserve"><value>Only the first page or frame was converted.</value></data>
+  <data name="Note_ExternalContentSkipped" xml:space="preserve"><value>Linked files and web addresses in this SVG were not loaded.</value></data>
+
+  <!-- Wheel messages (WheelMessage) -->
+  <data name="Wheel_NoFilesInDrag" xml:space="preserve"><value>Save the file first, then drag it.</value></data>
+  <data name="Wheel_FoldersNotSupported" xml:space="preserve"><value>Folders aren't supported yet.</value></data>
+  <data name="Wheel_NoSupportedFiles" xml:space="preserve"><value>No supported images.</value></data>
+
+  <!-- Skip reasons (SkipReason) -->
+  <data name="Skip_Folder" xml:space="preserve"><value>Folder</value></data>
+  <data name="Skip_EmptyFile" xml:space="preserve"><value>Empty file</value></data>
+  <data name="Skip_Unrecognized" xml:space="preserve"><value>Not a supported image</value></data>
+  <data name="Skip_UnsupportedFormat" xml:space="preserve"><value>Format not supported</value></data>
+  <data name="Skip_AlreadyInTargetFormat" xml:space="preserve"><value>Already in this format</value></data>
+</root>

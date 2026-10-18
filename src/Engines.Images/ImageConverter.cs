@@ -63,6 +63,9 @@ public sealed class ImageConverter : IConverter
     internal static ConversionErrorCode? Map(Exception ex) => ex switch
     {
         MagickResourceLimitErrorException => ConversionErrorCode.TooLarge,
+
+        // ImageMagick reports its width/height/area limits as an image error, not a resource error.
+        MagickException when ex.Message.Contains("exceeds", StringComparison.OrdinalIgnoreCase) && ex.Message.Contains("limit", StringComparison.OrdinalIgnoreCase) => ConversionErrorCode.TooLarge,
         MagickPolicyErrorException or MagickMissingDelegateErrorException => ConversionErrorCode.UnsupportedFormat,
         MagickCorruptImageErrorException or MagickCoderErrorException or MagickBlobErrorException => ConversionErrorCode.Corrupt,
         MagickException => ConversionErrorCode.Corrupt,
@@ -175,6 +178,18 @@ public sealed class ImageConverter : IConverter
 
     private static void CheckHeader(byte[] input, MagickReadSettings settings, ConversionLimits limits)
     {
+        // libpng rejects absurd IHDR sizes as "invalid" before ImageMagick can report them, which
+        // would read as "damaged". Check the PNG header ourselves so the user hears "too large".
+        if (settings.Format == MagickFormat.Png && input.Length >= 24 && input.AsSpan(12, 4).SequenceEqual("IHDR"u8))
+        {
+            var w = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(input.AsSpan(16, 4));
+            var h = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(input.AsSpan(20, 4));
+            if (w > limits.MaxSide || h > limits.MaxSide || (long)w * h > limits.MaxPixels)
+            {
+                throw new ConversionException(ConversionErrorCode.TooLarge);
+            }
+        }
+
         // Ping reads only headers: dimensions are validated before any pixel buffer exists.
         using var pinged = new MagickImageCollection();
         pinged.Ping(input, settings);
