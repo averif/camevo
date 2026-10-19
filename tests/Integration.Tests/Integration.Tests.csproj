@@ -2,7 +2,7 @@
 
   <!-- Runs the real worker in the real sandbox (Windows only). -->
   <PropertyGroup>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <AssemblyName>WheelConvt.Integration.Tests</AssemblyName>
     <RootNamespace>WheelConvt.Integration.Tests</RootNamespace>
     <IsPackable>false</IsPackable>

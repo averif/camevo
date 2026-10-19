@@ -63,7 +63,7 @@ x64 (build 26300). Nothing ran on Windows 10 or ARM64.
 
 ## Open risks and decisions for you
 
-1. **.NET 8 support ends in November 2026** (about 3 weeks from now). The stack in CLAUDE.md says
+1. ~~**.NET 8 support ends in November 2026**~~ **Resolved 2026-10-19: retargeted to .NET 10 (LTS)**, see the decision log. Original note: (about 3 weeks from now). The stack in CLAUDE.md says
    .NET 8; moving to .NET 10 (LTS) should be decided before release. It's mostly a retarget plus a
    test run.
 2. **HEVC patents** from shipping libde265 for HEIC input (decision D-a, recorded as an open risk).
@@ -120,6 +120,17 @@ checks (section H).
 Also: a near-full system drive (0.3 GB free) made the 100 MP test fail as "out of memory", because
 ImageMagick's disk-backed pixel cache had no room. Not a code bug; ~3.5 GB of regenerable build
 output was cleared.
+
+### .NET 10 retarget (2026-10-19)
+
+All projects target `net10.0` / `net10.0-windows` (SDK 10.0.402, runtime 10.0.13). No behaviour or
+code changes, with two exceptions found while doing it:
+- The .NET 10 SDK audits indirect packages and flagged `System.Security.Cryptography.Pkcs` 8.0.1
+  (via PDFsharp; two DoS advisories from 2026-10-13). Pinned to the patched 8.0.2 (owner-approved).
+- Parallel creation of the same new AppContainer profile fails inside Windows (reproduced; .NET 10's
+  test scheduling exposed it). Profile creation is now serialised with a named mutex, which also
+  covers the app and `--self-test` starting together on a fresh PC. Regression test added.
+- The WinForms DPI analyzer was renamed (WFAC010 → WFO0003); same documented suppression.
 
 ## What you need to do
 

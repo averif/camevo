@@ -92,15 +92,15 @@ File actions never consume the conversion allowance and work on folders, mixed s
 
 ## 3. Architecture
 
-Solution layout (all projects C#, .NET 8):
+Solution layout (all projects C#, .NET 10):
 
 ```
 src/
-  Core/            net8.0           domain types, capability matrix, job pipeline, allowance gate; NO UI, NO Win32
-  Engines.Images/  net8.0           image conversion behind IConverter
-  Engines.*/       net8.0           (later phases) audio/video, docs, etc.
-  Native/          net8.0-windows   Win32: hooks, overlay window, OLE drop target, P/Invoke. Thin, interface-backed
-  App/             net8.0-windows   WPF shell, tray icon, wheel UI, settings
+  Core/            net10.0          domain types, capability matrix, job pipeline, allowance gate; NO UI, NO Win32
+  Engines.Images/  net10.0          image conversion behind IConverter
+  Engines.*/       net10.0          (later phases) audio/video, docs, etc.
+  Native/          net10.0-windows  Win32: hooks, overlay window, OLE drop target, P/Invoke. Thin, interface-backed
+  App/             net10.0-windows  WPF shell, tray icon, wheel UI, settings
 tests/
   Core.Tests/ Engines.Images.Tests/ (cross-platform)   Native.Tests/ App.UITests/ (Windows only)
 fixtures/images/   small sample files for every input format, incl. broken ones
@@ -108,7 +108,7 @@ docs/              CONVERSION_MATRIX.md (generated), RUNBOOK.md, THIRD_PARTY_LIC
 ```
 
 Rules of the design:
-- **Core and Engines target plain net8.0** so conversion logic builds and tests on any OS. Only Native and App are Windows-only.
+- **Core and Engines target plain net10.0** so conversion logic builds and tests on any OS. Only Native and App are Windows-only.
 - Engines are invoked through one interface: `IConverter` (declares supported input→output pairs and options; `ConvertAsync(request, progress, cancellationToken)`).
 - Heavy or risky work (image decoding) runs in a **separate worker process** with timeouts and memory limits, so a malicious file cannot crash or take over the main app.
 - The wheel's contents come from the capability matrix and the detected types of the dragged files.

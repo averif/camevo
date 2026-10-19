@@ -2,7 +2,7 @@
 
   <!-- Phase 0 spike: throwaway. Pure logic (no Win32, no UI) so it is unit-testable on any OS. -->
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
 
 </Project>

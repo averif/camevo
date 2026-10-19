@@ -6,7 +6,7 @@ Read SPEC.md first, every session. SPEC.md says what we build; this file says ho
 - **Phase 0 (interaction spike) → Phase 1 (image converter) only.** Everything else in SPEC.md is a later phase. Do not implement, scaffold, or add dependencies for later phases. If I ask for something outside the current phase, remind me and ask for confirmation.
 
 ## Stack
-C# on .NET 8. WPF for UI. Core and Engines target `net8.0` (cross-platform); Native and App target `net8.0-windows`. Tests: xUnit; FlaUI for UI tests; golden-file/fixture tests for conversions. CI: GitHub Actions (`windows-latest` for the full build, plus a cross-platform job for Core/Engines).
+C# on .NET 10 (LTS). WPF for UI. Core and Engines target `net10.0` (cross-platform); Native and App target `net10.0-windows`. Tests: xUnit; FlaUI for UI tests; golden-file/fixture tests for conversions. CI: GitHub Actions (`windows-latest` for the full build, plus a cross-platform job for Core/Engines).
 
 ## Environment honesty
 - WPF and Win32 code can only be built and run on **Windows**. If you are not on Windows, say so, work only on Core/Engines/tests, and clearly mark any Native/App code as **unbuilt and untested**. Never claim UI or hook behavior works unless it was actually run.
@@ -80,3 +80,4 @@ The spike is throwaway. When done, give me a written result against every pass c
 - Test-only dependencies approved: FlaUI, PdfPig, NetVips + NetVips.Native. Test projects only; the license check fails if a shipped project references them.
 - HEIC test fixtures come from the owner later; HEIC tests are added when they arrive.- Manual test (owner, Phase 1): **Undo is postponed.** It failed (no Undo button appeared) and is removed from the notification, tray menu and help until it works. Known issue in docs/PHASE1_REPORT.md. The tested Core Undo + Native RecycleBin stay in the code, unused.
 - Manual test (owner, Phase 1): a sideways photo stayed sideways. Fixed: XMP tiff:Orientation is now reset to 1 with EXIF after pixels are made upright (ImageMagick only updated EXIF). All 8 orientations x JPEG/TIFF/WebP sources x all outputs are covered by tests.
+- Retargeted from .NET 8 to .NET 10 (LTS) on 2026-10-19 at the owner's request (.NET 8 support ends Nov 2026). Isolated change: no behaviour or dependency-version changes.

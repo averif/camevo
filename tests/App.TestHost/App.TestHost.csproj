@@ -4,7 +4,7 @@
        chosen inputs, driven by the real low-level keyboard hook. Not shipped. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <AssemblyName>WheelConvt.App.TestHost</AssemblyName>
     <RootNamespace>WheelConvt.App.TestHost</RootNamespace>

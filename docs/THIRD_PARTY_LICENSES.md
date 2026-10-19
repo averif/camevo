@@ -16,9 +16,9 @@ Rule: no AGPL or GPL code is linked into the app (see CLAUDE.md rule 6).
 | `PDFsharp` | 6.2.4 | MIT | PDF output only (never reads PDFs). |
 | `Microsoft.Extensions.Logging.Abstractions` | 8.0.3 | MIT | Dependency of PDFsharp. |
 | `Microsoft.Extensions.DependencyInjection.Abstractions` | 8.0.2 | MIT | Dependency of PDFsharp. |
-| `System.Security.Cryptography.Pkcs` | 8.0.1 | MIT | Dependency of PDFsharp. |
+| `System.Security.Cryptography.Pkcs` | 8.0.2 | MIT | Dependency of PDFsharp; pinned directly to 8.0.2 because PDFsharp asks for 8.0.1 (GHSA-846f-f764-76mx, GHSA-2fmv-rv2c-59x7). In the .NET 10 self-contained packages the runtime's own patched copy (10.0.13) is the one shipped. |
 
-The .NET 8 runtime and WPF are MIT (Microsoft).
+The .NET 10 runtime and WPF are MIT (Microsoft).
 
 ### Native libraries inside Magick.NET 14.17.2 (from the package's `Notice.txt`)
 

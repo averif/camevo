@@ -5,16 +5,16 @@
        References Engines.Images only for the declared conversion pairs (no ImageMagick calls). -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>WheelConvt</AssemblyName>
     <RootNamespace>WheelConvt.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <InvariantGlobalization>false</InvariantGlobalization>
-    <!-- WFAC010 asks WinForms apps to set DPI mode in code. This is a WPF app; per-monitor V2 comes
+    <!-- WFAC010 (WFO0003 from .NET 10 on) asks WinForms apps to set DPI mode in code. This is a WPF app; per-monitor V2 comes
          from app.manifest (the documented WPF way). WinForms is used only for the tray icon. -->
-    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+    <NoWarn>$(NoWarn);WFAC010;WFO0003</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

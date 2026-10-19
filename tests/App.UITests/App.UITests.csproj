@@ -3,7 +3,7 @@
   <!-- FlaUI tests against the real app windows (via App.TestHost) and the real WheelConvt.exe. Windows only,
        needs an interactive desktop session. -->
   <PropertyGroup>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <AssemblyName>WheelConvt.App.UITests</AssemblyName>
     <RootNamespace>WheelConvt.App.UITests</RootNamespace>
     <IsPackable>false</IsPackable>

@@ -10,7 +10,7 @@ Phase reports: [Phase 0](docs/PHASE0_REPORT.md), [Phase 1 plan](docs/PHASE1_PLAN
 
 ## Build, test, run
 
-Requires Windows and the .NET 8 SDK.
+Requires Windows and the .NET 10 SDK.
 
 ```powershell
 ./scripts/check.ps1                              # build, format check, all tests, license check (must pass before a commit)
@@ -26,9 +26,9 @@ More in [docs/RUNBOOK.md](docs/RUNBOOK.md).
 ## Layout
 
 ```
-src/Core            pure logic: formats, capability matrix, wheel model, pipeline, settings (net8.0)
-src/Engines.Images  ImageMagick + PDFsharp converter, streams only (net8.0)
-src/Worker          WheelConvt.Worker.exe: decodes untrusted images inside the sandbox (net8.0)
+src/Core            pure logic: formats, capability matrix, wheel model, pipeline, settings (net10.0)
+src/Engines.Images  ImageMagick + PDFsharp converter, streams only (net10.0)
+src/Worker          WheelConvt.Worker.exe: decodes untrusted images inside the sandbox (net10.0)
 src/Native          Win32: hooks, OLE drop target, AppContainer + job object sandbox, safe output files
 src/App             WheelConvt.exe: WPF tray app, wheel, notifications, settings
 tests/              unit, engine, native, integration (real sandbox), FlaUI UI tests

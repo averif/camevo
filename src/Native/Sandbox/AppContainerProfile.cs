@@ -31,6 +31,31 @@ public sealed class AppContainerProfile
 
     public static AppContainerProfile CreateOrOpen(string name = DefaultName)
     {
+        // Windows' profile creation is not safe when two threads or processes create the same new
+        // profile at once (fails with "file not found" / "registry key marked for deletion"), e.g. the
+        // app and --self-test starting together on a fresh PC. Serialise it across processes.
+        using var mutex = new Mutex(initiallyOwned: false, @"Local\WheelConvt.AppContainerProfile." + name);
+        try
+        {
+            mutex.WaitOne();
+        }
+        catch (AbandonedMutexException)
+        {
+            // A process died while holding the lock; we own it now and creation is idempotent.
+        }
+
+        try
+        {
+            return CreateOrOpenLocked(name);
+        }
+        finally
+        {
+            mutex.ReleaseMutex();
+        }
+    }
+
+    private static AppContainerProfile CreateOrOpenLocked(string name)
+    {
         var hr = CreateAppContainerProfile(name, "WheelConvt worker", "Sandbox for decoding untrusted images.", 0, 0, out var sidPtr);
         if (hr == HRESULT_ALREADY_EXISTS)
         {

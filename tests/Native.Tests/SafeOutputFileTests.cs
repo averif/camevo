@@ -164,25 +164,37 @@ public class SafeOutputFileTests
             CreateNoWindow = true,
         })!;
 
-        Assert.Equal("READY", await p.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(30)));
-        Assert.Single(dir.AllFiles()); // 4 MB written to the hidden temp
-
-        if (mode == "write-then-hang")
+        try
         {
-            p.Kill(entireProcessTree: true);
+            Assert.Equal("READY", await p.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(30)));
+            Assert.Single(dir.AllFiles()); // 4 MB written to the hidden temp
+
+            if (mode == "write-then-hang")
+            {
+                p.Kill(entireProcessTree: true);
+            }
+
+            await p.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(30));
+
+            // The OS deletes a delete-pending file when its LAST handle closes; a scanner (e.g. Defender)
+            // can hold one for a moment, during which the file is listed but cannot be opened. It must be
+            // gone shortly after, with nothing left behind.
+            for (var i = 0; i < 50 && dir.AllFiles().Length > 0; i++)
+            {
+                await Task.Delay(100);
+            }
+
+            Assert.Empty(dir.AllFiles());
         }
-
-        await p.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(30));
-
-        // The OS deletes a delete-pending file when its LAST handle closes; a scanner (e.g. Defender)
-        // can hold one for a moment, during which the file is listed but cannot be opened. It must be
-        // gone shortly after, with nothing left behind.
-        for (var i = 0; i < 50 && dir.AllFiles().Length > 0; i++)
+        finally
         {
-            await Task.Delay(100);
+            // A failed assertion must never leave the helper running: it holds the test
+            // runner's inherited output pipe open and would hang check.ps1.
+            if (!p.HasExited)
+            {
+                p.Kill(entireProcessTree: true);
+            }
         }
-
-        Assert.Empty(dir.AllFiles());
     }
 }
 

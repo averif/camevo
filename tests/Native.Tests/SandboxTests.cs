@@ -168,3 +168,29 @@ public class SandboxStartFailureTests
         }
     }
 }
+
+public class AppContainerProfileRaceTests
+{
+    [Fact]
+    public async Task Concurrent_create_or_open_of_a_new_profile_never_fails()
+    {
+        // Regression: parallel first-time creation (tests on .NET 10; also the app and --self-test
+        // starting together on a fresh PC) made CreateAppContainerProfile fail with an unexpected error.
+        var name = "WheelConvt.RaceTest." + Guid.NewGuid().ToString("N")[..12];
+        try
+        {
+            var tasks = Enumerable.Range(0, 16).Select(_ => Task.Run(() => AppContainerProfile.CreateOrOpen(name))).ToArray();
+            var profiles = await Task.WhenAll(tasks);
+            Assert.Single(profiles.Select(p => p.Sid).Distinct());
+        }
+        finally
+        {
+            _ = DeleteAppContainerProfile(name);
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("userenv.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+#pragma warning disable SYSLIB1054 // test-only cleanup call
+    private static extern int DeleteAppContainerProfile(string name);
+#pragma warning restore SYSLIB1054
+}
