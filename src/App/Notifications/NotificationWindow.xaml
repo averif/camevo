@@ -23,6 +23,8 @@
     <WrapPanel Margin="0,10,0,0" HorizontalAlignment="Right">
       <Button x:Name="ShowInFolderButton" Content="{x:Static res:Strings.NotifyShowInFolder}" Padding="10,3" Margin="0,0,6,0"
               AutomationProperties.AutomationId="ShowInFolder" Click="OnShowInFolder" />
+      <Button x:Name="UndoButton" Content="{x:Static res:Strings.NotifyUndo}" Padding="10,3" Margin="0,0,6,0"
+              AutomationProperties.AutomationId="Undo" Click="OnUndo" />
       <Button x:Name="CancelButton" Content="{x:Static res:Strings.NotifyCancel}" Padding="10,3" Margin="0,0,6,0"
               AutomationProperties.AutomationId="CancelConversion" Click="OnCancel" />
       <Button Content="{x:Static res:Strings.NotifyClose}" Padding="10,3"

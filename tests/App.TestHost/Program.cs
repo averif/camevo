@@ -22,6 +22,7 @@ namespace WheelConvt.App.TestHost;
 ///   wheel png | jpg,png | none | folder | gif     show the wheel for that selection
 ///   settings                                       show the settings window (defaults)
 ///   notify                                         show a batch summary notification
+///   convert &lt;input.png&gt; &lt;logdir&gt;                    real ConversionService batch to JPG on "Start"; "TrayUndo" = tray item
 /// Results go to the "Status" window (AutomationId "Status") and stdout.
 /// </summary>
 internal static class Program
@@ -71,8 +72,29 @@ internal static class Program
                     var ok = settings.ShowDialog() == true;
                     Report(ok ? $"SAVED jpeg={settings.Result!.Conversion.JpegQuality} key={settings.Result.WheelKey}" : "CANCELLED");
                     break;
+                case "convert":
+                    // Starts on request, so the test has seen READY first.
+                    var start = new Button { Content = "Start", Margin = new Thickness(2) };
+                    AutomationProperties.SetAutomationId(start, "Start");
+                    var service = ConversionServiceFor(args[2]);
+                    start.Click += (_, _) => _ = Convert(service, args[1], Report);
+                    panel.Children.Add(start);
+
+                    // What the tray menu's "Undo last conversion" item does (the notification area itself
+                    // can't be driven reliably by UI Automation): enabled state, then the same call.
+                    var trayUndo = new Button { Content = "TrayUndo", Margin = new Thickness(2) };
+                    AutomationProperties.SetAutomationId(trayUndo, "TrayUndo");
+                    trayUndo.Click += (_, _) =>
+                    {
+                        var enabled = service.CanUndo;
+                        service.UndoLast("tray");
+                        Report($"TRAYUNDO enabled={enabled}");
+                    };
+                    panel.Children.Add(trayUndo);
+                    break;
                 case "notify":
                     var n = new NotificationWindow();
+                    n.UndoRequested += (_, _) => Report("UNDO");
                     n.ShowSummary(
                         new BatchSummary(
                         [
@@ -131,6 +153,35 @@ internal static class Program
                 });
             }
         });
+    }
+
+    /// <summary>The production path after a drop: ConversionService → BatchPipeline → safe output files →
+    /// notification → Undo → real Recycle Bin. Only the sandboxed decoder is replaced (it copies bytes).</summary>
+    private static ConversionService ConversionServiceFor(string logDirectory) =>
+        new(
+            () => AppSettings.Default,
+            new CopyRunner(),
+            new Native.Files.SafeOutputFileFactory(),
+            DeclaredImageConverter.Matrix(),
+            new Native.Files.RecycleBin(),
+            new AppLog(logDirectory),
+            maxParallel: 2);
+
+    private static async Task Convert(ConversionService service, string input, Action<string> report)
+    {
+        await service.Start(
+            new WheelItem(ImageFormat.Jpeg, [0], []),
+            [new SelectedFile(input, false, DetectionResult.Of(ImageFormat.Png))]);
+        report($"CONVERTED {service.LastSummary?.Succeeded ?? -1}");
+    }
+
+    private sealed class CopyRunner : IConversionRunner
+    {
+        public async Task<ConversionOutcome> RunAsync(ConversionJob job, Stream input, Stream output, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
+        {
+            await input.CopyToAsync(output, cancellationToken);
+            return ConversionOutcome.Plain;
+        }
     }
 
     private static IReadOnlyList<SelectedFile> Selection(string scenario) => scenario switch

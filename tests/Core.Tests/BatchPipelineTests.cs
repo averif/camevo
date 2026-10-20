@@ -301,4 +301,39 @@ public sealed class UndoTests : IDisposable
         Assert.Empty(bin.Recycled);
         Assert.True(File.Exists(file.OutputPath));
     }
+
+    private sealed class ThrowingBin(Exception toThrow, string failOn) : IRecycleBin
+    {
+        public List<string> Recycled { get; } = [];
+
+        public bool IsAvailableFor(string path) => true;
+
+        public bool TryRecycle(string path)
+        {
+            if (path.EndsWith(failOn, StringComparison.Ordinal))
+            {
+                throw toThrow;
+            }
+
+            Recycled.Add(path);
+            File.Delete(path);
+            return true;
+        }
+    }
+
+    [Theory]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    public void A_file_that_errors_is_reported_failed_and_the_others_are_still_undone(Type error)
+    {
+        var bad = Created("locked.jpg");
+        var good = Created("fine.jpg");
+        var bin = new ThrowingBin((Exception)Activator.CreateInstance(error)!, "locked.jpg");
+
+        var results = Undo.Run(new BatchSummary([bad, good]), bin);
+
+        Assert.Equal([UndoOutcome.Failed, UndoOutcome.Recycled], results.Select(r => r.Outcome));
+        Assert.True(File.Exists(bad.OutputPath));
+        Assert.False(File.Exists(good.OutputPath));
+    }
 }

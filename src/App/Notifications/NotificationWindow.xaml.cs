@@ -11,7 +11,7 @@ using WheelConvt.Native.Interaction;
 
 namespace WheelConvt.App.Notifications;
 
-/// <summary>Progress, result summary, Show in folder and Cancel. (Undo is postponed: known issue, Phase 1 report.) Sits above the notification area;
+/// <summary>Progress, result summary, Show in folder, Undo and Cancel. Sits above the notification area;
 /// never takes focus from the app the user is working in (clicks still work).</summary>
 internal sealed partial class NotificationWindow : Window
 {
@@ -34,6 +34,8 @@ internal sealed partial class NotificationWindow : Window
 
     public event EventHandler? CancelRequested;
 
+    public event EventHandler? UndoRequested;
+
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
@@ -48,6 +50,7 @@ internal sealed partial class NotificationWindow : Window
         Progress.Visibility = Visibility.Visible;
         Progress.Value = total == 0 ? 0 : (double)completed / total;
         ShowInFolderButton.Visibility = Visibility.Collapsed;
+        UndoButton.Visibility = Visibility.Collapsed;
         CancelButton.Visibility = Visibility.Visible;
         Present();
     }
@@ -87,6 +90,7 @@ internal sealed partial class NotificationWindow : Window
         Progress.Visibility = Visibility.Collapsed;
         CancelButton.Visibility = Visibility.Collapsed;
         ShowInFolderButton.Visibility = _firstOutput is null ? Visibility.Collapsed : Visibility.Visible;
+        UndoButton.Visibility = summary.Succeeded > 0 ? Visibility.Visible : Visibility.Collapsed;
         Present();
         _autoClose.Start();
     }
@@ -98,6 +102,7 @@ internal sealed partial class NotificationWindow : Window
         Progress.Visibility = Visibility.Collapsed;
         CancelButton.Visibility = Visibility.Collapsed;
         ShowInFolderButton.Visibility = Visibility.Collapsed;
+        UndoButton.Visibility = Visibility.Collapsed;
         Present();
         _autoClose.Start();
     }
@@ -135,6 +140,8 @@ internal sealed partial class NotificationWindow : Window
             })?.Dispose();
         }
     }
+
+    private void OnUndo(object sender, RoutedEventArgs e) => UndoRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnCancel(object sender, RoutedEventArgs e) => CancelRequested?.Invoke(this, EventArgs.Empty);
 

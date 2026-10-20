@@ -30,7 +30,7 @@ Mark each row **Pass / Fail / Untested** with a short note.
 | M3 | Drop on JPG | Wheel closes; a notification bottom-right shows progress then "Converted to JPG."; `name.jpg` appears next to the original; the original is unchanged |
 | M4 | Do M3 again | New file is `name (1).jpg`; nothing is overwritten |
 | M5 | Click **Show in folder** | Explorer opens with the new file selected |
-| M6 | ~~Undo~~ | **Postponed** (known issue K1): there is no Undo in the app for now. Check that no Undo button or menu item appears anywhere |
+| M6 | Convert a file, click **Undo** in the notification. Convert again, close the notification (or wait for it to close), then tray icon → right-click → **Undo last conversion** | Both times: the new file goes to the Recycle Bin (restorable) and the original is unchanged. The notification says "Moved 1 file(s) to the Recycle Bin." The tray item is greyed out before any conversion, after an Undo, and while a batch runs. If Undo doesn't appear, send the lines starting with "undo" from the log (they hold counts only) |
 | M7 | Drag, tap Shift, use **→ / ←** then **Enter** | Highlight moves around the ring; Enter converts the highlighted format; the wheel shows "Converting…" until you release the mouse; releasing over the wheel does nothing else |
 | M8 | Drag, tap Shift, press **Esc** | Wheel closes, Explorer cancels the drag, no file created |
 | M9 | Drag, tap Shift, release on the centre, or away from the wheel | Nothing is converted; the wheel closes within about 1 s. Released over a folder, Explorer does its normal move or copy |

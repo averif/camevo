@@ -26,9 +26,24 @@ internal sealed class Host : IDisposable
 
         _app = Application.Launch(psi);
         Automation = new UIA3Automation();
-        StatusWindow = WaitFor(() => _app.GetAllTopLevelWindows(Automation).FirstOrDefault(w => w.AutomationId == "TestHostStatus"), "status window");
-        Assert.Equal("READY", WaitFor(() => StatusText is "READY" or { Length: > 0 } ? StatusText : null, "READY"));
+        try
+        {
+            StatusWindow = WaitFor(() => _app.GetAllTopLevelWindows(Automation).FirstOrDefault(w => w.AutomationId == "TestHostStatus"), "status window");
+            Assert.Equal("READY", WaitFor(() => StatusText is "READY" or { Length: > 0 } ? StatusText : null, "READY"));
+        }
+        catch
+        {
+            // Dispose never runs when the constructor throws: a host left running would hang the test run.
+            using var process = Process.GetProcessById(_app.ProcessId);
+            process.Kill(entireProcessTree: true);
+            _app.Dispose();
+            Automation.Dispose();
+            throw;
+        }
     }
+
+    /// <summary>Invokes a button in the host's status window (e.g. "Start" for the convert scenario).</summary>
+    public void Click(string automationId) => Find(StatusWindow, cf => cf.ByAutomationId(automationId), automationId).AsButton().Invoke();
 
     public UIA3Automation Automation { get; }
 
@@ -218,7 +233,7 @@ public class SettingsAndNotificationUiTests
     }
 
     [Fact]
-    public void Notification_summarises_and_does_not_offer_undo_while_it_is_postponed()
+    public void Notification_summarises_and_offers_undo()
     {
         using var host = new Host("notify");
         var note = Host.WaitFor(() => host.TopLevel("Notification"), "notification");
@@ -227,8 +242,120 @@ public class SettingsAndNotificationUiTests
         Assert.Contains("1 skipped", details, StringComparison.Ordinal);
         Assert.Contains("1 failed: This file looks damaged and couldn't be read.", details, StringComparison.Ordinal);
         Assert.NotNull(note.FindFirstDescendant(cf => cf.ByAutomationId("ShowInFolder")));
-        Assert.Null(note.FindFirstDescendant(cf => cf.ByAutomationId("Undo")));
-        Assert.DoesNotContain(note.FindAllDescendants(), e => e.Name.Contains("Undo", StringComparison.OrdinalIgnoreCase));
+        Host.Find(note, cf => cf.ByAutomationId("Undo"), "Undo button").AsButton().Invoke();
+        Assert.Equal("UNDO", host.WaitForStatus(s => s == "UNDO", "undo"));
+    }
+}
+
+/// <summary>Undo through the production path (K1: the old test only fed a summary to the window):
+/// a real batch in ConversionService with real output files, then Undo to the real Recycle Bin.</summary>
+[Collection("UI")]
+public sealed class UndoUiTests : IDisposable
+{
+    private static readonly byte[] PngBytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4, 5, 6, 7, 8];
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "wcvt-uitests", Guid.NewGuid().ToString("N"));
+
+    public UndoUiTests() => Directory.CreateDirectory(_dir);
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_dir, recursive: true);
+        }
+        catch (IOException)
+        {
+            // Leftovers live in %TEMP% only.
+        }
+    }
+
+    private string LogDir => Path.Combine(_dir, "logs");
+
+    private string Log => File.ReadAllText(Path.Combine(LogDir, "wheelconvt.log"));
+
+    [Fact]
+    public void Undo_after_a_real_conversion_recycles_the_output_and_keeps_the_original()
+    {
+        var (host, input, output) = Convert();
+        using (host)
+        {
+            var note = Host.WaitFor(() => host.TopLevel("Notification"), "notification");
+            Assert.Equal("Converted to JPG.", Host.Find(note, cf => cf.ByAutomationId("NotificationText"), "headline").Name);
+            var undo = Host.Find(note, cf => cf.ByAutomationId("Undo"), "Undo button");
+            Assert.False(undo.IsOffscreen, "Undo button is off screen");
+            undo.AsButton().Invoke();
+
+            Host.WaitFor(() => File.Exists(output) ? null : "gone", "output recycled");
+            Assert.Equal(PngBytes, File.ReadAllBytes(input));
+            Assert.StartsWith("Moved 1 file", Host.Find(note, cf => cf.ByAutomationId("NotificationText"), "undone headline").Name, StringComparison.Ordinal);
+            Assert.Null(note.FindFirstDescendant(cf => cf.ByAutomationId("Undo"))); // offered once per batch
+
+            // A second Undo (e.g. from the tray) does nothing: the batch is already undone.
+            host.Click("TrayUndo");
+            Assert.Equal("TRAYUNDO enabled=False", host.WaitForStatus(s => s.StartsWith("TRAYUNDO", StringComparison.Ordinal), "tray undo"));
+            Assert.Equal(PngBytes, File.ReadAllBytes(input));
+        }
+
+        Assert.Contains("undo offered: 1 file(s)", Log, StringComparison.Ordinal);
+        Assert.Contains("undo from notification: 1 recycled, 0 left in place", Log, StringComparison.Ordinal);
+        Assert.DoesNotContain(_dir, Log, StringComparison.OrdinalIgnoreCase); // no paths in the log
+        Assert.DoesNotContain("photo", Log, StringComparison.OrdinalIgnoreCase); // no file names either
+    }
+
+    [Fact]
+    public void Tray_undo_works_after_the_notification_has_closed()
+    {
+        var (host, input, output) = Convert();
+        using (host)
+        {
+            var note = Host.WaitFor(() => host.TopLevel("Notification"), "notification");
+            Host.Find(note, cf => cf.ByAutomationId("CloseNotification"), "Close").AsButton().Invoke();
+            Host.WaitFor(() => host.TopLevel("Notification") is { IsOffscreen: false } ? null : "closed", "notification closed");
+
+            host.Click("TrayUndo");
+            Assert.Equal("TRAYUNDO enabled=True", host.WaitForStatus(s => s.StartsWith("TRAYUNDO", StringComparison.Ordinal), "tray undo"));
+            Host.WaitFor(() => File.Exists(output) ? null : "gone", "output recycled");
+            Assert.Equal(PngBytes, File.ReadAllBytes(input));
+        }
+
+        Assert.Contains("undo from tray: 1 recycled, 0 left in place", Log, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Undo_leaves_an_output_that_was_changed_after_the_conversion()
+    {
+        var (host, _, output) = Convert();
+        using (host)
+        {
+            File.WriteAllText(output, "edited by the user");
+            host.Click("TrayUndo");
+            Assert.Equal("TRAYUNDO enabled=True", host.WaitForStatus(s => s.StartsWith("TRAYUNDO", StringComparison.Ordinal), "tray undo"));
+            Assert.Equal("edited by the user", File.ReadAllText(output));
+        }
+
+        Assert.Contains("undo from tray: 0 recycled, 1 left in place; ChangedSinceCreated x1", Log, StringComparison.Ordinal);
+    }
+
+    private (Host Host, string Input, string Output) Convert()
+    {
+        var input = Path.Combine(_dir, "photo.png");
+        File.WriteAllBytes(input, PngBytes);
+        var host = new Host("convert", input, LogDir);
+        try
+        {
+            host.Click("TrayUndo");
+            Assert.Equal("TRAYUNDO enabled=False", host.WaitForStatus(s => s.StartsWith("TRAYUNDO", StringComparison.Ordinal), "nothing to undo yet"));
+            host.Click("Start");
+            Assert.Equal("CONVERTED 1", host.WaitForStatus(s => s.StartsWith("CONVERTED", StringComparison.Ordinal), "conversion"));
+            var output = Path.Combine(_dir, "photo.jpg");
+            Assert.True(File.Exists(output), "output not created");
+            return (host, input, output);
+        }
+        catch
+        {
+            host.Dispose();
+            throw;
+        }
     }
 }
 

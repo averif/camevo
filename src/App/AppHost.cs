@@ -61,7 +61,7 @@ internal sealed class AppHost : IDisposable
     public void Start()
     {
         _pool = new SandboxedWorkerPool(new WorkerPoolOptions { WorkerPath = Path.Combine(AppContext.BaseDirectory, "WheelConvt.Worker.exe") });
-        _conversions = new ConversionService(() => _settings, _pool, new SafeOutputFileFactory(), _matrix, _log, Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
+        _conversions = new ConversionService(() => _settings, _pool, new SafeOutputFileFactory(), _matrix, new RecycleBin(), _log, Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
 
         _wheelWindow = new WheelWindow();
         _wheel = new WheelController(_wheelWindow, _matrix, _screen, _log, (item, files) => _ = _conversions.Start(item, files), OnWheelClosed);
@@ -75,7 +75,7 @@ internal sealed class AppHost : IDisposable
         _hook = new LowLevelInputHook(_input.Writer);
         _pump = Task.Run(() => PumpAsync(_cts.Token));
 
-        _tray = new TrayIcon(Tooltip(), OpenSettings, ShowHelp, () => _conversions.Cancel(), () => Application.Current.Shutdown());
+        _tray = new TrayIcon(Tooltip(), OpenSettings, ShowHelp, () => _conversions.UndoLast("tray"), () => _conversions.CanUndo, () => _conversions.Cancel(), () => Application.Current.Shutdown());
         _log.Info("ready");
     }
 

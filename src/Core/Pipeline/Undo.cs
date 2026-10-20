@@ -40,25 +40,41 @@ public static class Undo
         foreach (var created in summary.Created)
         {
             var path = created.OutputPath!;
-            var info = new FileInfo(path);
-            if (!info.Exists)
+            UndoOutcome outcome;
+            try
             {
-                results.Add(new UndoResult(path, UndoOutcome.Missing));
+                outcome = UndoOne(created, path, bin);
             }
-            else if (info.Length != created.OutputLength || info.LastWriteTimeUtc != created.OutputWrittenUtc)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                results.Add(new UndoResult(path, UndoOutcome.ChangedSinceCreated));
+                // The file vanished, is locked, or its drive went away mid-check: leave it, carry on.
+                outcome = UndoOutcome.Failed;
             }
-            else if (!bin.IsAvailableFor(path))
-            {
-                results.Add(new UndoResult(path, UndoOutcome.NoRecycleBin));
-            }
-            else
-            {
-                results.Add(new UndoResult(path, bin.TryRecycle(path) ? UndoOutcome.Recycled : UndoOutcome.Failed));
-            }
+
+            results.Add(new UndoResult(path, outcome));
         }
 
         return results;
+    }
+
+    private static UndoOutcome UndoOne(FileResult created, string path, IRecycleBin bin)
+    {
+        var info = new FileInfo(path);
+        if (!info.Exists)
+        {
+            return UndoOutcome.Missing;
+        }
+
+        if (info.Length != created.OutputLength || info.LastWriteTimeUtc != created.OutputWrittenUtc)
+        {
+            return UndoOutcome.ChangedSinceCreated;
+        }
+
+        if (!bin.IsAvailableFor(path))
+        {
+            return UndoOutcome.NoRecycleBin;
+        }
+
+        return bin.TryRecycle(path) ? UndoOutcome.Recycled : UndoOutcome.Failed;
     }
 }

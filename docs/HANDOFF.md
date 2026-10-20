@@ -9,7 +9,7 @@ and a wheel of target formats appears under the cursor. Drop on a format and the
 converted next to the originals. **Phase 0 (interaction spike) and Phase 1 (image converter) are
 built and committed on `main`.** The owner has manually tested the main flow, the orientation fix,
 the real HEIC files and the .NET 10 retarget on their own PC (Windows 11 x64). All of those passed
-apart from Undo, which is postponed (K1). Phase 1 is **not finished**: the manual checks listed below
+apart from Undo (K1), which was re-enabled on 2026-10-21 and waits for the owner's re-test. Phase 1 is **not finished**: the manual checks listed below
 are still outstanding. **Do not start Phase 2** (image tools) until the owner says so.
 
 ## What is done and committed
@@ -25,7 +25,8 @@ The repo is local only: there is no remote, so never push. The branch is `main`.
 | 5303ff6 | Fix: XMP orientation survived rotation (K2). Undo postponed and removed from the UI (K1) |
 | 0cd1f18 | Real HEIC fixtures (local-only, git-ignored) and their tests; two GPS leaks fixed |
 | ef58939 | Retarget .NET 8 → .NET 10 (LTS); Pkcs 8.0.2 pin; AppContainer creation mutex |
-| (this commit) | This handoff, the CLAUDE.md pointer, and the `check.ps1` timing |
+| ee207e0 | This handoff, the CLAUDE.md pointer, and the `check.ps1` timing |
+| (Undo commit) | Undo re-enabled (K1): notification + tray menu, real-path UI tests, count-only log lines |
 
 What exists:
 
@@ -34,7 +35,7 @@ What exists:
   - the capability matrix (50 pairs, 43 enabled; see `docs/CONVERSION_MATRIX.md`, which is generated);
   - the wheel model and placement;
   - naming and collisions;
-  - the batch pipeline, cancel, the allowance gate stub, and Undo logic (unused).
+  - the batch pipeline, cancel, the allowance gate stub, and Undo logic.
 - **Engines.Images** (`net10.0`): Magick.NET 14.17.2 with a deny-by-default `policy.xml`, plus
   PDFsharp 6.2.4 for PDF output. It also covers:
   - the SVG sanitiser;
@@ -65,7 +66,7 @@ What exists:
 
 | # | Issue | Status |
 |---|---|---|
-| K1 | **Undo**: no Undo button appeared during the owner's manual test | **Postponed.** Removed from the notification, the tray menu and the help text, so the app promises no Undo. The Core `Undo` and Native `RecycleBin` code and their tests stay in the repo, unused. A tray-menu "Undo last conversion" was estimated but **not built**. Re-enabling Undo is its own slice and needs the owner's go-ahead |
+| K1 | **Undo**: no Undo button appeared during the owner's manual test | **Re-enabled 2026-10-21; owner re-test (M6) pending.** The failure was not reproduced on the real conversion path (new UI tests `UndoUiTests`). Likely cause: the notification auto-closes after 12 s. Now also in the tray menu ("Undo last conversion", greyed out when there is nothing to undo). The log says "undo offered" / "undo from notification|tray" with counts only |
 | K2 | Sideways photo stayed sideways | **Fixed** (XMP orientation) and confirmed by the owner |
 | U1 | **ARM64 package never run.** It was only checked to be a real ARM64 build | Manual check I4 |
 | U2 | **Windows 10 never run**; no clean VM of any kind tested (x64 or ARM64, standard user, no admin) | Manual checks I1–I3, I5, I6 |
@@ -113,7 +114,7 @@ reasons:
 | Test-only dependencies: FlaUI, PdfPig, NetVips (+ Native) | Independent decoders prove our outputs. The license check fails if a shipped project references them |
 | `System.Security.Cryptography.Pkcs` pinned to 8.0.2 | The .NET 10 SDK audit flagged 8.0.1 (via PDFsharp) for two DoS advisories. Approved by the owner |
 | HEIC fixtures stay **local-only** in `fixtures-local/heic/` (git-ignored) | Their license is unknown. **Never commit or redistribute them.** Their tests run only when the files are present (`docs/LOCAL_FIXTURES.md`) |
-| Undo postponed | It failed the manual test. The app must not promise what doesn't work |
+| Undo postponed (2026-10-18), then re-enabled with a tray item (2026-10-21) | It failed the manual test; the app must not promise what doesn't work. Re-enabled once a real-path UI test proved it, with a tray item so Undo doesn't vanish with the 12 s notification |
 | Approved deviations from the plan | Wall clock scales with size; ImageMagick heap 512 MB with the rest spilled to mapped files; UI tests feed keys after the hook (never real keystrokes) |
 
 ## Build and run
@@ -192,8 +193,7 @@ and it only runs on a PC that has the local files.
    - elevated windows (E1);
    - the Alt key and email or browser-downloads drags (P-list).
 2. Fix whatever those checks turn up, one slice at a time, with tests first.
-3. Ask the owner whether to bring Undo back (K1) as its own slice, e.g. as the tray-menu "Undo last
-   conversion".
+3. The owner re-tests Undo (M6). If it fails again, read the "undo" lines in the log first.
 4. When the owner says Phase 1 is accepted, update `docs/PHASE1_REPORT.md` and the decision log.
    Only then ask about Phase 2.
 5. Before any release (Phase 7, not now): the HEVC patent decision, an LGPL source offer, code
