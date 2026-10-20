@@ -1,0 +1,213 @@
+# Handoff: where the project stands
+
+Read this first in every new session, after CLAUDE.md and SPEC.md. Last updated 2026-10-20.
+
+## In one paragraph
+
+WheelConvt is an offline drag-to-convert image converter for Windows. You drag files, tap Shift,
+and a wheel of target formats appears under the cursor. Drop on a format and the files are
+converted next to the originals. **Phase 0 (interaction spike) and Phase 1 (image converter) are
+built and committed on `main`.** The owner has manually tested the main flow, the orientation fix,
+the real HEIC files and the .NET 10 retarget on their own PC (Windows 11 x64). All of those passed
+apart from Undo, which is postponed (K1). Phase 1 is **not finished**: the manual checks listed below
+are still outstanding. **Do not start Phase 2** (image tools) until the owner says so.
+
+## What is done and committed
+
+The repo is local only: there is no remote, so never push. The branch is `main`.
+
+| Commit | What |
+|---|---|
+| f895cd8 | Phase 0 spike (throwaway, in `spike/`): drag detection, modifier tap, overlay drop target |
+| a9c4c09 | Phase 0 report, decision log, Phase 1 plan (docs only) |
+| 9035cab … 92234ac | Phase 1 slices S1–S10 (see the table in `docs/PHASE1_REPORT.md`) |
+| f1ae9dc, 58917b4 | Manual check list and Phase 1 report |
+| 5303ff6 | Fix: XMP orientation survived rotation (K2). Undo postponed and removed from the UI (K1) |
+| 0cd1f18 | Real HEIC fixtures (local-only, git-ignored) and their tests; two GPS leaks fixed |
+| ef58939 | Retarget .NET 8 → .NET 10 (LTS); Pkcs 8.0.2 pin; AppContainer creation mutex |
+| (this commit) | This handoff, the CLAUDE.md pointer, and the `check.ps1` timing |
+
+What exists:
+
+- **Core** (`src/Core`, `net10.0`):
+  - magic-byte detection;
+  - the capability matrix (50 pairs, 43 enabled; see `docs/CONVERSION_MATRIX.md`, which is generated);
+  - the wheel model and placement;
+  - naming and collisions;
+  - the batch pipeline, cancel, the allowance gate stub, and Undo logic (unused).
+- **Engines.Images** (`net10.0`): Magick.NET 14.17.2 with a deny-by-default `policy.xml`, plus
+  PDFsharp 6.2.4 for PDF output. It also covers:
+  - the SVG sanitiser;
+  - auto-orient and resetting EXIF/XMP orientation;
+  - sRGB conversion;
+  - GPS removal.
+- **Worker** (`src/Worker`): decodes and encodes in a separate process. It runs in an
+  **AppContainer with zero capabilities** (no network, no user files, no child processes) inside a
+  job object:
+  - 2 GB memory cap;
+  - a CPU budget for each conversion;
+  - a wall clock of 120 s + 1 s/MB, capped at 10 min.
+
+  The framed pipe protocol treats everything coming back from the worker as untrusted.
+- **Native** (`net10.0-windows`). All Win32 code lives here:
+  - low-level mouse and keyboard hooks on their own thread;
+  - the OLE drop target (reads the drag data once, returns Copy only);
+  - safe output files (a delete-pending temp file, then an atomic rename that never replaces);
+  - the sandbox launcher, monitors and DPI, and the Recycle Bin (unused).
+- **App** (WPF): tray icon, wheel, notifications, settings, "How to use", `--self-test`,
+  single instance, and Start with Windows.
+- **Packages:** `scripts/publish.ps1` builds self-contained win-x64 and win-arm64 folders into
+  `artifacts/publish/<rid>`, with license notices included.
+- **CI:** `.github/workflows/ci.yml` has a Windows job and an Ubuntu job. **It has never run**,
+  because there is no remote.
+
+## Known issues and what is untested
+
+| # | Issue | Status |
+|---|---|---|
+| K1 | **Undo**: no Undo button appeared during the owner's manual test | **Postponed.** Removed from the notification, the tray menu and the help text, so the app promises no Undo. The Core `Undo` and Native `RecycleBin` code and their tests stay in the repo, unused. A tray-menu "Undo last conversion" was estimated but **not built**. Re-enabling Undo is its own slice and needs the owner's go-ahead |
+| K2 | Sideways photo stayed sideways | **Fixed** (XMP orientation) and confirmed by the owner |
+| U1 | **ARM64 package never run.** It was only checked to be a real ARM64 build | Manual check I4 |
+| U2 | **Windows 10 never run**; no clean VM of any kind tested (x64 or ARM64, standard user, no admin) | Manual checks I1–I3, I5, I6 |
+| U3 | **Alt key** as the wheel key is untested, so it isn't offered (Shift is the default, Ctrl is optional) | Spike check list `docs/PHASE1_PENDING_MANUAL_CHECKS.md` |
+| U4 | Drags from **email clients** (virtual files: out of scope, must show "Save the file first") and from a **browser's downloads list** | Pending manual checks (P-list, M14) |
+| U5 | **Multi-monitor, mixed DPI, screen edges and corners**, high contrast, Narrator | Manual checks A1–A4 |
+| U6 | **Elevated windows** (documented limitation: no wheel; nothing must get stuck) | Manual check E1 |
+| U7 | Batch, cancel, settings and tray checks (M10–M17, S1–S9) and the real-world files R3–R9 (CMYK, transparency, multi-page TIFF, huge panorama, SVG, broken download) | Run by the owner, but no results were reported item by item. Treat them as **unconfirmed** unless the owner says otherwise |
+| U8 | CI never run; FlaUI tests on a GitHub runner need an interactive desktop | Needs a remote; ask the owner |
+| K3 | The **performance test is flaky on battery**: it failed in 2 of 4 full `check.ps1` runs on 2026-10-20 and passes on its own | Not fixed; see "check.ps1 timing". Ask the owner before touching it |
+| U9 | HEIC: no independent HEVC pixel decoder on this PC, so "content upright, natural colour" is a by-eye check | Owner passed section H on their PC |
+
+The full check list with expected results is in `docs/PHASE1_MANUAL_CHECKS.md`. The spike leftovers
+P1–P13 are in `docs/PHASE1_PENDING_MANUAL_CHECKS.md`.
+
+**Open risks** (details in `docs/PHASE1_REPORT.md`, "Open risks"):
+
+- HEVC patent exposure from shipping libde265.
+- Old librsvg 2.40.20 (mitigated by the sanitiser and the sandbox).
+- LGPL source-offer obligations before sale.
+- Unsigned exe with global hooks may trip SmartScreen or antivirus.
+- Running from a USB stick or network share.
+- The uninstaller must remove the Run key and the AppContainer profile (Phase 7).
+- `docs/perf-baseline.json` (2,674 ms) was recorded on .NET 8. The .NET 10 runs pass within the
+  2× tolerance; re-record only on the owner's PC and only if asked.
+
+## Decisions made, and why
+
+The authoritative list is the decision log in CLAUDE.md. Do not contradict it without asking. The
+reasons:
+
+| Decision | Why |
+|---|---|
+| C# / WPF, now **.NET 10 LTS** (retargeted 2026-10-19) | .NET 8 support ends November 2026. The retarget was an isolated change with no behaviour changes |
+| Offline only; no network in conversion code; the worker has 0 AppContainer capabilities | Privacy promise. Hostile files can't phone home even if a decoder is exploited. Proven by a test with a local listener |
+| Decode only in a sandboxed worker, never in the app | A decoder crash or exploit can't take down or abuse the app, which holds global hooks |
+| **Shift** is the default wheel key; Ctrl is an option; Alt is excluded | Shift tested cleanly in Phase 0. Alt is untested |
+| Real files on disk only; never fetch a URL; virtual files out of scope | Keeps the offline guarantee. Virtual files need their own spike |
+| Read drag data once on DragEnter and cache it (including a failure) | Avoids retry loops and per-mouse-move work while Explorer's drag is live |
+| HEIC **input** via Magick.NET (libheif + libde265), option D-a; **no HEIC output** | iPhone photos are the main use case. HEVC encoding has licensing and patent issues. Patent risk is open |
+| Mixed selections: show a target only if every convertible file supports it; skip files already in that format | Predictable wheel; no partial surprises |
+| Folders: "Folders aren't supported yet" | SPEC 10.4 is still open |
+| GPS removed by default; other metadata kept | Privacy without destroying useful metadata. This found and fixed two real GPS leaks |
+| Phase 1 settings defaults: PHASE1_PLAN.md section 8 | Approved by the owner |
+| Test-only dependencies: FlaUI, PdfPig, NetVips (+ Native) | Independent decoders prove our outputs. The license check fails if a shipped project references them |
+| `System.Security.Cryptography.Pkcs` pinned to 8.0.2 | The .NET 10 SDK audit flagged 8.0.1 (via PDFsharp) for two DoS advisories. Approved by the owner |
+| HEIC fixtures stay **local-only** in `fixtures-local/heic/` (git-ignored) | Their license is unknown. **Never commit or redistribute them.** Their tests run only when the files are present (`docs/LOCAL_FIXTURES.md`) |
+| Undo postponed | It failed the manual test. The app must not promise what doesn't work |
+| Approved deviations from the plan | Wall clock scales with size; ImageMagick heap 512 MB with the rest spilled to mapped files; UI tests feed keys after the hook (never real keystrokes) |
+
+## Build and run
+
+All commands run from the repo root in PowerShell, on Windows (the SDK is pinned by `global.json`
+to 10.0.400 with latestFeature roll-forward; 10.0.402 is installed).
+
+| What | Command |
+|---|---|
+| Full check, required before every commit | `./scripts/check.ps1` |
+| Build | `dotnet build WheelConvt.sln -c Release` |
+| Tests (any one project) | `dotnet test tests/Core.Tests` (also Engines.Images.Tests, Native.Tests, Integration.Tests, App.UITests) |
+| Format check | `dotnet format WheelConvt.sln --verify-no-changes` |
+| Run the app from source | `dotnet run --project src/App -c Release` |
+| Self-contained packages | `./scripts/publish.ps1` (or `-Rid win-x64` / `-Rid win-arm64`) |
+| Check an installed copy | `WheelConvt.exe --self-test` (exit code 0 = pass) |
+| Regenerate the matrix doc | `dotnet test tests/Engines.Images.Tests --filter MatrixDoc -e UPDATE_MATRIX_DOC=1` |
+
+`check.ps1` runs these steps in order:
+
+1. Restore and build into `artifacts/check` (so a running copy of the app can't lock files).
+2. Format check.
+3. All tests except the `Performance` and `LocalFixtures` categories.
+4. The local HEIC tests. They run only if `fixtures-local/heic/*.heic` exists; otherwise the step
+   prints SKIPPED.
+5. The performance test, run alone.
+6. The license check.
+
+A normal run takes **about 8–9 minutes** on battery and about 5 on mains power (see the timing below). The UI tests open small
+windows for about a minute and a half. Don't use the mouse over them.
+
+More detail is in `docs/RUNBOOK.md`: where settings, logs and the sandbox profile live, and how to
+debug the worker.
+
+**Gotchas on this PC:**
+
+- The C: drive runs low on space. A full disk makes the 100 MP test fail as "out of memory". If
+  that happens, clear `artifacts/` and the `bin`/`obj` folders.
+- PowerShell `-match` is case-insensitive, so "FAILED" matches "Failed: 0". Use `-cmatch` when
+  scanning logs.
+
+## check.ps1 timing (2026-10-20, .NET 10)
+
+Measured on the owner's laptop **on battery**, 12 logical CPUs, incremental build. A full run takes
+**8.2–8.7 minutes**. On 2026-10-19, probably on mains power, it took about 5 minutes.
+
+| Step | Time on battery (2026-10-20) | 2026-10-19 run |
+|---|---|---|
+| Restore, build, format | ~1 min | ~1 min |
+| Main tests: Spike 45, Core 188, Native 35, Engines 362, UI 13, Integration 17 (projects run in parallel) | ~2 m 40 s; Integration is the longest at ~2 m 38 s, then UI ~1 min | ~2 m 10 s |
+| Local HEIC tests (22, only when the files are present) | **3 m 17 s – 3 m 57 s** | 1 m 28 s |
+| HEIC through the sandboxed worker (1) | 18–27 s | 7 s |
+| Performance (1, run alone) | ~20 s | 6 s |
+| License check | seconds | seconds |
+
+This is under the 12-minute threshold, so nothing has been split out. The HEIC step is the slowest,
+and it only runs on a PC that has the local files.
+
+**Flaky performance test (found 2026-10-20, not fixed):**
+
+- `Twelve_megapixel_jpeg_to_webp_stays_within_the_baseline` failed in 2 of 4 full runs on battery
+  and passed in every run on its own (5 of 5), including straight after the HEIC step.
+- Its limit is 2 × the baseline (2,674 ms, recorded on .NET 8), which is 5,348 ms.
+- The test prints its measured time only when it fails, and `check.ps1` hides that message. The
+  actual number is still unknown.
+- Likely cause: battery power throttling after about 8 minutes of sustained load.
+- Before changing the test, tolerance or baseline, ask the owner. Options are to always print the
+  median, run on mains power, or re-record the baseline on .NET 10.
+
+## Next steps
+
+1. **The owner runs the outstanding manual checks** (U1–U7 above), in particular:
+   - clean Windows 10 and 11 VMs with no admin (I1–I3);
+   - ARM64 (I4);
+   - multi-monitor and mixed DPI (A4);
+   - elevated windows (E1);
+   - the Alt key and email or browser-downloads drags (P-list).
+2. Fix whatever those checks turn up, one slice at a time, with tests first.
+3. Ask the owner whether to bring Undo back (K1) as its own slice, e.g. as the tray-menu "Undo last
+   conversion".
+4. When the owner says Phase 1 is accepted, update `docs/PHASE1_REPORT.md` and the decision log.
+   Only then ask about Phase 2.
+5. Before any release (Phase 7, not now): the HEVC patent decision, an LGPL source offer, code
+   signing, an installer and uninstaller, and CI on a real remote.
+
+## Rules that are easy to forget
+
+- Work in one slice per session and don't start the next slice unprompted.
+- `./scripts/check.ps1` must pass before every commit.
+- Commit locally only; never push.
+- Ask before adding a dependency (state its license), changing a default, changing the capability
+  matrix, or deviating from SPEC.md.
+- Never weaken, skip or delete a test to make it pass.
+- Never log file names or paths by default.
+- Never commit anything in `fixtures-local/`.
+- You cannot see the screen. For anything interactive, give the owner a check list and wait for
+  their results.

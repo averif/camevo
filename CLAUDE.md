@@ -1,6 +1,7 @@
 # CLAUDE.md — rules for working in this repo
 
 Read SPEC.md first, every session. SPEC.md says what we build; this file says how you must work.
+Then read **docs/HANDOFF.md**, every session: what is done, known issues, decisions, commands and next steps. Keep it current when you finish a task.
 
 ## Current status
 - **Phase 0 (interaction spike) → Phase 1 (image converter) only.** Everything else in SPEC.md is a later phase. Do not implement, scaffold, or add dependencies for later phases. If I ask for something outside the current phase, remind me and ask for confirmation.
