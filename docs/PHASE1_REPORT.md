@@ -85,7 +85,7 @@ x64 (build 26300). Nothing ran on Windows 10 or ARM64.
 
 | # | Issue | Status |
 |---|---|---|
-| K1 | **Undo**: no Undo button appeared in the notification (manual test 8) | **Re-enabled 2026-10-21, waiting for the owner's re-test (M6).** The failure was not reproduced: when a new UI test runs a real batch through the production `ConversionService`, the button appears and Undo recycles the output. The old test had only fed a ready-made summary to the window. Likely cause: the notification closes itself after 12 s. Added a tray-menu "Undo last conversion" that stays available until the next batch, plus count-only log lines ("undo offered", "undo from notification/tray") |
+| K1 | **Undo**: no Undo button appeared in the notification (manual test 8) | **Closed 2026-10-21.** Re-enabled 2026-10-21 (c8c0ad0) and passed the owner's manual re-test (M6, all four checks) on Windows 11 x64. The failure was not reproduced: when a new UI test runs a real batch through the production `ConversionService`, the button appears and Undo recycles the output. The old test had only fed a ready-made summary to the window. Likely cause: the notification closes itself after 12 s. Added a tray-menu "Undo last conversion" that stays available until the next batch, plus count-only log lines ("undo offered", "undo from notification/tray") |
 | K2 | A sideways photo stayed sideways (manual test 4) | **Fixed** (see below). Still to confirm whether the test photo had an EXIF tag at all |
 
 ### Orientation fix (K2)

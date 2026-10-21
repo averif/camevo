@@ -9,7 +9,7 @@ and a wheel of target formats appears under the cursor. Drop on a format and the
 converted next to the originals. **Phase 0 (interaction spike) and Phase 1 (image converter) are
 built and committed on `main`.** The owner has manually tested the main flow, the orientation fix,
 the real HEIC files and the .NET 10 retarget on their own PC (Windows 11 x64). All of those passed
-apart from Undo (K1), which was re-enabled on 2026-10-21 and waits for the owner's re-test. Phase 1 is **not finished**: the manual checks listed below
+including Undo (K1, closed 2026-10-21). Phase 1 is **not finished**: the manual checks listed below
 are still outstanding. **Do not start Phase 2** (image tools) until the owner says so.
 
 ## What is done and committed
@@ -26,7 +26,7 @@ The repo is local only: there is no remote, so never push. The branch is `main`.
 | 0cd1f18 | Real HEIC fixtures (local-only, git-ignored) and their tests; two GPS leaks fixed |
 | ef58939 | Retarget .NET 8 → .NET 10 (LTS); Pkcs 8.0.2 pin; AppContainer creation mutex |
 | ee207e0 | This handoff, the CLAUDE.md pointer, and the `check.ps1` timing |
-| (Undo commit) | Undo re-enabled (K1): notification + tray menu, real-path UI tests, count-only log lines |
+| c8c0ad0 | Undo re-enabled (K1): notification + tray menu, real-path UI tests, count-only log lines |
 
 What exists:
 
@@ -66,7 +66,7 @@ What exists:
 
 | # | Issue | Status |
 |---|---|---|
-| K1 | **Undo**: no Undo button appeared during the owner's manual test | **Re-enabled 2026-10-21; owner re-test (M6) pending.** The failure was not reproduced on the real conversion path (new UI tests `UndoUiTests`). Likely cause: the notification auto-closes after 12 s. Now also in the tray menu ("Undo last conversion", greyed out when there is nothing to undo). The log says "undo offered" / "undo from notification|tray" with counts only |
+| K1 | **Undo**: no Undo button appeared during the owner's manual test | **Closed 2026-10-21.** Re-enabled 2026-10-21 (c8c0ad0) and passed the owner's manual re-test (M6, all four checks) on Windows 11 x64. The failure was not reproduced on the real conversion path (new UI tests `UndoUiTests`). Likely cause: the notification auto-closes after 12 s. Now also in the tray menu ("Undo last conversion", greyed out when there is nothing to undo). The log says "undo offered" / "undo from notification|tray" with counts only |
 | K2 | Sideways photo stayed sideways | **Fixed** (XMP orientation) and confirmed by the owner |
 | U1 | **ARM64 package never run.** It was only checked to be a real ARM64 build | Manual check I4 |
 | U2 | **Windows 10 never run**; no clean VM of any kind tested (x64 or ARM64, standard user, no admin) | Manual checks I1–I3, I5, I6 |
@@ -193,10 +193,9 @@ and it only runs on a PC that has the local files.
    - elevated windows (E1);
    - the Alt key and email or browser-downloads drags (P-list).
 2. Fix whatever those checks turn up, one slice at a time, with tests first.
-3. The owner re-tests Undo (M6). If it fails again, read the "undo" lines in the log first.
-4. When the owner says Phase 1 is accepted, update `docs/PHASE1_REPORT.md` and the decision log.
+3. When the owner says Phase 1 is accepted, update `docs/PHASE1_REPORT.md` and the decision log.
    Only then ask about Phase 2.
-5. Before any release (Phase 7, not now): the HEVC patent decision, an LGPL source offer, code
+4. Before any release (Phase 7, not now): the HEVC patent decision, an LGPL source offer, code
    signing, an installer and uninstaller, and CI on a real remote.
 
 ## Rules that are easy to forget
