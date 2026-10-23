@@ -19,6 +19,9 @@ public static class UserMessages
 
     public static string For(SkipReason reason) => Get($"Skip_{reason}");
 
+    /// <summary>Any resource text by key (tool names, preset labels, name suffixes).</summary>
+    internal static string Text(string key) => Get(key);
+
     private static string Get(string key) =>
         Resources.GetString(key, CultureInfo.CurrentUICulture)
         ?? throw new InvalidOperationException($"Missing user message '{key}'.");

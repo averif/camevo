@@ -34,4 +34,36 @@
   <data name="Skip_Unrecognized" xml:space="preserve"><value>Not a supported image</value></data>
   <data name="Skip_UnsupportedFormat" xml:space="preserve"><value>Format not supported</value></data>
   <data name="Skip_AlreadyInTargetFormat" xml:space="preserve"><value>Already in this format</value></data>
+  <!-- Phase 2: File tools (names on the wheel, preset ring labels, output name suffixes) -->
+  <data name="Tool_Compress" xml:space="preserve"><value>Compress</value></data>
+  <data name="Tool_Resize" xml:space="preserve"><value>Resize</value></data>
+  <data name="Tool_Crop" xml:space="preserve"><value>Crop</value></data>
+  <data name="Tool_RotateFlip" xml:space="preserve"><value>Rotate / Flip</value></data>
+  <data name="Tool_StripMetadata" xml:space="preserve"><value>Strip metadata</value></data>
+  <data name="Tool_Combine" xml:space="preserve"><value>Combine to PDF</value></data>
+  <data name="Preset_Compress_Smaller" xml:space="preserve"><value>Smaller</value></data>
+  <data name="Preset_Compress_Smallest" xml:space="preserve"><value>Smallest</value></data>
+  <data name="Preset_CompressTarget" xml:space="preserve"><value>Under {0}</value></data>
+  <data name="Preset_ResizePercent" xml:space="preserve"><value>{0}%</value></data>
+  <data name="Preset_ResizeLongEdge" xml:space="preserve"><value>{0} px</value></data>
+  <data name="Preset_ResizeExact" xml:space="preserve"><value>{0}×{1}</value></data>
+  <data name="Preset_CropAspect" xml:space="preserve"><value>{0}:{1}</value></data>
+  <data name="Preset_CropRectangle" xml:space="preserve"><value>Custom area</value></data>
+  <data name="Preset_Rotate90Clockwise" xml:space="preserve"><value>90° right</value></data>
+  <data name="Preset_Rotate90CounterClockwise" xml:space="preserve"><value>90° left</value></data>
+  <data name="Preset_Rotate180" xml:space="preserve"><value>180°</value></data>
+  <data name="Preset_FlipHorizontal" xml:space="preserve"><value>Flip horizontal</value></data>
+  <data name="Preset_FlipVertical" xml:space="preserve"><value>Flip vertical</value></data>
+  <data name="Preset_Page_ImageSize" xml:space="preserve"><value>Image size pages</value></data>
+  <data name="Preset_Page_A4" xml:space="preserve"><value>A4 pages</value></data>
+  <data name="Preset_Page_Letter" xml:space="preserve"><value>Letter pages</value></data>
+  <data name="Suffix_Compress" xml:space="preserve"><value>compressed</value></data>
+  <data name="Suffix_ResizePercent" xml:space="preserve"><value>{0}%</value></data>
+  <data name="Suffix_ResizeLongEdge" xml:space="preserve"><value>{0} px</value></data>
+  <data name="Suffix_ResizeExact" xml:space="preserve"><value>{0}×{1}</value></data>
+  <data name="Suffix_Crop" xml:space="preserve"><value>cropped</value></data>
+  <data name="Suffix_Rotate" xml:space="preserve"><value>rotated</value></data>
+  <data name="Suffix_Flip" xml:space="preserve"><value>flipped</value></data>
+  <data name="Suffix_StripMetadata" xml:space="preserve"><value>no metadata</value></data>
+  <data name="Suffix_Combine" xml:space="preserve"><value>combined</value></data>
 </root>

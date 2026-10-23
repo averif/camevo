@@ -12,6 +12,8 @@ namespace WheelConvt.App.UITests;
 /// <summary>Launches the test host with a scenario and gives access to its windows via UI Automation.</summary>
 internal sealed class Host : IDisposable
 {
+    private const int HostStartSeconds = 60;
+
     private readonly Application _app;
 
     public Host(params string[] args)
@@ -28,7 +30,9 @@ internal sealed class Host : IDisposable
         Automation = new UIA3Automation();
         try
         {
-            StatusWindow = WaitFor(() => _app.GetAllTopLevelWindows(Automation).FirstOrDefault(w => w.AutomationId == "TestHostStatus"), "status window");
+            // Start-up of the harness itself, not what is under test: a cold WPF start while the other
+            // test projects load every core (check.ps1 runs them in parallel) took over 15 s on battery.
+            StatusWindow = WaitFor(() => _app.GetAllTopLevelWindows(Automation).FirstOrDefault(w => w.AutomationId == "TestHostStatus"), "status window", HostStartSeconds);
             Assert.Equal("READY", WaitFor(() => StatusText is "READY" or { Length: > 0 } ? StatusText : null, "READY"));
         }
         catch
@@ -73,7 +77,9 @@ internal sealed class Host : IDisposable
     public static T WaitFor<T>(Func<T?> get, string what, int seconds = 15)
         where T : class
     {
-        var result = Retry.WhileNull(get, TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(100));
+        // A UI Automation call can itself time out (COMException 0x80131505) while the machine is busy;
+        // that means "not found yet", so keep polling until the deadline instead of failing at once.
+        var result = Retry.WhileNull(get, TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(100), throwOnTimeout: false, ignoreException: true);
         Assert.True(result.Success && result.Result is not null, $"timed out waiting for {what}");
         return result.Result!;
     }
@@ -285,7 +291,7 @@ public sealed class UndoUiTests : IDisposable
             Assert.False(undo.IsOffscreen, "Undo button is off screen");
             undo.AsButton().Invoke();
 
-            Host.WaitFor(() => File.Exists(output) ? null : "gone", "output recycled");
+            WaitRecycled(output);
             Assert.Equal(PngBytes, File.ReadAllBytes(input));
             Assert.StartsWith("Moved 1 file", Host.Find(note, cf => cf.ByAutomationId("NotificationText"), "undone headline").Name, StringComparison.Ordinal);
             Assert.Null(note.FindFirstDescendant(cf => cf.ByAutomationId("Undo"))); // offered once per batch
@@ -314,7 +320,7 @@ public sealed class UndoUiTests : IDisposable
 
             host.Click("TrayUndo");
             Assert.Equal("TRAYUNDO enabled=True", host.WaitForStatus(s => s.StartsWith("TRAYUNDO", StringComparison.Ordinal), "tray undo"));
-            Host.WaitFor(() => File.Exists(output) ? null : "gone", "output recycled");
+            WaitRecycled(output);
             Assert.Equal(PngBytes, File.ReadAllBytes(input));
         }
 
@@ -334,6 +340,17 @@ public sealed class UndoUiTests : IDisposable
         }
 
         Assert.Contains("undo from tray: 0 recycled, 1 left in place; ChangedSinceCreated x1", Log, StringComparison.Ordinal);
+    }
+
+    // On failure, show the app's own log for this run (counts and error codes only, no paths).
+    private void WaitRecycled(string output)
+    {
+        for (var i = 0; i < 150 && File.Exists(output); i++)
+        {
+            Thread.Sleep(100);
+        }
+
+        Assert.False(File.Exists(output), "output not recycled within 15 s. App log:" + Environment.NewLine + (File.Exists(Path.Combine(LogDir, "wheelconvt.log")) ? Log : "(no log)"));
     }
 
     private (Host Host, string Input, string Output) Convert()

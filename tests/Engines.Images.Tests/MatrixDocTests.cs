@@ -22,7 +22,7 @@ public class MatrixDocTests
     [Fact]
     public void MatrixDoc_is_up_to_date()
     {
-        var expected = MatrixDocument.Render(Matrix());
+        var expected = MatrixDocument.Render(Matrix(), ImageToolDeclarations.Catalog());
         var path = Path.Combine(RepoRoot(), "docs", "CONVERSION_MATRIX.md");
 
         if (Environment.GetEnvironmentVariable("UPDATE_MATRIX_DOC") == "1")
@@ -36,6 +36,16 @@ public class MatrixDocTests
         Assert.True(
             actual == expected,
             "docs/CONVERSION_MATRIX.md is out of date. Run: dotnet test tests/Engines.Images.Tests --filter MatrixDoc -e UPDATE_MATRIX_DOC=1");
+    }
+
+    /// <summary>Phase 2 regression guard: the conversion matrix (and so the Conversions wheel, which is
+    /// generated from it) is exactly what Phase 1 shipped. The snapshot is the Phase 1 doc, frozen.</summary>
+    [Fact]
+    public void Conversion_matrix_is_unchanged_since_phase_1()
+    {
+        var snapshot = File.ReadAllText(Path.Combine(RepoRoot(), "tests", "Engines.Images.Tests", "Snapshots", "conversion-matrix-phase1.md"))
+            .Replace("\r\n", "\n", StringComparison.Ordinal);
+        Assert.Equal(snapshot, MatrixDocument.Render(Matrix()));
     }
 
     internal static string RepoRoot()

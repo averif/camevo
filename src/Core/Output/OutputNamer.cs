@@ -16,10 +16,22 @@ public static class OutputNamer
     private const int MaxComponentLength = 255;
 
     /// <summary>Lazily yields candidate full paths in order. The first is the plain name.</summary>
-    public static IEnumerable<string> Candidates(string inputPath, string outputDirectory, ImageFormat target)
+    public static IEnumerable<string> Candidates(string inputPath, string outputDirectory, ImageFormat target) =>
+        Candidates(inputPath, outputDirectory, target, string.Empty, [inputPath]);
+
+    /// <summary>As above, with <paramref name="suffix"/> after the base name (e.g. " (compressed)") and
+    /// never any of the <paramref name="avoid"/> paths (all of a tool job's inputs).</summary>
+    public static IEnumerable<string> Candidates(string inputPath, string outputDirectory, ImageFormat target, string suffix, IEnumerable<string> avoid)
     {
         ArgumentException.ThrowIfNullOrEmpty(inputPath);
         ArgumentException.ThrowIfNullOrEmpty(outputDirectory);
+        ArgumentNullException.ThrowIfNull(suffix);
+        ArgumentNullException.ThrowIfNull(avoid);
+        return Generate(inputPath, outputDirectory, target, suffix, avoid.Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase));
+    }
+
+    private static IEnumerable<string> Generate(string inputPath, string outputDirectory, ImageFormat target, string suffix, HashSet<string> avoid)
+    {
         var baseName = Path.GetFileNameWithoutExtension(inputPath);
         if (string.IsNullOrWhiteSpace(baseName))
         {
@@ -27,15 +39,14 @@ public static class OutputNamer
         }
 
         var ext = "." + target.Extension();
-        var input = Path.GetFullPath(inputPath);
         for (var n = 0; n < MaxAttempts; n++)
         {
-            var suffix = n == 0 ? string.Empty : $" ({n})";
-            var name = Fit(baseName, suffix + ext);
+            var number = n == 0 ? string.Empty : $" ({n})";
+            var name = Fit(baseName, suffix + number + ext);
             var candidate = Path.GetFullPath(Path.Combine(outputDirectory, name));
-            if (string.Equals(candidate, input, StringComparison.OrdinalIgnoreCase))
+            if (avoid.Contains(candidate))
             {
-                continue; // never offer the original's own path
+                continue; // never offer an input's own path
             }
 
             yield return candidate;
@@ -46,6 +57,11 @@ public static class OutputNamer
     private static string Fit(string baseName, string tail)
     {
         var room = MaxComponentLength - tail.Length;
+        if (room < 1)
+        {
+            throw new ArgumentException("The suffix and extension leave no room for a file name.", nameof(tail));
+        }
+
         if (baseName.Length > room)
         {
             baseName = baseName[..room];

@@ -1,16 +1,17 @@
 # Handoff: where the project stands
 
-Read this first in every new session, after CLAUDE.md and SPEC.md. Last updated 2026-10-20.
+Read this first in every new session, after CLAUDE.md and SPEC.md. Last updated 2026-10-22.
 
 ## In one paragraph
 
 WheelConvt is an offline drag-to-convert image converter for Windows. You drag files, tap Shift,
 and a wheel of target formats appears under the cursor. Drop on a format and the files are
 converted next to the originals. **Phase 0 (interaction spike) and Phase 1 (image converter) are
-built and committed on `main`.** The owner has manually tested the main flow, the orientation fix,
-the real HEIC files and the .NET 10 retarget on their own PC (Windows 11 x64). All of those passed
-including Undo (K1, closed 2026-10-21). Phase 1 is **not finished**: the manual checks listed below
-are still outstanding. **Do not start Phase 2** (image tools) until the owner says so.
+complete**: verified by the owner on their PC and on a second machine, Undo (K1) closed, on .NET 10.
+**Phase 2 is in progress** (image tools, the File tools wheel, the selection hotkey), following
+[PHASE2_PLAN.md](PHASE2_PLAN.md), approved 2026-10-22. Slice **T1 (Core tool model) is done**;
+the next slice is **T2** (engine: Rotate/Flip and Resize). Stop for a full report after T5 and
+after T11. Nothing after Phase 2 in SPEC.md may be started.
 
 ## What is done and committed
 
@@ -27,6 +28,10 @@ The repo is local only: there is no remote, so never push. The branch is `main`.
 | ef58939 | Retarget .NET 8 → .NET 10 (LTS); Pkcs 8.0.2 pin; AppContainer creation mutex |
 | ee207e0 | This handoff, the CLAUDE.md pointer, and the `check.ps1` timing |
 | c8c0ad0 | Undo re-enabled (K1): notification + tray menu, real-path UI tests, count-only log lines |
+| 1e1ec24 | K1 closed after the owner's re-test (M6) |
+| 8044ebc | CLAUDE.md status: Phase 2 |
+| (plan commit) | docs/PHASE2_PLAN.md approved; Q1–Q9 answers in the decision log |
+| (T1 commit) | Phase 2 T1: `IImageTool`, `ToolDeclaration`, `ToolCatalog`, `ToolWheelModel`, tool parameters and validation, output naming with suffixes, natural order for Combine, the six declarations (`ImageToolDeclarations`), generated "File tools" section in CONVERSION_MATRIX.md, Phase 1 matrix snapshot test |
 
 What exists:
 
@@ -76,6 +81,7 @@ What exists:
 | U6 | **Elevated windows** (documented limitation: no wheel; nothing must get stuck) | Manual check E1 |
 | U7 | Batch, cancel, settings and tray checks (M10–M17, S1–S9) and the real-world files R3–R9 (CMYK, transparency, multi-page TIFF, huge panorama, SVG, broken download) | Run by the owner, but no results were reported item by item. Treat them as **unconfirmed** unless the owner says otherwise |
 | U8 | CI never run; FlaUI tests on a GitHub runner need an interactive desktop | Needs a remote; ask the owner |
+| K4 | **UI test harness timing under load** (2026-10-22): the first UI test's test host took over 15 s to start, and UI Automation calls timed out (COMException 0x80131505), while the other test projects used every core on battery. The 100 MP test also failed once (time budget) | **Harness fixed** in the T1 commit: host start-up wait 60 s, and UI Automation timeouts count as "not found yet" while waiting. What the tests check is unchanged. Note: piping `check.ps1` through PowerShell 5.1 with `*>&1` aborts at the first stderr line and hides failure messages; run it as `powershell -File scripts/check.ps1 > log 2>&1` |
 | K3 | The **performance test is flaky on battery**: it failed in 2 of 4 full `check.ps1` runs on 2026-10-20 and passes on its own | Not fixed; see "check.ps1 timing". Ask the owner before touching it |
 | U9 | HEIC: no independent HEVC pixel decoder on this PC, so "content upright, natural colour" is a by-eye check | Owner passed section H on their PC |
 
@@ -178,24 +184,19 @@ and it only runs on a PC that has the local files.
 - `Twelve_megapixel_jpeg_to_webp_stays_within_the_baseline` failed in 2 of 4 full runs on battery
   and passed in every run on its own (5 of 5), including straight after the HEIC step.
 - Its limit is 2 × the baseline (2,674 ms, recorded on .NET 8), which is 5,348 ms.
-- The test prints its measured time only when it fails, and `check.ps1` hides that message. The
-  actual number is still unknown.
+- Measured on 2026-10-22 (full run on battery, with `check.ps1` started as a child process so the
+  message isn't lost): **5,521 ms** against the 5,348 ms limit, about 3% over. On its own it passes.
 - Likely cause: battery power throttling after about 8 minutes of sustained load.
 - Before changing the test, tolerance or baseline, ask the owner. Options are to always print the
   median, run on mains power, or re-record the baseline on .NET 10.
 
 ## Next steps
 
-1. **The owner runs the outstanding manual checks** (U1–U7 above), in particular:
-   - clean Windows 10 and 11 VMs with no admin (I1–I3);
-   - ARM64 (I4);
-   - multi-monitor and mixed DPI (A4);
-   - elevated windows (E1);
-   - the Alt key and email or browser-downloads drags (P-list).
-2. Fix whatever those checks turn up, one slice at a time, with tests first.
-3. When the owner says Phase 1 is accepted, update `docs/PHASE1_REPORT.md` and the decision log.
-   Only then ask about Phase 2.
-4. Before any release (Phase 7, not now): the HEVC patent decision, an LGPL source offer, code
+1. **Phase 2, slice T2** (PHASE2_PLAN.md section 10): Rotate/Flip and Resize in Engines.Images
+   behind `IImageTool`, tested with NetVips. Then T3 to T5, and stop for a full report after T5.
+2. The owner's Phase 1 manual checks still listed as outstanding above (U1 to U7) can run at any
+   time; fix what they turn up as its own slice.
+3. Before any release (Phase 7, not now): the HEVC patent decision, an LGPL source offer, code
    signing, an installer and uninstaller, and CI on a real remote.
 
 ## Rules that are easy to forget

@@ -1,13 +1,14 @@
 using System.Text;
 using WheelConvt.Core.Formats;
+using WheelConvt.Core.Tools;
 
 namespace WheelConvt.Core.Conversion;
 
-/// <summary>Renders docs/CONVERSION_MATRIX.md from a <see cref="CapabilityMatrix"/>, so the documented
-/// count is always the real one.</summary>
+/// <summary>Renders docs/CONVERSION_MATRIX.md from a <see cref="CapabilityMatrix"/> (and, from Phase 2, the
+/// <see cref="ToolCatalog"/>), so the documented counts are always the real ones.</summary>
 public static class MatrixDocument
 {
-    public static string Render(CapabilityMatrix matrix)
+    public static string Render(CapabilityMatrix matrix, ToolCatalog? tools = null)
     {
         ArgumentNullException.ThrowIfNull(matrix);
         var sb = new StringBuilder();
@@ -66,6 +67,48 @@ public static class MatrixDocument
 
         sb.Append($"\nInputs: {string.Join(", ", matrix.Inputs.Select(f => f.Label()))}.\n");
         sb.Append($"Outputs: {string.Join(", ", matrix.Outputs.Select(f => f.Label()))}.\n");
+        if (tools is not null)
+        {
+            RenderTools(sb, tools);
+        }
+
         return sb.ToString();
+    }
+
+    // The File tools wheel's source data (PHASE2_PLAN.md section 1): tool × input format, output, file
+    // count and presets, so the documented tools are always the declared ones.
+    private static void RenderTools(StringBuilder sb, ToolCatalog tools)
+    {
+        var formats = ImageFormatInfo.CanonicalOrder.Where(f => tools.Tools.Any(t => t.Inputs.Contains(f))).ToList();
+        sb.Append($"\n## File tools\n\n**{tools.Tools.Count} image tools.** ✓ = accepted input · blank = not offered.\n\n");
+        sb.Append("| Tool |");
+        foreach (var f in formats)
+        {
+            sb.Append($" {f.Label()} |");
+        }
+
+        sb.Append(" Output | Files | Presets (default first) | Custom |\n|---|");
+        foreach (var _ in formats)
+        {
+            sb.Append(":---:|");
+        }
+
+        sb.Append("---|---|---|---|\n");
+        foreach (var t in tools.Tools)
+        {
+            sb.Append($"| **{ToolLabels.For(t.Id)}** |");
+            foreach (var f in formats)
+            {
+                sb.Append(t.Inputs.Contains(f) ? " ✓ |" : "   |");
+            }
+
+            var output = t.Output == ToolOutputRule.Pdf
+                ? "PDF"
+                : "Same format" + string.Concat(t.Inputs.Where(f => ToolOutput.FormatChanges(t.Output, f)).Select(f => $"; {f.Label()}→{ToolOutput.FormatFor(t.Output, f).Label()}"));
+            var files = t.MaxFiles == int.MaxValue ? $"{t.MinFiles}+" : $"{t.MinFiles}–{t.MaxFiles}";
+            var presets = string.Join(", ", new[] { t.DefaultPreset }.Concat(t.Presets.Where(p => p != t.DefaultPreset)).Select(p => ToolLabels.For(p.Parameters)));
+            var custom = !t.HasCustom ? "—" : t.CustomSingleFileOnly ? "Yes (one file)" : "Yes";
+            sb.Append($" {output} | {files} | {presets} | {custom} |\n");
+        }
     }
 }
