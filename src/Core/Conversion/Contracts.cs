@@ -38,9 +38,25 @@ public enum ConversionNote
 
     /// <summary>An SVG referred to other files or web addresses; those parts were not loaded.</summary>
     ExternalContentSkipped,
+
+    /// <summary>A tool saved in another format because the original's can't be written (HEIC to JPG,
+    /// BMP and SVG to PNG; Phase 2 Q2).</summary>
+    OutputFormatChanged,
 }
 
-public sealed record ConversionOutcome(IReadOnlyList<ConversionNote> Notes)
+/// <summary>Why a tool wrote nothing for a file (reported as skipped, not failed).</summary>
+public enum ToolSkip
+{
+    /// <summary>Resize: the image is already no larger than the chosen size (presets never upscale).</summary>
+    AlreadySmallEnough,
+
+    /// <summary>Compress: the result wasn't smaller than the original (Phase 2 Q9).</summary>
+    NotSmaller,
+}
+
+/// <summary>The result of one conversion or tool job. When <see cref="Skipped"/> is set, nothing was
+/// written and the output must be discarded.</summary>
+public sealed record ConversionOutcome(IReadOnlyList<ConversionNote> Notes, ToolSkip? Skipped = null)
 {
     public static ConversionOutcome Plain { get; } = new([]);
 }
@@ -71,6 +87,9 @@ public enum ConversionErrorCode
 
     /// <summary>The conversion allowance is used up (Phase 7; the Phase 1 gate always allows).</summary>
     AllowanceExhausted,
+
+    /// <summary>A tool's settings can't be used (out of range, wrong tool, or more than 4× upscaling).</summary>
+    InvalidToolSettings,
 }
 
 /// <summary>Typed failure. The message is for developers only; users see the text mapped from

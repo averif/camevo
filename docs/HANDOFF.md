@@ -1,6 +1,6 @@
 # Handoff: where the project stands
 
-Read this first in every new session, after CLAUDE.md and SPEC.md. Last updated 2026-10-22.
+Read this first in every new session, after CLAUDE.md and SPEC.md. Last updated 2026-10-23.
 
 ## In one paragraph
 
@@ -9,8 +9,8 @@ and a wheel of target formats appears under the cursor. Drop on a format and the
 converted next to the originals. **Phase 0 (interaction spike) and Phase 1 (image converter) are
 complete**: verified by the owner on their PC and on a second machine, Undo (K1) closed, on .NET 10.
 **Phase 2 is in progress** (image tools, the File tools wheel, the selection hotkey), following
-[PHASE2_PLAN.md](PHASE2_PLAN.md), approved 2026-10-22. Slice **T1 (Core tool model) is done**;
-the next slice is **T2** (engine: Rotate/Flip and Resize). Stop for a full report after T5 and
+[PHASE2_PLAN.md](PHASE2_PLAN.md), approved 2026-10-22. Slices **T1 (Core tool model) and T2
+(engine: Rotate/Flip and Resize) are done**; the next slice is **T3** (Crop and Compress). Stop for a full report after T5 and
 after T11. Nothing after Phase 2 in SPEC.md may be started.
 
 ## What is done and committed
@@ -30,8 +30,9 @@ The repo is local only: there is no remote, so never push. The branch is `main`.
 | c8c0ad0 | Undo re-enabled (K1): notification + tray menu, real-path UI tests, count-only log lines |
 | 1e1ec24 | K1 closed after the owner's re-test (M6) |
 | 8044ebc | CLAUDE.md status: Phase 2 |
-| (plan commit) | docs/PHASE2_PLAN.md approved; Q1–Q9 answers in the decision log |
-| (T1 commit) | Phase 2 T1: `IImageTool`, `ToolDeclaration`, `ToolCatalog`, `ToolWheelModel`, tool parameters and validation, output naming with suffixes, natural order for Combine, the six declarations (`ImageToolDeclarations`), generated "File tools" section in CONVERSION_MATRIX.md, Phase 1 matrix snapshot test |
+| ecdcfa7 | docs/PHASE2_PLAN.md approved; Q1–Q9 answers in the decision log |
+| a34b361 | Phase 2 T1: `IImageTool`, `ToolDeclaration`, `ToolCatalog`, `ToolWheelModel`, tool parameters and validation, output naming with suffixes, natural order for Combine, the six declarations (`ImageToolDeclarations`), generated "File tools" section in CONVERSION_MATRIX.md, Phase 1 matrix snapshot test |
+| (T2 commit) | Phase 2 T2: `ImageToolBase` (shared tool path reusing the Phase 1 engine steps), `RotateFlipTool`, `ResizeTool`; tool skip outcome, "saved as another format" note, `InvalidToolSettings` error; EXIF thumbnail removed and EXIF pixel size updated; JPEG re-encoded at source quality; reduced-scale JPEG decode; multi-page total pixel cap; independent TIFF tag reader for tests |
 
 What exists:
 
@@ -82,6 +83,8 @@ What exists:
 | U7 | Batch, cancel, settings and tray checks (M10–M17, S1–S9) and the real-world files R3–R9 (CMYK, transparency, multi-page TIFF, huge panorama, SVG, broken download) | Run by the owner, but no results were reported item by item. Treat them as **unconfirmed** unless the owner says otherwise |
 | U8 | CI never run; FlaUI tests on a GitHub runner need an interactive desktop | Needs a remote; ask the owner |
 | K4 | **UI test harness timing under load** (2026-10-22): the first UI test's test host took over 15 s to start, and UI Automation calls timed out (COMException 0x80131505), while the other test projects used every core on battery. The 100 MP test also failed once (time budget) | **Harness fixed** in the T1 commit: host start-up wait 60 s, and UI Automation timeouts count as "not found yet" while waiting. What the tests check is unchanged. Note: piping `check.ps1` through PowerShell 5.1 with `*>&1` aborts at the first stderr line and hides failure messages; run it as `powershell -File scripts/check.ps1 > log 2>&1` |
+| K5 | **TIFF outputs carry no EXIF at all** (found 2026-10-23): ImageMagick writes no EXIF or GPS directory into TIFF, so "keep metadata" (the default) silently drops EXIF in every TIFF output, conversions included. Location can't leak there. The Phase 1 GPS test was only checking fields libvips can see, which never include TIFF GPS; it now also reads the TIFF tags | **Open question for the owner**: accept and document, or look for a way to write TIFF EXIF (none verified) |
+| K6 | **Smart App Control blocks unsigned builds** (2026-10-23): it refused to load a freshly built, unsigned test DLL on the owner's PC (Code Integrity event 3077). The owner turned it off on this PC. Customers with Smart App Control on would very likely have our unsigned app blocked the same way | Code signing (Phase 7) is likely required, not optional. If tests are ever blocked again: Code Integrity log, event 3077 |
 | K3 | The **performance test is flaky on battery**: it failed in 2 of 4 full `check.ps1` runs on 2026-10-20 and passes on its own | Not fixed; see "check.ps1 timing". Ask the owner before touching it |
 | U9 | HEIC: no independent HEVC pixel decoder on this PC, so "content upright, natural colour" is a by-eye check | Owner passed section H on their PC |
 
@@ -192,8 +195,9 @@ and it only runs on a PC that has the local files.
 
 ## Next steps
 
-1. **Phase 2, slice T2** (PHASE2_PLAN.md section 10): Rotate/Flip and Resize in Engines.Images
-   behind `IImageTool`, tested with NetVips. Then T3 to T5, and stop for a full report after T5.
+1. **Phase 2, slice T3** (PHASE2_PLAN.md section 10): Crop and Compress, on `ImageToolBase`.
+   Then T4 and T5, and stop for a full report after T5. Tools are not yet reachable from the app
+   (pipeline and worker come in T5 and T7; a Resize "skip" currently has no pipeline handling).
 2. The owner's Phase 1 manual checks still listed as outstanding above (U1 to U7) can run at any
    time; fix what they turn up as its own slice.
 3. Before any release (Phase 7, not now): the HEVC patent decision, an LGPL source offer, code

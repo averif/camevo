@@ -84,7 +84,7 @@ public sealed class ImageConverter : IConverter
         || message.Contains("unable to extend", StringComparison.OrdinalIgnoreCase)
         || message.Contains("unable to allocate", StringComparison.OrdinalIgnoreCase);
 
-    private static async Task<byte[]> ReadAllAsync(Stream input, long maxBytes, CancellationToken ct)
+    internal static async Task<byte[]> ReadAllAsync(Stream input, long maxBytes, CancellationToken ct)
     {
         using var buffer = new MemoryStream();
         var chunk = new byte[81920];
@@ -185,7 +185,18 @@ public sealed class ImageConverter : IConverter
         return new ConversionOutcome(notes);
     }
 
-    private static void CheckHeader(byte[] input, MagickReadSettings settings, ConversionLimits limits)
+    /// <summary>Size and EXIF orientation of one frame, read from the header (no pixels decoded).</summary>
+    internal readonly record struct HeaderFrame(uint Width, uint Height, OrientationType Orientation)
+    {
+        /// <summary>Orientations 5-8 swap width and height when shown upright.</summary>
+        public bool SwapsSides => Orientation is OrientationType.LeftTop or OrientationType.RightTop or OrientationType.RightBottom or OrientationType.LeftBottom;
+
+        public uint UprightWidth => SwapsSides ? Height : Width;
+
+        public uint UprightHeight => SwapsSides ? Width : Height;
+    }
+
+    internal static IReadOnlyList<HeaderFrame> CheckHeader(byte[] input, MagickReadSettings settings, ConversionLimits limits)
     {
         // libpng rejects absurd IHDR sizes as "invalid" before ImageMagick can report them, which
         // would read as "damaged". Check the PNG header ourselves so the user hears "too large".
@@ -219,9 +230,11 @@ public sealed class ImageConverter : IConverter
                 throw new ConversionException(ConversionErrorCode.TooLarge);
             }
         }
+
+        return [.. pinged.Select(f => new HeaderFrame(f.Width, f.Height, f.Orientation))];
     }
 
-    private static int CountFrames(byte[] input, MagickReadSettings settings)
+    internal static int CountFrames(byte[] input, MagickReadSettings settings)
     {
         using var pinged = new MagickImageCollection();
         pinged.Ping(input, settings);
@@ -230,7 +243,7 @@ public sealed class ImageConverter : IConverter
 
     // libjpeg and friends report a cut-off file as a *warning* and fill the rest with grey. A file
     // that ends early is reported as a failure instead of producing a silently damaged output.
-    private static void ThrowIfTruncated(List<MagickWarningException> warnings)
+    internal static void ThrowIfTruncated(List<MagickWarningException> warnings)
     {
         foreach (var w in warnings)
         {
@@ -247,7 +260,7 @@ public sealed class ImageConverter : IConverter
     }
 
     /// <summary>Orientation, colour, metadata and alpha handling shared by every target.</summary>
-    private static void Prepare(MagickImage image, ImageFormat target, ConversionOptions o)
+    internal static void Prepare(MagickImage image, ImageFormat target, ConversionOptions o)
     {
         image.AutoOrient();
         ResetOrientationMetadata(image);
@@ -445,12 +458,14 @@ public sealed class ImageConverter : IConverter
         }
     }
 
-    private static void Encode(MagickImage image, ImageFormat target, ConversionOptions o, Stream output)
+    /// <summary>Encodes with the format's settings. <paramref name="jpegQuality"/> overrides the JPEG
+    /// setting (tools re-encode JPEGs at the source's own estimated quality; Phase 2 Q5).</summary>
+    internal static void Encode(MagickImage image, ImageFormat target, ConversionOptions o, Stream output, uint? jpegQuality = null)
     {
         switch (target)
         {
             case ImageFormat.Jpeg:
-                image.Quality = (uint)Math.Clamp(o.JpegQuality, 1, 100);
+                image.Quality = jpegQuality is { } q ? Math.Clamp(q, 1u, 100u) : (uint)Math.Clamp(o.JpegQuality, 1, 100);
                 image.Write(output, MagickFormat.Jpeg);
                 break;
             case ImageFormat.Png:
@@ -461,12 +476,7 @@ public sealed class ImageConverter : IConverter
                 image.Write(output, new WebPWriteDefines { Lossless = o.WebPLossless });
                 break;
             case ImageFormat.Tiff:
-                image.Settings.Compression = o.TiffCompression switch
-                {
-                    TiffCompression.None => CompressionMethod.NoCompression,
-                    TiffCompression.Zip => CompressionMethod.Zip,
-                    _ => CompressionMethod.LZW,
-                };
+                image.Settings.Compression = TiffCompressionFor(o);
                 image.Write(output, MagickFormat.Tiff);
                 break;
             case ImageFormat.Avif:
@@ -483,6 +493,13 @@ public sealed class ImageConverter : IConverter
                 throw new ConversionException(ConversionErrorCode.UnsupportedFormat);
         }
     }
+
+    internal static CompressionMethod TiffCompressionFor(ConversionOptions o) => o.TiffCompression switch
+    {
+        TiffCompression.None => CompressionMethod.NoCompression,
+        TiffCompression.Zip => CompressionMethod.Zip,
+        _ => CompressionMethod.LZW,
+    };
 
     private static PdfPage ToPdfPage(MagickImage image, ImageFormat from, byte[] original, bool singleFrame, ConversionOptions o)
     {

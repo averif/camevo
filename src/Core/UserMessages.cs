@@ -19,6 +19,8 @@ public static class UserMessages
 
     public static string For(SkipReason reason) => Get($"Skip_{reason}");
 
+    public static string For(ToolSkip skip) => Get($"ToolSkip_{skip}");
+
     /// <summary>Any resource text by key (tool names, preset labels, name suffixes).</summary>
     internal static string Text(string key) => Get(key);
 

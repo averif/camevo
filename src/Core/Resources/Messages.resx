@@ -66,4 +66,8 @@
   <data name="Suffix_Flip" xml:space="preserve"><value>flipped</value></data>
   <data name="Suffix_StripMetadata" xml:space="preserve"><value>no metadata</value></data>
   <data name="Suffix_Combine" xml:space="preserve"><value>combined</value></data>
+  <data name="Error_InvalidToolSettings" xml:space="preserve"><value>These settings can't be used for this image.</value></data>
+  <data name="Note_OutputFormatChanged" xml:space="preserve"><value>Saved as JPG or PNG because the original format can't be written.</value></data>
+  <data name="ToolSkip_AlreadySmallEnough" xml:space="preserve"><value>Already this size or smaller</value></data>
+  <data name="ToolSkip_NotSmaller" xml:space="preserve"><value>Already as small as possible</value></data>
 </root>

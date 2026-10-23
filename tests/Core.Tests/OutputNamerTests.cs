@@ -84,6 +84,11 @@ public class UserMessagesTests
             Assert.False(string.IsNullOrWhiteSpace(UserMessages.For(r)), r.ToString());
         }
 
+        foreach (var t in Enum.GetValues<WheelConvt.Core.Conversion.ToolSkip>())
+        {
+            Assert.False(string.IsNullOrWhiteSpace(UserMessages.For(t)), t.ToString());
+        }
+
         foreach (var m in Enum.GetValues<WheelConvt.Core.Wheel.WheelMessage>().Where(m => m != WheelConvt.Core.Wheel.WheelMessage.None))
         {
             Assert.False(string.IsNullOrWhiteSpace(UserMessages.For(m)), m.ToString());

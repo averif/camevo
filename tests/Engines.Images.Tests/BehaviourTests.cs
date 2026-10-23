@@ -73,7 +73,7 @@ public class BehaviourTests
         }
     }
 
-    private static byte[] MultiPageTiff(int pages)
+    internal static byte[] MultiPageTiff(int pages)
     {
         var page = Quadrants(false);
         var stack = Image.Arrayjoin(Enumerable.Repeat(page, pages).ToArray(), across: 1);
@@ -98,7 +98,7 @@ public class BehaviourTests
         Assert.Contains(ConversionNote.FirstFrameOnly, outcome.Notes);
     }
 
-    private static byte[] JpegWithGps()
+    internal static byte[] JpegWithGps()
     {
         // Build EXIF with GPS using Magick.NET only to *create* the fixture; checks use libvips.
         using var image = new MagickImage(Quadrants(false).JpegsaveBuffer(q: 95));
@@ -112,7 +112,7 @@ public class BehaviourTests
         return image.ToByteArray(MagickFormat.Jpeg);
     }
 
-    private static bool HasGps(Image img) => img.GetFields().Any(f => f.StartsWith("exif-ifd3-GPS", StringComparison.Ordinal));
+    internal static bool HasGps(Image img) => img.GetFields().Any(f => f.StartsWith("exif-ifd3-GPS", StringComparison.Ordinal));
 
     [Fact]
     public async Task Gps_is_removed_by_default_and_other_exif_is_kept()
@@ -142,7 +142,32 @@ public class BehaviourTests
             var (output, _) = await Engine.ConvertAsync(JpegWithGps(), ImageFormat.Jpeg, to);
             var fields = Decode(output).GetFields();
             Assert.DoesNotContain(fields, f => f.Contains("GPS", StringComparison.Ordinal));
+            if (to == ImageFormat.Tiff)
+            {
+                // libvips doesn't expose a TIFF's GPS directory as a field (found in Phase 2): check the tags.
+                Assert.False(TiffTags.HasGps(output), "TIFF output still has a GPS directory");
+            }
         }
+    }
+
+    [Fact]
+    public void Tiff_gps_reader_finds_gps_in_a_tiff_that_has_it()
+    {
+        // Control for the TIFF check above: without it, a reader that never finds GPS would always pass.
+        var tiff = TiffTags.WithGps(W, H, Quadrants(false).WriteToMemory<byte>());
+        Assert.True(TiffTags.HasGps(tiff));
+        Assert.Equal(W, Decode(tiff).Width); // and it is a real, readable TIFF
+    }
+
+    /// <summary>Found in Phase 2: ImageMagick writes no EXIF or GPS directory into TIFF output, even when
+    /// metadata is kept, so "keep metadata" can't apply to TIFF outputs. Location can't leak there either.
+    /// This documents the behaviour; the owner decides whether it needs work.</summary>
+    [Fact]
+    public async Task Tiff_output_carries_no_exif_even_when_metadata_is_kept()
+    {
+        var options = ConversionOptions.Default with { RemoveLocation = false };
+        var (tiff, _) = await Engine.ConvertAsync(JpegWithGps(), ImageFormat.Jpeg, ImageFormat.Tiff, options);
+        Assert.DoesNotContain(TiffTags.Read(tiff), t => t.Tag is TiffTags.ExifIfd or TiffTags.GpsIfd);
     }
 
     [Fact]
