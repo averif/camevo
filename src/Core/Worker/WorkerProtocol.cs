@@ -39,8 +39,34 @@ public sealed record WorkerProgress(ConversionStage Stage, double Fraction);
 /// <summary>A tool job: settings, one detected format per input (in order), options.</summary>
 public sealed record WorkerToolRequest(ToolParameters Parameters, IReadOnlyList<ImageFormat> Inputs, ConversionOptions Options);
 
-/// <summary>Success. <see cref="Skipped"/> is set when a tool wrote nothing (then no Data frames came).</summary>
-public sealed record WorkerResult(IReadOnlyList<ConversionNote> Notes, ToolSkip? Skipped = null);
+/// <summary>Success. <see cref="Skipped"/> is set when a tool wrote nothing (then no Data frames came).
+/// <see cref="FailedInputs"/> lists inputs a multi-input job left out (Combine).</summary>
+public sealed record WorkerResult(IReadOnlyList<ConversionNote> Notes, ToolSkip? Skipped = null, IReadOnlyList<InputFailure>? FailedInputs = null)
+{
+    /// <summary>
+    /// The app's view of a worker's answer. Everything is checked, because the worker may be
+    /// compromised: unknown notes are dropped; an unknown skip, a skip together with output, or a
+    /// failed-input entry that is out of range, repeated, all of them, or not a per-image reason is a
+    /// protocol violation.
+    /// </summary>
+    public ConversionOutcome ToOutcome(int inputCount, long outputBytes)
+    {
+        if (Skipped is { } skip && (!Enum.IsDefined(skip) || outputBytes > 0))
+        {
+            throw new WorkerProtocolException("Skipped result with output, or unknown skip.");
+        }
+
+        var failed = FailedInputs ?? [];
+        if (failed.Count > 0 && (failed.Count >= inputCount
+            || failed.Any(f => f is null || f.Index < 0 || f.Index >= inputCount || !Enum.IsDefined(f.Code) || !InputFailure.IsPerImage(f.Code))
+            || failed.Select(f => f.Index).Distinct().Count() != failed.Count))
+        {
+            throw new WorkerProtocolException("Invalid failed-input list.");
+        }
+
+        return new ConversionOutcome([.. (Notes ?? []).Where(Enum.IsDefined).Distinct()], Skipped, failed.Count == 0 ? null : [.. failed.OrderBy(f => f.Index)]);
+    }
+}
 
 /// <summary>Limits on tool jobs, checked on both sides of the pipe.</summary>
 public static class WorkerLimits

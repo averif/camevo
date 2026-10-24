@@ -113,7 +113,7 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IDispo
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(progress);
-        return RunCoreAsync((stdin, ct) => SendAsync(stdin, job, input, ct), KnownLength(input), output, progress, cancellationToken);
+        return RunCoreAsync((stdin, ct) => SendAsync(stdin, job, input, ct), KnownLength(input), 1, output, progress, cancellationToken);
     }
 
     /// <summary>A tool job (protocol v2): the request, then each input in order.</summary>
@@ -139,10 +139,10 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IDispo
             throw new ConversionException(ConversionErrorCode.TooLarge);
         }
 
-        return RunCoreAsync((stdin, ct) => SendToolAsync(stdin, job, inputs, ct), total, output, progress, cancellationToken);
+        return RunCoreAsync((stdin, ct) => SendToolAsync(stdin, job, inputs, ct), total, inputs.Count, output, progress, cancellationToken);
     }
 
-    private async Task<ConversionOutcome> RunCoreAsync(Func<Stream, CancellationToken, Task> send, long inputBytes, Stream output, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
+    private async Task<ConversionOutcome> RunCoreAsync(Func<Stream, CancellationToken, Task> send, long inputBytes, int inputCount, Stream output, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
     {
         await _slots.WaitAsync(cancellationToken).ConfigureAwait(false);
         SandboxedProcess? worker = null;
@@ -159,7 +159,7 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IDispo
             await using var killOnCancel = linked.Token.Register(worker.Kill).ConfigureAwait(false);
             try
             {
-                var outcome = await ExchangeAsync(worker, send, output, progress, linked.Token).ConfigureAwait(false);
+                var outcome = await ExchangeAsync(worker, send, inputCount, output, progress, linked.Token).ConfigureAwait(false);
                 reusable = !worker.HasExited;
                 return outcome;
             }
@@ -221,11 +221,11 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IDispo
         return scaled < _options.MaxWallClock ? scaled : _options.MaxWallClock;
     }
 
-    private async Task<ConversionOutcome> ExchangeAsync(SandboxedProcess worker, Func<Stream, CancellationToken, Task> sendRequest, Stream output, IProgress<ConversionProgress> progress, CancellationToken ct)
+    private async Task<ConversionOutcome> ExchangeAsync(SandboxedProcess worker, Func<Stream, CancellationToken, Task> sendRequest, int inputCount, Stream output, IProgress<ConversionProgress> progress, CancellationToken ct)
     {
         // Send and receive concurrently so neither side can block the other on a full pipe.
         var send = Task.Run(() => sendRequest(worker.StandardInput, ct), ct);
-        var receive = Task.Run(() => ReceiveAsync(worker.StandardOutput, output, progress, ct), ct);
+        var receive = Task.Run(() => ReceiveAsync(worker.StandardOutput, inputCount, output, progress, ct), ct);
         try
         {
             await send.ConfigureAwait(false);
@@ -271,7 +271,7 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IDispo
         await stdin.FlushAsync(ct).ConfigureAwait(false);
     }
 
-    private async Task<ConversionOutcome> ReceiveAsync(Stream stdout, Stream output, IProgress<ConversionProgress> progress, CancellationToken ct)
+    private async Task<ConversionOutcome> ReceiveAsync(Stream stdout, int inputCount, Stream output, IProgress<ConversionProgress> progress, CancellationToken ct)
     {
         long written = 0;
         while (true)
@@ -294,13 +294,7 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IDispo
                     await output.WriteAsync(frame.Payload, ct).ConfigureAwait(false);
                     break;
                 case FrameType.Result:
-                    var r = Frames.ReadJson<WorkerResult>(frame.Payload);
-                    if (r.Skipped is { } skip && (!Enum.IsDefined(skip) || written > 0))
-                    {
-                        throw new WorkerProtocolException("Skipped result with output, or unknown skip.");
-                    }
-
-                    return new ConversionOutcome([.. (r.Notes ?? []).Where(Enum.IsDefined).Distinct()], r.Skipped);
+                    return Frames.ReadJson<WorkerResult>(frame.Payload).ToOutcome(inputCount, written);
                 case FrameType.Error:
                     var e = Frames.ReadJson<WorkerError>(frame.Payload);
                     throw new ConversionException(Enum.IsDefined(e.Code) ? e.Code : ConversionErrorCode.Internal);

@@ -59,6 +59,35 @@ public class ProtocolV2Tests
         Assert.Equal([ConversionNote.FirstFrameOnly], v1.Notes);
     }
 
+    [Fact]
+    public void Failed_inputs_come_back_sorted_and_checked()
+    {
+        var r = new WorkerResult([ConversionNote.FirstFrameOnly], FailedInputs: [new InputFailure(3, ConversionErrorCode.Corrupt), new InputFailure(1, ConversionErrorCode.TooLarge)]);
+        var outcome = r.ToOutcome(inputCount: 5, outputBytes: 100);
+        Assert.Equal([1, 3], outcome.FailedInputs!.Select(f => f.Index));
+        Assert.Null(new WorkerResult([]).ToOutcome(1, 10).FailedInputs);
+    }
+
+    public static TheoryData<string, WorkerResult, int, long> BadResults() => new()
+    {
+        { "index past the inputs", new WorkerResult([], FailedInputs: [new InputFailure(5, ConversionErrorCode.Corrupt)]), 5, 10 },
+        { "negative index", new WorkerResult([], FailedInputs: [new InputFailure(-1, ConversionErrorCode.Corrupt)]), 5, 10 },
+        { "same input twice", new WorkerResult([], FailedInputs: [new InputFailure(1, ConversionErrorCode.Corrupt), new InputFailure(1, ConversionErrorCode.Truncated)]), 5, 10 },
+        { "every input failed but a result came", new WorkerResult([], FailedInputs: [new InputFailure(0, ConversionErrorCode.Corrupt), new InputFailure(1, ConversionErrorCode.Corrupt)]), 2, 10 },
+        { "not a per-image reason", new WorkerResult([], FailedInputs: [new InputFailure(0, ConversionErrorCode.OutOfMemory)]), 3, 10 },
+        { "unknown reason", new WorkerResult([], FailedInputs: [new InputFailure(0, (ConversionErrorCode)999)]), 3, 10 },
+        { "skip with output", new WorkerResult([], ToolSkip.NotSmaller), 1, 10 },
+        { "unknown skip", new WorkerResult([], (ToolSkip)99), 1, 0 },
+    };
+
+    [Theory]
+    [MemberData(nameof(BadResults))]
+    public void A_worker_answer_that_cannot_be_true_is_a_protocol_violation(string name, WorkerResult result, int inputs, long outputBytes)
+    {
+        var ex = Record.Exception(() => result.ToOutcome(inputs, outputBytes));
+        Assert.True(ex is WorkerProtocolException, $"{name}: {ex?.GetType().Name ?? "accepted"}");
+    }
+
     private static async Task<MemoryStream> Inputs(params byte[][] inputs)
     {
         var pipe = new MemoryStream();

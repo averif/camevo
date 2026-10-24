@@ -135,7 +135,7 @@ internal static class Program
                 progress,
                 CancellationToken.None).ConfigureAwait(false);
             await inputs.DrainAllAsync(CancellationToken.None).ConfigureAwait(false);
-            Send(stdout, writeLock, FrameType.Result, new WorkerResult(outcome.Notes, outcome.Skipped));
+            Send(stdout, writeLock, FrameType.Result, new WorkerResult(outcome.Notes, outcome.Skipped, outcome.FailedInputs));
             return null;
         }
         catch (ConversionException ex)

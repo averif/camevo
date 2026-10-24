@@ -119,8 +119,11 @@ starts after T8.
     - larger jobs could not be tried on this PC (each needs that much free disk for the temp PDF);
     - the cap is therefore **512 MB of embedded image data** (plus 2,000 pages, 500 inputs);
     - PDFsharp stores identical images only once.
-  - **Design choice for you to confirm:** one damaged image fails the whole Combine with its typed
-    error. The alternative would be a PDF with that page silently missing.
+  - **Changed at your request (2026-10-24):**
+    - a damaged, cut-off, unsupported or too-large image is **left out and reported** (its position
+      and reason), and the rest are combined;
+    - the job fails only for job-level problems, or if no image is usable;
+    - the app checks the worker's list of left-out images like everything else it sends back.
   - A full disk while writing the PDF is reported as "couldn't save", not as an internal error. This
     mapping is not covered by a test, because a full disk can't be produced in tests.
 - Both packages (`artifacts/publish/win-x64`, `win-arm64`) were rebuilt with the page-offset fix.

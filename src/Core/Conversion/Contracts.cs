@@ -61,9 +61,19 @@ public enum ToolSkip
     NothingToCrop,
 }
 
+/// <summary>One input of a multi-input job (Combine) that was left out, and why.</summary>
+public sealed record InputFailure(int Index, ConversionErrorCode Code)
+{
+    /// <summary>Problems with one image that leave the rest of a Combine job usable (owner decision
+    /// 2026-10-24: skip a damaged image, combine the rest, report it).</summary>
+    public static bool IsPerImage(ConversionErrorCode code) =>
+        code is ConversionErrorCode.Corrupt or ConversionErrorCode.Truncated or ConversionErrorCode.UnsupportedFormat or ConversionErrorCode.TooLarge;
+}
+
 /// <summary>The result of one conversion or tool job. When <see cref="Skipped"/> is set, nothing was
-/// written and the output must be discarded.</summary>
-public sealed record ConversionOutcome(IReadOnlyList<ConversionNote> Notes, ToolSkip? Skipped = null)
+/// written and the output must be discarded. <see cref="FailedInputs"/> lists inputs a multi-input job
+/// (Combine) left out.</summary>
+public sealed record ConversionOutcome(IReadOnlyList<ConversionNote> Notes, ToolSkip? Skipped = null, IReadOnlyList<InputFailure>? FailedInputs = null)
 {
     public static ConversionOutcome Plain { get; } = new([]);
 }

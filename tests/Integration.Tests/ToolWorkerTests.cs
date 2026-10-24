@@ -153,6 +153,18 @@ public class ToolWorkerTests
         Assert.Equal(3, PageCount(pdf));
     }
 
+    [Fact]
+    public async Task Combine_reports_left_out_images_through_the_sandbox()
+    {
+        using var pool = Workers.Pool();
+        var good = Fixtures.For(ImageFormat.Png);
+        var inputs = new List<(byte[], ImageFormat)> { (good, ImageFormat.Png), (Hostile.Garbage(Fixtures.For(ImageFormat.Jpeg)), ImageFormat.Jpeg), (good, ImageFormat.Png) };
+        var (pdf, outcome) = await ToolWorkers.RunAsync(pool, new CombineParameters(PdfPageSize.ImageSize), inputs);
+        var failed = Assert.Single(outcome.FailedInputs!);
+        Assert.Equal(1, failed.Index);
+        Assert.Equal(2, PageCount(pdf));
+    }
+
     /// <summary>The largest allowed job: 500 images (plan section 6), within the 2 GB worker cap.</summary>
     [Fact]
     public async Task Combine_handles_500_images_through_the_sandbox()

@@ -117,7 +117,7 @@
 
 | Item | Proposal |
 |---|---|
-| Needs | ≥ 2 eligible images. Other files are skipped and reported |
+| Needs | ≥ 2 eligible images. Other files are skipped and reported. A damaged, cut-off or too-large image is left out and reported, and the rest are combined (owner decision 2026-10-24) |
 | Order | **Natural file-name order** ("img2" before "img10"), then by full path. The drag's own order isn't reliable. "Custom…" opens a small reorder list |
 | Page size | Default: **each page is its image's size** (as in Phase 1's image → PDF). Presets: **A4** and **Letter**, fitted with a 10 mm margin, each page portrait or landscape to match its image |
 | Mixed orientations | Image-size pages follow each image. A4/Letter pages turn per image. Never cropped, never upscaled beyond 300 dpi |

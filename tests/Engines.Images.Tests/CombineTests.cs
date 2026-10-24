@@ -166,13 +166,47 @@ public class CombineTests
         Assert.Equal(4, doc.NumberOfPages);
     }
 
+    /// <summary>Owner decision 2026-10-24: a damaged image is left out and reported; the rest are combined.</summary>
     [Fact]
-    public async Task One_damaged_image_fails_the_whole_job_with_its_typed_error()
+    public async Task A_damaged_or_too_large_image_is_left_out_and_reported_and_the_rest_combined()
     {
-        var good = Solid(40, 40, TopLeft, ImageFormat.Png);
-        var inputs = new List<(byte[], ImageFormat)> { (good, ImageFormat.Png), (Hostile.Truncated(For(ImageFormat.Jpeg)), ImageFormat.Jpeg), (good, ImageFormat.Png) };
-        var ex = await Assert.ThrowsAsync<ConversionException>(() => ToolRunner.RunManyAsync(Combine, inputs, new CombineParameters(PdfPageSize.ImageSize)));
+        var inputs = new List<(byte[], ImageFormat)>
+        {
+            (Solid(40, 40, TopLeft, ImageFormat.Png), ImageFormat.Png),
+            (Hostile.Truncated(For(ImageFormat.Jpeg)), ImageFormat.Jpeg),
+            (Solid(40, 40, TopRight, ImageFormat.Png), ImageFormat.Png),
+            (Hostile.PngBomb(100_000, 100_000), ImageFormat.Png),
+            ([], ImageFormat.Png),
+            (Solid(40, 40, BottomLeft, ImageFormat.Jpeg), ImageFormat.Jpeg),
+        };
+        var (pdf, outcome) = await ToolRunner.RunManyAsync(Combine, inputs, new CombineParameters(PdfPageSize.ImageSize));
+
+        Assert.Equal([1, 3, 4], outcome.FailedInputs!.Select(f => f.Index));
+        Assert.Contains(outcome.FailedInputs![0].Code, new[] { ConversionErrorCode.Truncated, ConversionErrorCode.Corrupt });
+        Assert.Equal(ConversionErrorCode.TooLarge, outcome.FailedInputs[1].Code);
+        Assert.Equal(ConversionErrorCode.Corrupt, outcome.FailedInputs[2].Code);
+
+        using var doc = PdfDocument.Open(pdf);
+        Assert.Equal(3, doc.NumberOfPages); // the good ones, in order
+        AssertNear(TopLeft, PageColour(doc.GetPage(1)), "page 1");
+        AssertNear(TopRight, PageColour(doc.GetPage(2)), "page 2");
+        AssertNear(BottomLeft, PageColour(doc.GetPage(3)), "page 3");
+    }
+
+    [Fact]
+    public async Task If_no_image_is_usable_the_job_fails_with_the_first_reason()
+    {
+        var inputs = new List<(byte[], ImageFormat)> { (Hostile.Truncated(For(ImageFormat.Jpeg)), ImageFormat.Jpeg), ([], ImageFormat.Png) };
+        var ex = await Assert.ThrowsAsync<ConversionException>(() => ToolRunner.RunManyAsync(Combine, inputs, new CombineParameters(PdfPageSize.A4)));
         Assert.Contains(ex.Code, new[] { ConversionErrorCode.Truncated, ConversionErrorCode.Corrupt });
+    }
+
+    [Fact]
+    public async Task A_clean_job_reports_no_failed_inputs()
+    {
+        var png = Solid(40, 40, TopLeft, ImageFormat.Png);
+        var (_, outcome) = await ToolRunner.RunManyAsync(Combine, [(png, ImageFormat.Png), (png, ImageFormat.Png)], new CombineParameters(PdfPageSize.A4));
+        Assert.Null(outcome.FailedInputs);
     }
 
     [Fact]
@@ -186,7 +220,7 @@ public class CombineTests
         Assert.Equal(ConversionErrorCode.InvalidToolSettings, await Fails(Combine, [(png, ImageFormat.Png), (png, ImageFormat.Png)], new CombineParameters((PdfPageSize)9)));
         Assert.Equal(ConversionErrorCode.InvalidToolSettings, await Fails(Combine, [(png, ImageFormat.Png), (png, ImageFormat.Png)], ResizeParameters.Percent(50)));
         Assert.Equal(ConversionErrorCode.UnsupportedFormat, await Fails(Combine, [(png, ImageFormat.Png), (png, ImageFormat.Pdf)], new CombineParameters(PdfPageSize.A4)));
-        Assert.Equal(ConversionErrorCode.TooLarge, await Fails(Combine, [(Hostile.PngBomb(100_000, 100_000), ImageFormat.Png), (png, ImageFormat.Png)], new CombineParameters(PdfPageSize.A4)));
+        Assert.Equal(ConversionErrorCode.TooLarge, await Fails(Combine, [(Hostile.PngBomb(100_000, 100_000), ImageFormat.Png), (Hostile.PngBomb(100_000, 100_000), ImageFormat.Png)], new CombineParameters(PdfPageSize.A4)));
 
         // The embedded-data cap (R2), with a small cap so the test stays fast.
         var capped = new CombineTool(maxEmbeddedBytes: 10_000);
@@ -201,7 +235,7 @@ public class CombineTests
         var before = Leftovers().Length;
         var png = Solid(40, 40, TopLeft, ImageFormat.Png);
         await ToolRunner.RunManyAsync(Combine, [(png, ImageFormat.Png), (png, ImageFormat.Png)], new CombineParameters(PdfPageSize.A4));
-        await Assert.ThrowsAsync<ConversionException>(() => ToolRunner.RunManyAsync(Combine, [(png, ImageFormat.Png), ([], ImageFormat.Png)], new CombineParameters(PdfPageSize.A4)));
+        await Assert.ThrowsAsync<ConversionException>(() => ToolRunner.RunManyAsync(Combine, [([], ImageFormat.Png), ([], ImageFormat.Png)], new CombineParameters(PdfPageSize.A4))); // nothing usable
         Assert.True(Leftovers().Length <= before, "a Combine temp file was left behind");
     }
 

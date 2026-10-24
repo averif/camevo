@@ -9,8 +9,9 @@ namespace WheelConvt.Engines.Images.Tools;
 /// them naturally by name). Each image is decoded with every Phase 1 safeguard, turned into its PDF
 /// page(s) and released before the next one is read, so memory holds one decoded image at a time plus
 /// the embedded (compressed) data PDFsharp keeps until saving, which is capped. Multi-page TIFFs give
-/// every page; animations give their first frame with a note. A damaged image fails the whole job with
-/// its typed error: no PDF with a page silently missing.
+/// every page; animations give their first frame with a note. A damaged, cut-off, unsupported or
+/// too-large image is left out and reported in <see cref="ConversionOutcome.FailedInputs"/>; the rest
+/// are combined (owner decision 2026-10-24). If no image is usable the job fails with the first reason.
 /// </summary>
 public sealed class CombineTool : IImageTool
 {
@@ -57,6 +58,7 @@ public sealed class CombineTool : IImageTool
 
         MagickSetup.EnsureInitialized();
         var notes = new List<ConversionNote>();
+        var failed = new List<InputFailure>();
         long embedded = 0;
 
         // PDFsharp needs a seekable stream: a temp file in this process's own temp folder (inside the
@@ -72,8 +74,19 @@ public sealed class CombineTool : IImageTool
                 cancellationToken.ThrowIfCancellationRequested();
                 progress.Report(new ConversionProgress(ConversionStage.Decoding, (double)i / request.Inputs.Count * 0.9));
                 var input = request.Inputs[i];
-                var bytes = await ImageConverter.ReadAllAsync(input.Content, request.Options.Limits.MaxInputBytes, cancellationToken).ConfigureAwait(false);
-                foreach (var page in Pages(bytes, input.Format, request.Options, notes, cancellationToken))
+                List<PdfPage> pages;
+                try
+                {
+                    var bytes = await ImageConverter.ReadAllAsync(input.Content, request.Options.Limits.MaxInputBytes, cancellationToken).ConfigureAwait(false);
+                    pages = Pages(bytes, input.Format, request.Options, notes, cancellationToken);
+                }
+                catch (Exception ex) when (PerImageFailure(ex) is { } code)
+                {
+                    failed.Add(new InputFailure(i, code)); // this image only: leave it out, carry on
+                    continue;
+                }
+
+                foreach (var page in pages)
                 {
                     embedded += page.EncodedImage.LongLength;
                     if (embedded > _maxEmbeddedBytes || builder.PageCount >= MaxPages)
@@ -83,6 +96,11 @@ public sealed class CombineTool : IImageTool
 
                     builder.Add(page, parameters.PageSize);
                 }
+            }
+
+            if (builder.PageCount == 0)
+            {
+                throw new ConversionException(failed[0].Code); // nothing usable to combine
             }
 
             progress.Report(new ConversionProgress(ConversionStage.Encoding, 0.9));
@@ -110,7 +128,20 @@ public sealed class CombineTool : IImageTool
         await temp.CopyToAsync(request.Output, cancellationToken).ConfigureAwait(false);
         await request.Output.FlushAsync(cancellationToken).ConfigureAwait(false);
         progress.Report(new ConversionProgress(ConversionStage.Writing, 1));
-        return new ConversionOutcome(notes);
+        return new ConversionOutcome(notes, FailedInputs: failed.Count == 0 ? null : failed);
+    }
+
+    /// <summary>The reason to leave one image out, or null if the problem stops the whole job
+    /// (cancel, out of memory, the job's own limits, a write failure).</summary>
+    private static ConversionErrorCode? PerImageFailure(Exception ex)
+    {
+        var code = ex switch
+        {
+            ConversionException c => c.Code,
+            OperationCanceledException or IOException => (ConversionErrorCode?)null,
+            _ => ImageConverter.Map(ex),
+        };
+        return code is { } c2 && InputFailure.IsPerImage(c2) ? c2 : null;
     }
 
     private static List<PdfPage> Pages(byte[] bytes, ImageFormat format, ConversionOptions options, List<ConversionNote> notes, CancellationToken ct)
