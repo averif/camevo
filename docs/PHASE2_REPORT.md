@@ -90,9 +90,10 @@ starts after T8.
 - **Please read `src/Core/Tools/LosslessStrip.cs` and the worker's `RunToolAsync` line by line**
   (CLAUDE.md asks you to read worker code). The rewriter parses hostile files. It runs only in the
   sandbox and is fuzz-tested, but it is new parsing code.
-- **Possible Phase 1 issue (unverified):** the orientation-7 page offset in finding 2 may also be
-  written into Phase 1 PNG/TIFF outputs' headers. Their pixels are verified correct. I'll check this
-  in a later slice unless you want it first.
+- **Phase 1 issue, confirmed and fixed (2026-10-24):** TIFF outputs converted from orientation-7
+  JPEGs and WebPs carried the page offset from finding 2 as **YPosition 0.56 inch** (40 px at 72 dpi).
+  Pixels were right; viewers that honour TIFF positions would shift the image. PNG outputs were clean.
+  It is fixed for conversions and tools, and `PageOffsetTests` checks every orientation.
 
 ## Risks and open questions
 

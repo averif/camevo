@@ -263,6 +263,10 @@ public sealed class ImageConverter : IConverter
     internal static void Prepare(MagickImage image, ImageFormat target, ConversionOptions o)
     {
         image.AutoOrient();
+
+        // Auto-orienting some orientations (7, transverse) leaves a page (virtual canvas) offset, which
+        // TIFF output wrote as XPosition/YPosition (found in Phase 2; PageOffsetTests).
+        image.ResetPage();
         ResetOrientationMetadata(image);
 
         var keepIcc = o.ColorHandling == ColorHandling.KeepOriginalProfile ? image.GetColorProfile() : null;

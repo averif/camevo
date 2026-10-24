@@ -58,6 +58,41 @@ internal static class TiffTags
 
     public static bool HasGps(byte[] tiff) => Read(tiff).Any(t => t.Tag == GpsIfd || t.Directory == "gps");
 
+    /// <summary>XPosition / YPosition (RATIONAL) of every page, as numerator/denominator values;
+    /// a missing tag reads as 0.</summary>
+    public static List<(double X, double Y)> PagePositions(byte[] tiff)
+    {
+        var little = tiff[0] == (byte)'I';
+        ushort U16(int o) => little ? BinaryPrimitives.ReadUInt16LittleEndian(tiff.AsSpan(o)) : BinaryPrimitives.ReadUInt16BigEndian(tiff.AsSpan(o));
+        uint U32(int o) => little ? BinaryPrimitives.ReadUInt32LittleEndian(tiff.AsSpan(o)) : BinaryPrimitives.ReadUInt32BigEndian(tiff.AsSpan(o));
+        double Rational(uint at) => U32((int)at + 4) == 0 ? 0 : (double)U32((int)at) / U32((int)at + 4);
+
+        var pages = new List<(double, double)>();
+        for (var ifd = U32(4); ifd != 0 && ifd + 2 <= tiff.Length && pages.Count < 1000;)
+        {
+            double x = 0, y = 0;
+            var count = U16((int)ifd);
+            for (var i = 0; i < count; i++)
+            {
+                var e = (int)ifd + 2 + (12 * i);
+                var tag = U16(e);
+                if (tag == 0x011E)
+                {
+                    x = Rational(U32(e + 8));
+                }
+                else if (tag == 0x011F)
+                {
+                    y = Rational(U32(e + 8));
+                }
+            }
+
+            pages.Add((x, y));
+            ifd = U32((int)ifd + 2 + (12 * count));
+        }
+
+        return pages;
+    }
+
     /// <summary>
     /// A valid, uncompressed RGB TIFF of <paramref name="rgb"/> (width × height × 3 bytes) with a GPS
     /// directory (latitude 51°30' N), written by hand: neither libvips nor ImageMagick writes GPS into

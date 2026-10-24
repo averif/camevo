@@ -97,6 +97,13 @@ handling was already correct, and so was the HEIC/AVIF container (`irot`) path. 
 unchanged, so XMP-aware viewers rotated the already-upright output again. Now every EXIF and XMP
 orientation record is reset to 1 after rotating. With the fix disabled, 27 of the new tests fail.
 
+### Found after Phase 1 (fixed 2026-10-24)
+
+TIFF outputs converted from sources with EXIF orientation 7 (JPEG, WebP) carried a leftover
+ImageMagick page offset as TIFF XPosition/YPosition (0.56 inch). The pixels were correct. The offset
+is now reset after auto-orienting, and a test reads PNG oFFs/vpAg and TIFF positions for all 8
+orientations.
+
 ### HEIC input with real iPhone-style files (AC1, previously open)
 
 Three real HEIC files (4032×3024 HEVC grids, `irot` + EXIF orientation, Display P3) are kept
