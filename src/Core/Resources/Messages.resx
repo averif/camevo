@@ -72,4 +72,5 @@
   <data name="ToolSkip_NotSmaller" xml:space="preserve"><value>Already as small as possible</value></data>
   <data name="Note_TargetSizeNotReached" xml:space="preserve"><value>Couldn't get it down to the size you chose; this is as small as it goes.</value></data>
   <data name="ToolSkip_NothingToCrop" xml:space="preserve"><value>Already this shape</value></data>
+  <data name="ToolSkip_NotEnoughImages" xml:space="preserve"><value>Combine needs at least two images</value></data>
 </root>

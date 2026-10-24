@@ -129,7 +129,18 @@ starts after T8.
 - Both packages (`artifacts/publish/win-x64`, `win-arm64`) were rebuilt with the page-offset fix.
   The x64 self-test passes; ARM64 is still unrun.
 
+- **T7, pipeline and Undo for tools:**
+  - Tools run on real files with the Phase 1 guarantees: originals read-only and byte- and
+    time-identical, a hidden temp file then rename, numbered names, skips leave nothing, one bad file
+    never stops the others, cancel in under 3 s with no temp files.
+  - Combine is one job in natural name order. It writes one PDF named after the first included
+    image, counted and undone once; left-out images are reported per file; fewer than two usable
+    images skips with "Combine needs at least two images".
+  - Undo recycles tool outputs, and for Combine only the PDF.
+  - Combine's progress arrives only at the end (the notification jumps to done). Say if you want
+    per-image progress.
+
 ## Next
 
-T7 (pipeline and Undo for tools), then T8 (the File tools wheel). After T8 there will be a first
-manual check list for you.
+T8 (the File tools wheel, preset ring, Settings, wiring into the notification). After T8 there will
+be a first manual check list for you.

@@ -38,7 +38,9 @@ public enum FileOutcome
     Cancelled,
 }
 
-/// <summary>Result for one input. <see cref="OutputPath"/> is set only on success.</summary>
+/// <summary>Result for one input. <see cref="OutputPath"/> is set on success, except for the other inputs
+/// of a Combine: they succeeded, but the one PDF is carried by the first included input only, so it is
+/// counted and undone once. <see cref="ToolSkip"/> says why a tool skipped the file.</summary>
 public sealed record FileResult(
     int Index,
     FileOutcome Outcome,
@@ -46,7 +48,8 @@ public sealed record FileResult(
     ConversionErrorCode? Error = null,
     IReadOnlyList<ConversionNote>? Notes = null,
     long OutputLength = 0,
-    DateTime OutputWrittenUtc = default);
+    DateTime OutputWrittenUtc = default,
+    ToolSkip? ToolSkip = null);
 
 public sealed record BatchSummary(IReadOnlyList<FileResult> Files)
 {
@@ -58,7 +61,8 @@ public sealed record BatchSummary(IReadOnlyList<FileResult> Files)
 
     public int Cancelled => Files.Count(f => f.Outcome == FileOutcome.Cancelled);
 
-    public IEnumerable<FileResult> Created => Files.Where(f => f.Outcome == FileOutcome.Succeeded);
+    /// <summary>The files written by this batch (one per output, so a Combine counts once).</summary>
+    public IEnumerable<FileResult> Created => Files.Where(f => f.Outcome == FileOutcome.Succeeded && f.OutputPath is not null);
 }
 
 public readonly record struct BatchProgress(int Completed, int Total);

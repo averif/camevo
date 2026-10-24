@@ -59,6 +59,9 @@ public enum ToolSkip
 
     /// <summary>Crop: the image already has the chosen shape, so there is nothing to cut away.</summary>
     NothingToCrop,
+
+    /// <summary>Combine: fewer than two usable images were left.</summary>
+    NotEnoughImages,
 }
 
 /// <summary>One input of a multi-input job (Combine) that was left out, and why.</summary>
