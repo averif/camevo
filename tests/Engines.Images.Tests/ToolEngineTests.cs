@@ -43,6 +43,7 @@ public partial class ToolEngineTests
     private static readonly ResizeTool Resize = new();
     private static readonly CropTool Crop = new();
     private static readonly CompressTool Compress = new();
+    private static readonly StripMetadataTool Strip = new();
 
     /// <summary>Every tool with settings that change the test fixtures (for the cross-tool rules).</summary>
     private static readonly (IImageTool Tool, ToolParameters Parameters)[] AllTools =
@@ -51,6 +52,7 @@ public partial class ToolEngineTests
         (Resize, ResizeParameters.Percent(50)),
         (Crop, CropParameters.Aspect(1, 1)),
         (Compress, CompressParameters.Level(CompressLevel.Smallest)),
+        (Strip, new StripMetadataParameters()),
     ];
 
     private enum Q
@@ -313,9 +315,13 @@ public partial class ToolEngineTests
             Assert.True(outcome.Skipped is null, $"{tool.Declaration.Id} {format}: skipped ({outcome.Skipped}), so nothing was checked");
             Assert.False(AnyGps(output, format), $"{tool.Declaration.Id} {format}: GPS must be removed");
 
-            if (format != ImageFormat.Tiff) // ImageMagick writes no EXIF into TIFF (BehaviourTests)
+            var (kept, _) = await ToolRunner.RunAsync(tool, source, format, parameters, ConversionOptions.Default with { RemoveLocation = false });
+            if (tool == Strip)
             {
-                var (kept, _) = await ToolRunner.RunAsync(tool, source, format, parameters, ConversionOptions.Default with { RemoveLocation = false });
+                Assert.False(AnyGps(kept, format), $"Strip {format}: location goes even when the setting keeps it");
+            }
+            else if (format != ImageFormat.Tiff) // ImageMagick writes no EXIF into TIFF (K5)
+            {
                 Assert.True(AnyGps(kept, format), $"{tool.Declaration.Id} {format}: GPS kept when the setting is off");
             }
         }
@@ -582,7 +588,7 @@ public partial class ToolEngineTests
     public async Task Hostile_inputs_fail_friendly_in_every_tool(ImageFormat f)
     {
         var valid = For(f);
-        foreach (var (tool, parameters) in AllTools)
+        foreach (var (tool, parameters) in AllTools.Where(t => t.Tool.Declaration.Inputs.Contains(f)))
         {
             foreach (var (name, input) in new[] { ("zero", Array.Empty<byte>()), ("half", Hostile.Truncated(valid)), ("header", Hostile.Truncated(valid, 0.1)), ("garbage", Hostile.Garbage(valid)) })
             {

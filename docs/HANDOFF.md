@@ -10,7 +10,8 @@ converted next to the originals. **Phase 0 (interaction spike) and Phase 1 (imag
 complete**: verified by the owner on their PC and on a second machine, Undo (K1) closed, on .NET 10.
 **Phase 2 is in progress** (image tools, the File tools wheel, the selection hotkey), following
 [PHASE2_PLAN.md](PHASE2_PLAN.md), approved 2026-10-22. Slices **T1 (Core tool model), T2 (Rotate/Flip,
-Resize) and T3 (Crop, Compress) are done**; the next slice is **T4** (Strip metadata). Stop for a full report after T5 and
+Resize), T3 (Crop, Compress) and T4 (Strip metadata) are done**; the next slice is **T5** (worker
+protocol v2 for tool jobs), then **stop for the full report** the plan asks for after T5. Stop for a full report after T5 and
 after T11. Nothing after Phase 2 in SPEC.md may be started.
 
 ## What is done and committed
@@ -33,7 +34,8 @@ The repo is local only: there is no remote, so never push. The branch is `main`.
 | ecdcfa7 | docs/PHASE2_PLAN.md approved; Q1–Q9 answers in the decision log |
 | a34b361 | Phase 2 T1: `IImageTool`, `ToolDeclaration`, `ToolCatalog`, `ToolWheelModel`, tool parameters and validation, output naming with suffixes, natural order for Combine, the six declarations (`ImageToolDeclarations`), generated "File tools" section in CONVERSION_MATRIX.md, Phase 1 matrix snapshot test |
 | df25811 | Phase 2 T2: `ImageToolBase` (shared tool path reusing the Phase 1 engine steps), `RotateFlipTool`, `ResizeTool`; tool skip outcome, "saved as another format" note, `InvalidToolSettings` error; EXIF thumbnail removed and EXIF pixel size updated; JPEG re-encoded at source quality; reduced-scale JPEG decode; multi-page total pixel cap; independent TIFF tag reader for tests |
-| (T3 commit) | Phase 2 T3: `CropTool` (centred aspect or upright rectangle; already-that-shape skipped), `CompressTool` (per-format levels, target size via jpeg:extent or a 7-encode quality search, kept only if smaller); cross-tool tests (GPS in every format, thumbnail, hostile inputs, bombs) cover all four tools |
+| ecd0d37 | Phase 2 T3: `CropTool` (centred aspect or upright rectangle; already-that-shape skipped), `CompressTool` (per-format levels, target size via jpeg:extent or a 7-encode quality search, kept only if smaller); cross-tool tests (GPS in every format, thumbnail, hostile inputs, bombs) cover all four tools |
+| (T4 commit) | Phase 2 T4: `LosslessStrip` (Core: JPEG/PNG metadata removal without touching pixels; rotated JPEGs keep a minimal orientation-only EXIF; trailer after end-of-image dropped), `StripMetadataTool` (lossless for JPEG/PNG after a full validating decode, ImageMagick for the rest and for rotated PNGs; always removes location); fuzz tests |
 
 What exists:
 
@@ -196,8 +198,9 @@ and it only runs on a PC that has the local files.
 
 ## Next steps
 
-1. **Phase 2, slice T4** (PHASE2_PLAN.md section 10): Strip metadata (lossless JPEG/PNG rewriter
-   plus Magick for the rest). Then T5, and stop for a full report after T5.
+1. **Phase 2, slice T5** (PHASE2_PLAN.md section 10): worker protocol v2 for tool jobs (several
+   inputs for Combine, the skip outcome, re-validated parameters), hostile set × every tool through
+   the sandboxed worker, offline test for every tool. Then **stop for the full report after T5**.
    - Check in a later slice (unverified): auto-orienting orientation 7 leaves an ImageMagick page
      offset (it broke Crop until reset). Phase 1 outputs may carry that offset in PNG/TIFF headers.
    - Plan deviations in T3: no PNG "adaptive filter" setting (the installed Magick.NET has no such
