@@ -6,14 +6,17 @@ using System.Windows.Media;
 using WheelConvt.App.Resources;
 using WheelConvt.Core;
 using WheelConvt.Core.Interaction;
+using WheelConvt.Core.Tools;
 using WheelConvt.Core.Wheel;
 using WheelConvt.Native.Interaction;
 
 namespace WheelConvt.App.Wheel;
 
 /// <summary>
-/// The ring under the cursor. Renders a <see cref="WheelSession"/>; owns no logic. Transparent, topmost,
-/// non-activating (never takes focus). Respects high contrast; uses no animation (reduced motion).
+/// The ring under the cursor. Renders a <see cref="WheelSession"/> (Conversions) or a
+/// <see cref="ToolWheelSession"/> (File tools: tools on an inner ring, the highlighted tool's presets on
+/// an outer ring); owns no logic. Transparent, topmost, non-activating (never takes focus). Respects
+/// high contrast; uses no animation (reduced motion).
 /// </summary>
 internal sealed partial class WheelWindow : Window
 {
@@ -22,7 +25,16 @@ internal sealed partial class WheelWindow : Window
     public const double InnerRadius = 54;
     private const double Center = 150;
 
+    /// <summary>File tools wheel: tools from <see cref="InnerRadius"/> to here, then a small gap, then
+    /// the preset ring to <see cref="OuterRadius"/>.</summary>
+    private const double ToolOuterRadius = 104;
+    private const double PresetInnerRadius = 108;
+
     private readonly List<WheelSegment> _segments = [];
+    private readonly List<WheelSegment> _presetSegments = [];
+    private WheelGeometry _presetGeometry = new(0, PresetInnerRadius, OuterRadius);
+    private bool _toolsShown;
+    private string _toolsKey = string.Empty;
     private readonly TextBlock _hub = new();
     private Brush _fill = Brushes.Transparent;
     private Brush _highlight = Brushes.Transparent;
@@ -42,6 +54,8 @@ internal sealed partial class WheelWindow : Window
     public nint Handle { get; }
 
     public IReadOnlyList<string> ItemNames => [.. _segments.Select(s => AutomationProperties.GetName(s))];
+
+    public IReadOnlyList<string> PresetNames => [.. _presetSegments.Select(s => AutomationProperties.GetName(s))];
 
     public string HubText => _hub.Text;
 
@@ -82,9 +96,11 @@ internal sealed partial class WheelWindow : Window
     public void Render(WheelSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
+        SetWheelName(Strings.WheelName);
         var itemCount = session.State is WheelSessionState.Ready or WheelSessionState.Applied ? session.ItemCount : 0;
-        if (itemCount != _segments.Count || !SameItems(session))
+        if (_toolsShown || itemCount != _segments.Count || !SameItems(session))
         {
+            _toolsShown = false;
             Rebuild(session);
         }
 
@@ -95,6 +111,136 @@ internal sealed partial class WheelWindow : Window
         }
 
         _hub.Text = HubTextFor(session);
+    }
+
+    /// <summary>Redraws the File tools wheel from its session (call after any state change).</summary>
+    public void Render(ToolWheelSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        SetWheelName(Strings.ToolsWheelName);
+        var ready = session.State is WheelSessionState.Ready or WheelSessionState.Applied;
+        IReadOnlyList<ToolWheelItem> tools = ready ? session.Model?.Items ?? [] : [];
+        var ring = session.HighlightedItem;
+        var key = $"{ready}|{string.Join(',', tools.Select(t => t.Tool))}|{ring?.Tool}";
+        if (!_toolsShown || key != _toolsKey)
+        {
+            _toolsShown = true;
+            _toolsKey = key;
+            RebuildTools(tools, ring);
+        }
+
+        for (var i = 0; i < _segments.Count; i++)
+        {
+            var on = i == session.HighlightedTool;
+            _segments[i].SetFill(on ? _highlight : _fill, on);
+        }
+
+        for (var i = 0; i < _presetSegments.Count; i++)
+        {
+            var on = i == session.HighlightedPreset;
+            _presetSegments[i].SetFill(on ? _highlight : _fill, on);
+        }
+
+        _hub.Text = session.State switch
+        {
+            WheelSessionState.Loading => Strings.WheelLoading,
+            WheelSessionState.Applied => Strings.WheelWorking,
+            _ when session.HighlightedPresetValue is { } p => ToolLabels.For(p.Parameters),
+            _ when session.HighlightedItem is { } t => ToolLabels.For(t.Tool),
+            _ when session.Model is { Message: not WheelMessage.None } m => UserMessages.For(m.Message),
+            _ when session.Model is { Items.Count: > 0 } m => FileCount(m.Items.Max(i => i.FileIndexes.Count)),
+            _ => string.Empty,
+        };
+    }
+
+    /// <summary>What is under a physical-pixel screen point on the File tools wheel.</summary>
+    public ToolHit ToolHitAt(int screenX, int screenY)
+    {
+        if (!IsVisible || !_toolsShown || _segments.Count == 0)
+        {
+            return ToolHit.Clear;
+        }
+
+        var p = Root.PointFromScreen(new Point(screenX, screenY));
+        var (dx, dy) = (p.X - Center, p.Y - Center);
+        var r = Math.Sqrt((dx * dx) + (dy * dy));
+        if (r > ToolOuterRadius && r < PresetInnerRadius)
+        {
+            return ToolHit.Keep; // the gap between the rings: keep the tool so its ring stays reachable
+        }
+
+        if (r >= PresetInnerRadius)
+        {
+            var preset = _presetGeometry.HitTest(dx, dy);
+            return preset.Kind == WheelHitKind.Segment && _presetSegments.Count > 0 ? ToolHit.ForPreset(preset.Index) : ToolHit.Clear;
+        }
+
+        var tool = _geometry.HitTest(dx, dy);
+        return tool.Kind == WheelHitKind.Segment ? ToolHit.ForTool(tool.Index) : ToolHit.Clear;
+    }
+
+    private void SetWheelName(string name)
+    {
+        if (Title != name)
+        {
+            Title = name;
+            AutomationProperties.SetName(this, name);
+        }
+    }
+
+    private void RebuildTools(IReadOnlyList<ToolWheelItem> tools, ToolWheelItem? ring)
+    {
+        ApplyTheme();
+        Root.Children.Clear();
+        _segments.Clear();
+        _presetSegments.Clear();
+        _geometry = new WheelGeometry(tools.Count, InnerRadius, ToolOuterRadius);
+        _presetGeometry = new WheelGeometry(ring?.Presets.Count ?? 0, PresetInnerRadius, OuterRadius);
+
+        if (tools.Count == 0)
+        {
+            var empty = new System.Windows.Shapes.Ellipse { Width = OuterRadius * 2, Height = OuterRadius * 2, Fill = _fill, Stroke = _stroke?.Brush, IsHitTestVisible = true };
+            Canvas.SetLeft(empty, Center - OuterRadius);
+            Canvas.SetTop(empty, Center - OuterRadius);
+            Root.Children.Add(empty);
+        }
+        else
+        {
+            // A faint backing for the preset ring area keeps the whole wheel droppable (layered windows
+            // pass fully transparent pixels through) and shows where the presets appear.
+            var backing = new System.Windows.Shapes.Path { Data = Annulus(PresetInnerRadius, OuterRadius), Fill = Frozen(Color.FromArgb(0x40, 0x1C, 0x26, 0x33)) };
+            if (SystemParameters.HighContrast)
+            {
+                backing.Fill = SystemColors.WindowBrush;
+            }
+
+            Root.Children.Add(backing);
+        }
+
+        AddRing(tools.Select(t => (ToolLabels.For(t.Tool), ToolLabels.For(t.Tool), "WheelTool_" + t.Tool)).ToList(), _geometry, InnerRadius + 4, ToolOuterRadius, _segments, 11);
+        if (ring is not null)
+        {
+            var toolName = ToolLabels.For(ring.Tool);
+            AddRing(ring.Presets.Select(p => (ToolLabels.For(p.Parameters), Strings.Format(Strings.WheelPresetItemName, toolName, ToolLabels.For(p.Parameters)), "WheelPreset_" + p.Id)).ToList(), _presetGeometry, PresetInnerRadius, OuterRadius, _presetSegments, 10);
+        }
+
+        AddHub();
+    }
+
+    private void AddRing(IReadOnlyList<(string Label, string Name, string Id)> items, WheelGeometry geometry, double inner, double outer, List<WheelSegment> into, double fontSize)
+    {
+        var sweep = geometry.SegmentSweepRadians;
+        for (var i = 0; i < items.Count; i++)
+        {
+            var mid = geometry.SegmentCenterRadians(i);
+            var gap = items.Count > 1 ? 0.03 : 0;
+            var shape = items.Count == 1 ? Annulus(inner, outer) : Sector(mid - (sweep / 2) + gap, mid + (sweep / 2) - gap, inner, outer);
+            var labelAt = OnCircle((inner + outer) / 2, mid);
+            var maxWidth = Math.Max(30, Math.Min((outer - inner) * 2.2, sweep * (inner + outer) / 2 * 0.9));
+            var segment = new WheelSegment(shape, _fill, _stroke, items[i].Label, labelAt, _text, items[i].Name, items[i].Id, fontSize, maxWidth);
+            into.Add(segment);
+            Root.Children.Add(segment);
+        }
     }
 
     /// <summary>Index of the segment under a physical-pixel screen point, or -1 for hub/outside.</summary>
@@ -131,6 +277,7 @@ internal sealed partial class WheelWindow : Window
         ApplyTheme();
         Root.Children.Clear();
         _segments.Clear();
+        _presetSegments.Clear();
         var items = session.State is WheelSessionState.Ready or WheelSessionState.Applied ? session.Model?.Items ?? [] : [];
         _geometry = new WheelGeometry(items.Count, InnerRadius, OuterRadius);
 
@@ -150,13 +297,18 @@ internal sealed partial class WheelWindow : Window
             var gap = items.Count > 1 ? 0.03 : 0;
             var a0 = mid - (sweep / 2) + gap;
             var a1 = mid + (sweep / 2) - gap;
-            var geometry = items.Count == 1 ? Annulus() : Sector(a0, a1);
+            var geometry = items.Count == 1 ? Annulus(InnerRadius + 4, OuterRadius) : Sector(a0, a1, InnerRadius + 4, OuterRadius);
             var labelAt = OnCircle((OuterRadius + InnerRadius) / 2, mid);
             var segment = new WheelSegment(geometry, _fill, _stroke, items[i].Label, labelAt, _text, Strings.Format(Strings.WheelItemName, items[i].Label), "WheelItem_" + items[i].Label);
             _segments.Add(segment);
             Root.Children.Add(segment);
         }
 
+        AddHub();
+    }
+
+    private void AddHub()
+    {
         var hub = new System.Windows.Shapes.Ellipse { Width = InnerRadius * 2, Height = InnerRadius * 2, Fill = _fill, Stroke = _stroke?.Brush };
         Canvas.SetLeft(hub, Center - InnerRadius);
         Canvas.SetTop(hub, Center - InnerRadius);
@@ -204,25 +356,47 @@ internal sealed partial class WheelWindow : Window
     private static Point OnCircle(double radius, double angle) =>
         new(Center + (radius * Math.Sin(angle)), Center - (radius * Math.Cos(angle)));
 
-    private static Geometry Sector(double a0, double a1)
+    private static Geometry Sector(double a0, double a1, double inner, double outer)
     {
-        var figure = new PathFigure { StartPoint = OnCircle(OuterRadius, a0), IsClosed = true };
+        var figure = new PathFigure { StartPoint = OnCircle(outer, a0), IsClosed = true };
         var large = a1 - a0 > Math.PI;
-        figure.Segments.Add(new ArcSegment(OnCircle(OuterRadius, a1), new Size(OuterRadius, OuterRadius), 0, large, SweepDirection.Clockwise, true));
-        figure.Segments.Add(new LineSegment(OnCircle(InnerRadius + 4, a1), true));
-        figure.Segments.Add(new ArcSegment(OnCircle(InnerRadius + 4, a0), new Size(InnerRadius + 4, InnerRadius + 4), 0, large, SweepDirection.Counterclockwise, true));
+        figure.Segments.Add(new ArcSegment(OnCircle(outer, a1), new Size(outer, outer), 0, large, SweepDirection.Clockwise, true));
+        figure.Segments.Add(new LineSegment(OnCircle(inner, a1), true));
+        figure.Segments.Add(new ArcSegment(OnCircle(inner, a0), new Size(inner, inner), 0, large, SweepDirection.Counterclockwise, true));
         var g = new PathGeometry([figure]);
         g.Freeze();
         return g;
     }
 
-    private static Geometry Annulus()
+    private static Geometry Annulus(double inner, double outer)
     {
         var g = new CombinedGeometry(
             GeometryCombineMode.Exclude,
-            new EllipseGeometry(new Point(Center, Center), OuterRadius, OuterRadius),
-            new EllipseGeometry(new Point(Center, Center), InnerRadius + 4, InnerRadius + 4));
+            new EllipseGeometry(new Point(Center, Center), outer, outer),
+            new EllipseGeometry(new Point(Center, Center), inner, inner));
         g.Freeze();
         return g;
     }
+}
+
+/// <summary>What the pointer is over on the File tools wheel.</summary>
+internal readonly record struct ToolHit(ToolHitKind Kind, int Index)
+{
+    public static readonly ToolHit Clear = new(ToolHitKind.Clear, -1);
+    public static readonly ToolHit Keep = new(ToolHitKind.Keep, -1);
+
+    public static ToolHit ForTool(int index) => new(ToolHitKind.Tool, index);
+
+    public static ToolHit ForPreset(int index) => new(ToolHitKind.Preset, index);
+}
+
+internal enum ToolHitKind
+{
+    /// <summary>Hub, outside, or the preset ring with no tool highlighted: nothing highlighted.</summary>
+    Clear,
+
+    /// <summary>The gap between the rings: leave the highlight as it is.</summary>
+    Keep,
+    Tool,
+    Preset,
 }

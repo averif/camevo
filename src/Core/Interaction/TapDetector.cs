@@ -9,7 +9,8 @@ public enum ModifierKey
 
 /// <summary>
 /// Detects a "tap" of one modifier: pressed and released within <c>maxTap</c> with no other key
-/// pressed in between. Holding the modifier longer is not a tap, so Explorer's own
+/// pressed in between, and no other modifier already held when it went down (Ctrl+Shift during a drag
+/// is Explorer's "create shortcut" gesture, never a tap; found in Phase 2 T8). Holding the modifier longer is not a tap, so Explorer's own
 /// hold-Shift-to-move / hold-Ctrl-to-copy gestures keep working untouched.
 /// Feed it low-level keyboard events only while a drag is in progress, and call
 /// <see cref="Reset"/> when a drag starts so a key already held before the drag never counts.
@@ -26,11 +27,14 @@ public sealed class TapDetector
     private const int VkRControl = 0xA3;
     private const int VkLMenu = 0xA4;
     private const int VkRMenu = 0xA5;
+    private const int VkLWin = 0x5B;
+    private const int VkRWin = 0x5C;
 
     private readonly ModifierKey _key;
     private readonly long _maxTapMs;
     private bool _isDown;
     private bool _otherKeyPressed;
+    private int _otherModifiersHeld;
     private long _downAtMs;
 
     public TapDetector(ModifierKey key, TimeSpan maxTap)
@@ -54,6 +58,7 @@ public sealed class TapDetector
     public bool OnKey(int virtualKey, bool isUp, long timestampMs)
     {
         var isOurs = IsModifier(_key, virtualKey);
+        TrackOtherModifier(virtualKey, isUp, isOurs);
 
         if (!isUp)
         {
@@ -63,7 +68,7 @@ public sealed class TapDetector
                 if (!_isDown)
                 {
                     _isDown = true;
-                    _otherKeyPressed = false;
+                    _otherKeyPressed = _otherModifiersHeld != 0; // part of a chord: not a tap
                     _downAtMs = timestampMs;
                 }
             }
@@ -89,5 +94,26 @@ public sealed class TapDetector
     {
         _isDown = false;
         _otherKeyPressed = false;
+
+        // Held modifiers are kept: a key still held when a drag starts still makes a chord.
+    }
+
+    // One bit per other modifier (Shift, Ctrl, Alt, Windows), so a chord is seen whichever key is first.
+    private void TrackOtherModifier(int virtualKey, bool isUp, bool isOurs)
+    {
+        if (isOurs)
+        {
+            return;
+        }
+
+        var bit = virtualKey switch
+        {
+            VkShift or VkLShift or VkRShift => 1,
+            VkControl or VkLControl or VkRControl => 2,
+            VkMenu or VkLMenu or VkRMenu => 4,
+            VkLWin or VkRWin => 8,
+            _ => 0,
+        };
+        _otherModifiersHeld = isUp ? _otherModifiersHeld & ~bit : _otherModifiersHeld | bit;
     }
 }

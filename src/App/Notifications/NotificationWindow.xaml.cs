@@ -7,6 +7,7 @@ using WheelConvt.Core;
 using WheelConvt.Core.Conversion;
 using WheelConvt.Core.Formats;
 using WheelConvt.Core.Pipeline;
+using WheelConvt.Core.Tools;
 using WheelConvt.Native.Interaction;
 
 namespace WheelConvt.App.Notifications;
@@ -55,20 +56,42 @@ internal sealed partial class NotificationWindow : Window
         Present();
     }
 
-    public void ShowSummary(BatchSummary summary, ImageFormat target)
-    {
-        _firstOutput = summary.Created.FirstOrDefault()?.OutputPath;
-        Headline.Text = summary.Succeeded switch
+    /// <summary>A conversion batch: "Converted to PNG." / "3 converted to PNG."</summary>
+    public void ShowSummary(BatchSummary summary, ImageFormat target) =>
+        ShowSummary(summary, summary.Succeeded switch
         {
             0 => Strings.NotifyNothingConverted,
             1 => Strings.Format(Strings.NotifyDoneOne, target.Label()),
             var n => Strings.Format(Strings.NotifyDoneMany, n, target.Label()),
-        };
+        });
+
+    /// <summary>A tool batch: "Compress: 3 files done." / "Combined 4 images into a PDF."</summary>
+    public void ShowToolSummary(BatchSummary summary, ImageToolId tool) =>
+        ShowSummary(summary, summary.Created.Any() switch
+        {
+            false => Strings.NotifyNothingChanged,
+            true when tool == ImageToolId.Combine => Strings.Format(Strings.NotifyCombined, summary.Succeeded),
+            true when summary.Succeeded == 1 => Strings.Format(Strings.NotifyToolDoneOne, ToolLabels.For(tool)),
+            _ => Strings.Format(Strings.NotifyToolDoneMany, ToolLabels.For(tool), summary.Succeeded),
+        });
+
+    private void ShowSummary(BatchSummary summary, string headline)
+    {
+        _firstOutput = summary.Created.FirstOrDefault()?.OutputPath;
+        Headline.Text = headline;
 
         var details = new List<string>();
-        if (summary.Skipped > 0)
+
+        // Skips a tool explains ("Already as small as possible") get their reason; others are counted.
+        foreach (var group in summary.Files.Where(f => f.Outcome == FileOutcome.Skipped && f.ToolSkip is not null).GroupBy(f => f.ToolSkip!.Value))
         {
-            details.Add(Strings.Format(Strings.NotifySkipped, summary.Skipped));
+            details.Add($"{Strings.Format(Strings.NotifySkipped, group.Count())}: {UserMessages.For(group.Key)}");
+        }
+
+        var plainSkips = summary.Files.Count(f => f.Outcome == FileOutcome.Skipped && f.ToolSkip is null);
+        if (plainSkips > 0)
+        {
+            details.Add(Strings.Format(Strings.NotifySkipped, plainSkips));
         }
 
         if (summary.Cancelled > 0)
@@ -90,7 +113,7 @@ internal sealed partial class NotificationWindow : Window
         Progress.Visibility = Visibility.Collapsed;
         CancelButton.Visibility = Visibility.Collapsed;
         ShowInFolderButton.Visibility = _firstOutput is null ? Visibility.Collapsed : Visibility.Visible;
-        UndoButton.Visibility = summary.Succeeded > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UndoButton.Visibility = summary.Created.Any() ? Visibility.Visible : Visibility.Collapsed;
         Present();
         _autoClose.Start();
     }

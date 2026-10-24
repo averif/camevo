@@ -14,10 +14,14 @@ internal sealed class WheelSegment : FrameworkElement
     private readonly string _label;
     private readonly Point _labelCenter;
     private readonly Brush _text;
+    private readonly double _fontSize;
+    private readonly double _maxTextWidth;
     private Brush _fill;
 
-    public WheelSegment(Geometry geometry, Brush fill, Pen? stroke, string label, Point labelCenter, Brush text, string automationName, string automationId)
+    public WheelSegment(Geometry geometry, Brush fill, Pen? stroke, string label, Point labelCenter, Brush text, string automationName, string automationId, double fontSize = 15, double maxTextWidth = 0)
     {
+        _fontSize = fontSize;
+        _maxTextWidth = maxTextWidth;
         _geometry = geometry;
         _fill = fill;
         _stroke = stroke;
@@ -50,10 +54,17 @@ internal sealed class WheelSegment : FrameworkElement
             System.Globalization.CultureInfo.CurrentUICulture,
             FlowDirection.LeftToRight,
             new Typeface(SystemFonts.MessageFontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal),
-            15,
+            _fontSize,
             _text,
             VisualTreeHelper.GetDpi(this).PixelsPerDip);
-        drawingContext.DrawText(text, new Point(_labelCenter.X - (text.Width / 2), _labelCenter.Y - (text.Height / 2)));
+        if (_maxTextWidth > 0)
+        {
+            // Long tool names wrap inside their segment, centred in a box of this width.
+            text.MaxTextWidth = _maxTextWidth;
+            text.TextAlignment = TextAlignment.Center;
+        }
+        var left = _maxTextWidth > 0 ? _labelCenter.X - (_maxTextWidth / 2) : _labelCenter.X - (text.Width / 2);
+        drawingContext.DrawText(text, new Point(left, _labelCenter.Y - (text.Height / 2)));
     }
 
     protected override HitTestResult? HitTestCore(PointHitTestParameters hitTestParameters) =>

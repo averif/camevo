@@ -4,25 +4,28 @@ using WheelConvt.Core.Conversion;
 using WheelConvt.Core.Output;
 using WheelConvt.Core.Pipeline;
 using WheelConvt.Core.Settings;
+using WheelConvt.Core.Tools;
 using WheelConvt.Core.Wheel;
 
 namespace WheelConvt.App.Notifications;
 
-/// <summary>Runs a batch (in the sandboxed workers) and reports it in the notification window.
-/// Remembers the last finished batch for Undo. UI thread for all public members.</summary>
+/// <summary>Runs a conversion or tool batch (in the sandboxed workers) and reports it in the
+/// notification window. Remembers the last finished batch for Undo. UI thread for all public members.</summary>
 internal sealed class ConversionService
 {
     private readonly Func<AppSettings> _settings;
     private readonly BatchPipeline _pipeline;
+    private readonly ToolBatchPipeline _tools;
     private readonly IRecycleBin _recycleBin;
     private readonly AppLog _log;
     private readonly Lazy<NotificationWindow> _window;
     private CancellationTokenSource? _current;
 
-    public ConversionService(Func<AppSettings> settings, IConversionRunner runner, IOutputFileFactory outputs, CapabilityMatrix matrix, IRecycleBin recycleBin, AppLog log, int maxParallel)
+    public ConversionService(Func<AppSettings> settings, IConversionRunner runner, IToolRunner toolRunner, IOutputFileFactory outputs, CapabilityMatrix matrix, ToolCatalog tools, IRecycleBin recycleBin, AppLog log, int maxParallel)
     {
         _settings = settings;
         _pipeline = new BatchPipeline(runner, outputs, AlwaysAllowGate.Instance, matrix, maxParallel);
+        _tools = new ToolBatchPipeline(toolRunner, outputs, AlwaysAllowGate.Instance, tools, maxParallel);
         _recycleBin = recycleBin;
         _log = log;
         _window = new Lazy<NotificationWindow>(() =>
@@ -41,13 +44,30 @@ internal sealed class ConversionService
     public Task Start(WheelItem item, IReadOnlyList<SelectedFile> files)
     {
         var paths = item.FileIndexes.Where(i => i >= 0 && i < files.Count).Select(i => files[i].Path).ToList();
-        return RunAsync(item, paths);
+        return RunAsync(
+            item.Label,
+            paths.Count,
+            (s, progress, ct) => _pipeline.RunAsync(new BatchRequest(paths, item.Target, s.Conversion, s.OutputLocation, s.OutputFolder), progress, ct),
+            (window, summary) => window.ShowSummary(summary, item.Target));
+    }
+
+    /// <summary>Runs the tool chosen on the File tools wheel (the tool itself means its default).</summary>
+    public Task StartTool(ToolChoice choice, IReadOnlyList<SelectedFile> files)
+    {
+        ArgumentNullException.ThrowIfNull(choice);
+        var paths = choice.Item.FileIndexes.Where(i => i >= 0 && i < files.Count).Select(i => files[i].Path).ToList();
+        var tool = choice.Item.Tool;
+        return RunAsync(
+            tool.ToString(),
+            paths.Count,
+            (s, progress, ct) => _tools.RunAsync(new ToolBatchRequest(paths, ToolDefaults.Resolve(choice, s), s.Conversion, s.OutputLocation, s.OutputFolder), progress, ct),
+            (window, summary) => window.ShowToolSummary(summary, tool));
     }
 
     public void Cancel() => _current?.Cancel();
 
-    /// <summary>True when the last finished batch created files and no batch is running.</summary>
-    public bool CanUndo => !IsRunning && LastSummary is { Succeeded: > 0 };
+    /// <summary>True when the last finished batch wrote files and no batch is running.</summary>
+    public bool CanUndo => !IsRunning && LastSummary is { } last && last.Created.Any();
 
     /// <summary>Moves the last batch's outputs to the Recycle Bin (only files still unchanged). Once per
     /// batch; does nothing while a batch is running. <paramref name="source"/> is for the log only.</summary>
@@ -70,33 +90,36 @@ internal sealed class ConversionService
             recycled < results.Count ? Strings.NotifyUndoPartial : string.Empty);
     }
 
-    private async Task RunAsync(WheelItem item, List<string> paths)
+    /// <summary>The run shared by conversions and tools: progress, summary, log (counts and codes only),
+    /// Undo offer. <paramref name="what"/> names the target or tool for the log (never a file name).</summary>
+    private async Task RunAsync(string what, int fileCount, Func<AppSettings, IProgress<BatchProgress>, CancellationToken, Task<BatchSummary>> run, Action<NotificationWindow, BatchSummary> show)
     {
         var settings = _settings();
         using var cts = new CancellationTokenSource();
         _current = cts;
         LastSummary = null; // Undo always means the most recent batch, never an older one
         var window = _window.Value;
-        window.ShowProgress(0, paths.Count);
+        window.ShowProgress(0, fileCount);
         var progress = new Progress<BatchProgress>(p => window.ShowProgress(p.Completed, p.Total));
         try
         {
-            var request = new BatchRequest(paths, item.Target, settings.Conversion, settings.OutputLocation, settings.OutputFolder);
-            var summary = await _pipeline.RunAsync(request, progress, cts.Token);
+            var summary = await run(settings, progress, cts.Token);
             LastSummary = summary;
-            _log.Info($"batch to {item.Label}: {summary.Succeeded} ok, {summary.Failed} failed, {summary.Skipped} skipped, {summary.Cancelled} cancelled"
-                + string.Concat(summary.Files.Where(f => f.Error is not null).GroupBy(f => f.Error).Select(g => $"; {g.Key} x{g.Count()}")));
+            _log.Info($"batch {what}: {summary.Succeeded} ok, {summary.Failed} failed, {summary.Skipped} skipped, {summary.Cancelled} cancelled"
+                + string.Concat(summary.Files.Where(f => f.Error is not null).GroupBy(f => f.Error).Select(g => $"; {g.Key} x{g.Count()}"))
+                + string.Concat(summary.Files.Where(f => f.ToolSkip is not null).GroupBy(f => f.ToolSkip).Select(g => $"; {g.Key} x{g.Count()}")));
             foreach (var f in summary.Files.Where(f => f.OutputPath is not null))
             {
                 _log.Debug($"created {f.OutputPath}");
             }
 
-            if (summary.Succeeded > 0)
+            var outputs = summary.Created.Count();
+            if (outputs > 0)
             {
-                _log.Info($"undo offered: {summary.Succeeded} file(s)");
+                _log.Info($"undo offered: {outputs} file(s)");
             }
 
-            window.ShowSummary(summary, item.Target);
+            show(window, summary);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

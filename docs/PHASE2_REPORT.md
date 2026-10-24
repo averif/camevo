@@ -140,7 +140,22 @@ starts after T8.
   - Combine's progress arrives only at the end (the notification jumps to done). Say if you want
     per-image progress.
 
+- **T8, the File tools wheel:**
+  - Tap Ctrl (Shift if Conversions is Ctrl) during a drag.
+  - Tools sit on the inner ring; a highlighted tool shows its presets on an outer ring.
+  - Drop on a tool for its default, or on a preset.
+  - Keyboard: ←/→ moves, ↑ goes into the ring, ↓ back, Enter applies, Esc cancels.
+  - Tapping the other key switches wheels.
+  - Settings add the tools key (never the same as the Conversions key), the Compress default and
+    the Combine pages.
+  - Notifications say "Compress: 3 files done." or "Combined 4 images into a PDF.", with skip
+    reasons.
+  - **Found:** a modifier tapped while another was already held (Ctrl while holding Shift, Explorer's
+    "create shortcut") counted as a tap. A tap now requires no other modifier held. This also
+    tightens the Phase 1 Shift tap.
+  - "Custom…" is not on the ring yet (T9).
+  - **Manual checks for you:** [PHASE2_MANUAL_CHECKS.md](PHASE2_MANUAL_CHECKS.md).
+
 ## Next
 
-T8 (the File tools wheel, preset ring, Settings, wiring into the notification). After T8 there will
-be a first manual check list for you.
+Your manual checks (W, K, D), then T9 (Custom dialogs, crop selector) and T10 (the hotkey).

@@ -4,15 +4,18 @@ using System.Windows.Threading;
 using WheelConvt.App.Logging;
 using WheelConvt.Core.Conversion;
 using WheelConvt.Core.Interaction;
+using WheelConvt.Core.Tools;
 using WheelConvt.Core.Wheel;
 using WheelConvt.Native.Interaction;
 
 namespace WheelConvt.App.Wheel;
 
 /// <summary>
-/// One wheel on screen at a time. Bridges the input pump (open, arrows, Enter, Esc, drag end), the OLE
-/// drop target (enter, over, drop) and the window. Rules live in <see cref="WheelSession"/>,
-/// <see cref="WheelModel"/> and <see cref="WheelPlacement"/>; this class only wires them. UI thread only.
+/// One wheel on screen at a time: Conversions or File tools, switchable while open. Bridges the input
+/// pump (open, switch, arrows, Enter, Esc, drag end), the OLE drop target (enter, over, drop) and the
+/// window. Rules live in <see cref="WheelSession"/>, <see cref="ToolWheelSession"/>,
+/// <see cref="WheelModel"/>, <see cref="ToolWheelModel"/> and <see cref="WheelPlacement"/>; this class only
+/// wires them. UI thread only.
 /// </summary>
 internal sealed class WheelController : IDropSink
 {
@@ -21,26 +24,40 @@ internal sealed class WheelController : IDropSink
 
     private readonly WheelWindow _window;
     private readonly CapabilityMatrix _matrix;
+    private readonly ToolCatalog _tools;
     private readonly IScreen _screen;
     private readonly AppLog _log;
     private readonly Action<WheelItem, IReadOnlyList<SelectedFile>> _startConversion;
+    private readonly Action<ToolChoice, IReadOnlyList<SelectedFile>> _startTool;
     private readonly Action _wheelClosed;
     private readonly DispatcherTimer _watchdog;
     private readonly DispatcherTimer _dropGrace;
     private WheelSession _session = new();
+    private ToolWheelSession _toolSession = new();
     private IReadOnlyList<SelectedFile> _files = [];
     private CancellationTokenSource? _inspection;
     private long _releasedSince;
 
-    public WheelController(WheelWindow window, CapabilityMatrix matrix, IScreen screen, AppLog log, Action<WheelItem, IReadOnlyList<SelectedFile>> startConversion, Action wheelClosed)
+    public WheelController(
+        WheelWindow window,
+        CapabilityMatrix matrix,
+        ToolCatalog tools,
+        IScreen screen,
+        AppLog log,
+        Action<WheelItem, IReadOnlyList<SelectedFile>> startConversion,
+        Action<ToolChoice, IReadOnlyList<SelectedFile>> startTool,
+        Action wheelClosed)
     {
         _window = window;
         _matrix = matrix;
+        _tools = tools;
         _screen = screen;
         _log = log;
         _startConversion = startConversion;
+        _startTool = startTool;
         _wheelClosed = wheelClosed;
         _session.Close();
+        _toolSession.Close();
         _watchdog = new DispatcherTimer(DispatcherPriority.Normal, window.Dispatcher) { Interval = TimeSpan.FromMilliseconds(100) };
         _watchdog.Tick += OnWatchdog;
         _dropGrace = new DispatcherTimer(DispatcherPriority.Normal, window.Dispatcher) { Interval = DropGrace };
@@ -56,26 +73,33 @@ internal sealed class WheelController : IDropSink
 
     public bool IsOpen => _session.State != WheelSessionState.Closed;
 
+    /// <summary>The wheel being shown.</summary>
+    public WheelKind Kind { get; private set; } = WheelKind.Conversions;
+
     public WheelSession Session => _session;
 
-    public void Open(PixelPoint cursor, long triggerTimestamp)
+    public ToolWheelSession ToolSession => _toolSession;
+
+    public void Open(PixelPoint cursor, long triggerTimestamp, WheelKind kind = WheelKind.Conversions)
     {
         _dropGrace.Stop();
         _inspection?.Cancel();
         _session = new WheelSession();
+        _toolSession = new ToolWheelSession();
+        Kind = kind;
         _files = [];
         DropTarget?.BeginSession();
 
         var scale = _screen.ScaleAt(cursor);
         var radius = (int)Math.Ceiling(WheelWindow.DipSize / 2 * scale);
         var center = WheelPlacement.Clamp(cursor, radius, _screen.WorkAreaAt(cursor));
-        _window.Render(_session);
+        Render();
         _window.ShowAt(center, scale);
 
         void FirstFrame(object? s, EventArgs e)
         {
             CompositionTarget.Rendering -= FirstFrame;
-            _log.Info($"wheel opened in {Stopwatch.GetElapsedTime(triggerTimestamp).TotalMilliseconds:F1} ms{(center != cursor ? " (moved inside the screen edge)" : string.Empty)}");
+            _log.Info($"wheel opened in {Stopwatch.GetElapsedTime(triggerTimestamp).TotalMilliseconds:F1} ms ({kind}){(center != cursor ? " (moved inside the screen edge)" : string.Empty)}");
         }
 
         CompositionTarget.Rendering += FirstFrame;
@@ -83,26 +107,67 @@ internal sealed class WheelController : IDropSink
         _watchdog.Start();
     }
 
+    /// <summary>The other wheel's key was tapped: show that wheel, same place, same selection.</summary>
+    public void Switch(WheelKind kind)
+    {
+        if (!IsOpen || kind == Kind || _session.State == WheelSessionState.Applied || _toolSession.State == WheelSessionState.Applied)
+        {
+            return;
+        }
+
+        Kind = kind;
+        _log.Info($"wheel switched to {kind}");
+        Render();
+    }
+
     /// <summary>Opens the wheel with an already-known selection (test host and keyboard paths).</summary>
     public void ShowSelection(IReadOnlyList<SelectedFile> files)
     {
         _files = files;
-        _session.SetModel(WheelModel.Build(files, _matrix));
-        _window.Render(_session);
+        SetModels(files);
+        Render();
     }
 
-    public void Navigate(int step)
+    /// <summary>Arrow keys. On the File tools wheel Up/Down (<paramref name="vertical"/>) move out into
+    /// the preset ring (Up) and back (Down); on the Conversions wheel they move like Left/Right.</summary>
+    public void Navigate(int step, bool vertical = false)
     {
-        _session.Navigate(step);
-        _window.Render(_session);
+        if (Kind == WheelKind.Tools)
+        {
+            if (vertical)
+            {
+                _toolSession.Ring(outward: step < 0);
+            }
+            else
+            {
+                _toolSession.Navigate(step);
+            }
+        }
+        else
+        {
+            _session.Navigate(step);
+        }
+
+        Render();
     }
 
     public void ApplyHighlighted()
     {
+        if (Kind == WheelKind.Tools)
+        {
+            if (_toolSession.Apply() is { } choice)
+            {
+                StartTool(choice);
+                Render(); // stays open as "Working…" to absorb the rest of the drag
+            }
+
+            return;
+        }
+
         if (_session.Apply() is { } item)
         {
             Start(item);
-            _window.Render(_session); // stays open as "Converting…" to absorb the rest of the drag
+            Render(); // stays open as "Converting…" to absorb the rest of the drag
         }
     }
 
@@ -134,11 +199,25 @@ internal sealed class WheelController : IDropSink
     public void OnLeave()
     {
         _session.Hover(-1);
-        _window.Render(_session);
+        _toolSession.HoverTool(-1);
+        Render();
     }
 
     public void OnDrop(DragPayload payload, int x, int y)
     {
+        if (Kind == WheelKind.Tools)
+        {
+            PointAt(x, y);
+            var choice = _toolSession.Apply();
+            if (choice is not null)
+            {
+                StartTool(choice);
+            }
+
+            Close(choice is null ? "dropped outside a tool" : "dropped on a tool");
+            return;
+        }
+
         var item = _session.Apply(_window.SegmentAt(x, y));
         if (item is not null)
         {
@@ -150,27 +229,74 @@ internal sealed class WheelController : IDropSink
 
     private DropFeedback Feedback(int x, int y)
     {
+        if (Kind == WheelKind.Tools)
+        {
+            PointAt(x, y);
+            Render();
+            return _toolSession.AcceptsDrop && _toolSession.HighlightedItem is not null ? DropFeedback.Copy : DropFeedback.None;
+        }
+
         var index = _window.SegmentAt(x, y);
         _session.Hover(index);
-        _window.Render(_session);
+        Render();
         return _session.AcceptsDrop && index >= 0 ? DropFeedback.Copy : DropFeedback.None;
+    }
+
+    /// <summary>Updates the File tools highlight from the pointer: a tool, a preset of the ring, the gap
+    /// between the rings (unchanged), or nothing.</summary>
+    private void PointAt(int x, int y)
+    {
+        var hit = _window.ToolHitAt(x, y);
+        switch (hit.Kind)
+        {
+            case ToolHitKind.Tool:
+                if (hit.Index != _toolSession.HighlightedTool || _toolSession.HighlightedPreset >= 0)
+                {
+                    _toolSession.HoverTool(hit.Index);
+                }
+
+                break;
+            case ToolHitKind.Preset:
+                _toolSession.HoverPreset(hit.Index);
+                break;
+            case ToolHitKind.Clear:
+                _toolSession.HoverTool(-1);
+                break;
+        }
+    }
+
+    private void Render()
+    {
+        if (Kind == WheelKind.Tools)
+        {
+            _window.Render(_toolSession);
+        }
+        else
+        {
+            _window.Render(_session);
+        }
+    }
+
+    private void SetModels(IReadOnlyList<SelectedFile> files)
+    {
+        _session.SetModel(WheelModel.Build(files, _matrix));
+        _toolSession.SetModel(ToolWheelModel.Build(files, _tools));
     }
 
     private void StartInspection(DragPayload payload)
     {
-        var session = _session;
         _inspection = new CancellationTokenSource();
         if (!payload.HasFiles)
         {
             _log.Info(payload.ReadError is { } hr ? $"drag has no real files (0x{hr:X8})" : "drag has no real files");
-            session.SetModel(WheelModel.Build([], _matrix));
-            _window.Render(session);
+            SetModels([]);
+            Render();
             return;
         }
 
         _log.Info($"drag: {payload.Files.Count} item(s)");
         var token = _inspection.Token;
-        _ = InspectAsync(session, payload.Files, token);
+        _ = InspectAsync(_session, payload.Files, token);
     }
 
     private async Task InspectAsync(WheelSession session, IReadOnlyList<string> paths, CancellationToken ct)
@@ -184,8 +310,8 @@ internal sealed class WheelController : IDropSink
             }
 
             _files = files;
-            session.SetModel(WheelModel.Build(files, _matrix));
-            _window.Render(session);
+            SetModels(files);
+            Render();
         }
         catch (OperationCanceledException)
         {
@@ -200,6 +326,13 @@ internal sealed class WheelController : IDropSink
         _startConversion(item, files);
     }
 
+    private void StartTool(ToolChoice choice)
+    {
+        var files = _files;
+        _log.Info($"tool {choice.Item.Tool} ({choice.Preset?.Id ?? "default"}) on {choice.Item.FileIndexes.Count} file(s); {choice.Item.Skipped.Count} skipped");
+        _startTool(choice, files);
+    }
+
     private void Close(string reason)
     {
         if (!IsOpen)
@@ -208,6 +341,7 @@ internal sealed class WheelController : IDropSink
         }
 
         _session.Close();
+        _toolSession.Close();
         _inspection?.Cancel();
         _watchdog.Stop();
         _dropGrace.Stop();

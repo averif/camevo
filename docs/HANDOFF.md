@@ -9,10 +9,11 @@ and a wheel of target formats appears under the cursor. Drop on a format and the
 converted next to the originals. **Phase 0 (interaction spike) and Phase 1 (image converter) are
 complete**: verified by the owner on their PC and on a second machine, Undo (K1) closed, on .NET 10.
 **Phase 2 is in progress** (image tools, the File tools wheel, the selection hotkey), following
-[PHASE2_PLAN.md](PHASE2_PLAN.md), approved 2026-10-22. Slices **T1–T7 are done**: all six tools run in the sandboxed worker, and `ToolBatchPipeline`
-runs them on real files with the Phase 1 guarantees and Undo. The full report after T5 is
-[PHASE2_REPORT.md](PHASE2_REPORT.md) (T6/T7 notes added). The next slice is **T8** (the File tools
-wheel, preset ring, Settings); until then the tools are not reachable from the app. Stop for a full report after T5 and
+[PHASE2_PLAN.md](PHASE2_PLAN.md), approved 2026-10-22. Slices **T1–T8 are done**: all six tools run in the sandboxed worker, on real files with Undo,
+from the **File tools wheel** in the app (Ctrl by default; tap the other key to switch wheels; a
+preset ring per tool; Settings for the tools key, Compress default and Combine pages). The owner's
+manual list is [PHASE2_MANUAL_CHECKS.md](PHASE2_MANUAL_CHECKS.md). The next slice is **T9**
+(Custom dialogs and the crop selector). Report: [PHASE2_REPORT.md](PHASE2_REPORT.md). Stop for a full report after T5 and
 after T11. Nothing after Phase 2 in SPEC.md may be started.
 
 ## What is done and committed
@@ -41,7 +42,8 @@ The repo is local only: there is no remote, so never push. The branch is `main`.
 | 43d90a0 | Phase 1 fix: TIFF outputs from orientation-7 sources carried an ImageMagick page offset as XPosition/YPosition (0.56 in). `Prepare` now resets the page after auto-orienting; `PageOffsetTests` reads PNG oFFs/vpAg and TIFF positions independently for all 8 orientations |
 | ba0c63a | Phase 2 T6: `CombineTool` (one image decoded at a time with every Phase 1 safeguard; image-size or A4/Letter pages turning per image, 10 mm margin, never past 300 dpi; delete-on-close temp PDF inside the sandbox; caps 512 MB embedded, 2,000 pages, 500 inputs); shared `ImageConverter.Decode`/`ToPdfPages`; R2 measured; packages rebuilt with the page-offset fix |
 | 92d2d01 | Combine leaves out damaged images and reports them (owner decision): `InputFailure` in the outcome and the worker result, checked by `WorkerResult.ToOutcome` on the app side |
-| (T7 commit) | Phase 2 T7: `ToolBatchPipeline` (per-file tools in parallel with suffix names, skips discard the temp output; Combine as one job in natural order, one PDF carried by the first included input, left-out images reported, "needs two images" skip); `FileResult.ToolSkip`; `Created` = results that carry an output; end-to-end tests with real files, sandbox and Recycle Bin |
+| 6dc46a8 | Phase 2 T7: `ToolBatchPipeline` (per-file tools in parallel with suffix names, skips discard the temp output; Combine as one job in natural order, one PDF carried by the first included input, left-out images reported, "needs two images" skip); `FileResult.ToolSkip`; `Created` = results that carry an output; end-to-end tests with real files, sandbox and Recycle Bin |
+| (T8 commit) | Phase 2 T8: two wheel keys and switching (`InteractionController`), chords never a tap (`TapDetector`), `ToolWheelSession` + `ToolDefaults`, File tools wheel with preset ring (`WheelWindow`/`WheelController`), `ConversionService.StartTool`, tool notifications, Settings additions; UI tests; PHASE2_MANUAL_CHECKS.md |
 
 What exists:
 
@@ -204,10 +206,11 @@ and it only runs on a PC that has the local files.
 
 ## Next steps
 
-1. **Phase 2, slice T8** (PHASE2_PLAN.md section 10): the File tools wheel (Ctrl by default, Shift
-   if Conversions is Ctrl), switching wheels by tapping the other key, the preset ring, Settings
-   additions; wire `ToolBatchPipeline` into `ConversionService` and the notification (tool skips,
-   Combine counts as one output). Then the first manual check list for the owner.
+1. **The owner runs [PHASE2_MANUAL_CHECKS.md](PHASE2_MANUAL_CHECKS.md)** with fresh packages
+   (sections W, K, D). Fix what it turns up first.
+2. **Phase 2, slice T9** (PHASE2_PLAN.md section 10): "Custom…" on the preset ring and its dialogs
+   (resize size, compress target, combine order) and the visual crop selector (raw-pixel preview
+   from the worker; the app never decodes images).
    - Measure R2 again on a PC with more free disk: 597 MB embedded was the largest job verified.
    - Check in a later slice (unverified): auto-orienting orientation 7 leaves an ImageMagick page
      offset (it broke Crop until reset). Phase 1 outputs may carry that offset in PNG/TIFF headers.

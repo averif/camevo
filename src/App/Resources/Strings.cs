@@ -16,6 +16,30 @@ public static class Strings
 
     public static string WheelName => Get("WheelName");
 
+    public static string ToolsWheelName => Get("ToolsWheelName");
+
+    public static string WheelPresetItemName => Get("WheelPresetItemName");
+
+    public static string WheelWorking => Get("WheelWorking");
+
+    public static string NotifyToolDoneOne => Get("NotifyToolDoneOne");
+
+    public static string NotifyToolDoneMany => Get("NotifyToolDoneMany");
+
+    public static string NotifyCombined => Get("NotifyCombined");
+
+    public static string NotifyNothingChanged => Get("NotifyNothingChanged");
+
+    public static string SettingsToolsGroup => Get("SettingsToolsGroup");
+
+    public static string SettingsToolsKey => Get("SettingsToolsKey");
+
+    public static string SettingsCompressDefault => Get("SettingsCompressDefault");
+
+    public static string SettingsCombinePage => Get("SettingsCombinePage");
+
+    public static string SettingsKeysClash => Get("SettingsKeysClash");
+
     public static string WheelLoading => Get("WheelLoading");
 
     public static string WheelConverting => Get("WheelConverting");

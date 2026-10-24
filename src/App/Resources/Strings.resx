@@ -23,7 +23,7 @@
   <data name="TrayUndo" xml:space="preserve"><value>Undo last conversion</value></data>
   <data name="TrayCancel" xml:space="preserve"><value>Cancel conversion</value></data>
   <data name="TrayQuit" xml:space="preserve"><value>Quit</value></data>
-  <data name="TrayTooltip" xml:space="preserve"><value>WheelConvt: drag a file and tap {0}</value></data>
+  <data name="TrayTooltip" xml:space="preserve"><value>WheelConvt: drag a file, tap {0} to convert or {1} for tools</value></data>
 
   <!-- Notifications -->
   <data name="NotifyConverting" xml:space="preserve"><value>Converting {0} of {1}…</value></data>
@@ -42,7 +42,7 @@
 
   <!-- Settings -->
   <data name="SettingsTitle" xml:space="preserve"><value>WheelConvt settings</value></data>
-  <data name="SettingsWheelKey" xml:space="preserve"><value>Wheel key (tap while dragging)</value></data>
+  <data name="SettingsWheelKey" xml:space="preserve"><value>Conversions key (tap while dragging)</value></data>
   <data name="SettingsKeyShift" xml:space="preserve"><value>Shift</value></data>
   <data name="SettingsKeyCtrl" xml:space="preserve"><value>Ctrl</value></data>
   <data name="SettingsOutput" xml:space="preserve"><value>Save converted files</value></data>
@@ -80,12 +80,25 @@
   <!-- Help -->
   <data name="HelpTitle" xml:space="preserve"><value>How to use WheelConvt</value></data>
   <data name="HelpText" xml:space="preserve"><value>1. Start dragging one or more images (from File Explorer, the desktop, or a browser's downloads list).
-2. While still holding the mouse button, tap {0} (press and release it quickly).
-3. Drop the files on a format in the wheel, or use the arrow keys and press Enter. Esc closes the wheel.
+2. While still holding the mouse button, tap {0} (press and release it quickly) for conversions, or {1} for file tools (compress, resize, crop, rotate, strip metadata, combine into a PDF). Tap the other key to switch wheels.
+3. Drop the files on a format or tool in the wheel, or use the arrow keys and press Enter. On the file tools wheel, a tool shows its choices on an outer ring: drop on one, or use the Up arrow to reach them. Esc closes the wheel.
 
 New files are saved next to the originals (or in the folder chosen in Settings). Originals are never changed. Use Undo in the notification or the tray menu to move new files to the Recycle Bin.
 
 Limitations: dragging from apps that run as administrator doesn't open the wheel. Pictures dragged straight from web pages and email attachments must be saved first.
 
 Privacy: WheelConvt works completely offline. Images are converted in an isolated, locked-down process that can't use the network or read your other files.</value></data>
+  <!-- Phase 2: File tools wheel -->
+  <data name="ToolsWheelName" xml:space="preserve"><value>File tools wheel</value></data>
+  <data name="WheelPresetItemName" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="WheelWorking" xml:space="preserve"><value>Working…</value></data>
+  <data name="NotifyToolDoneOne" xml:space="preserve"><value>{0}: done.</value></data>
+  <data name="NotifyToolDoneMany" xml:space="preserve"><value>{0}: {1} files done.</value></data>
+  <data name="NotifyCombined" xml:space="preserve"><value>Combined {0} images into a PDF.</value></data>
+  <data name="NotifyNothingChanged" xml:space="preserve"><value>Nothing was changed.</value></data>
+  <data name="SettingsToolsGroup" xml:space="preserve"><value>File tools</value></data>
+  <data name="SettingsToolsKey" xml:space="preserve"><value>File tools key (tap while dragging)</value></data>
+  <data name="SettingsCompressDefault" xml:space="preserve"><value>Compress, when dropped on the tool itself</value></data>
+  <data name="SettingsCombinePage" xml:space="preserve"><value>Combine to PDF, pages when dropped on the tool itself</value></data>
+  <data name="SettingsKeysClash" xml:space="preserve"><value>The two wheels need different keys.</value></data>
 </root>

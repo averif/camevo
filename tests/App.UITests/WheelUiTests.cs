@@ -66,6 +66,8 @@ internal sealed class Host : IDisposable
         {
             VirtualKeyShort.RIGHT => "KeyRight",
             VirtualKeyShort.LEFT => "KeyLeft",
+            VirtualKeyShort.UP => "KeyUp",
+            VirtualKeyShort.DOWN => "KeyDown",
             VirtualKeyShort.RETURN => "KeyEnter",
             VirtualKeyShort.ESCAPE => "KeyEsc",
             _ => throw new ArgumentOutOfRangeException(nameof(key)),
@@ -235,7 +237,7 @@ public class SettingsAndNotificationUiTests
 
         jpeg.Text = "75";
         Host.Find(settings, cf => cf.ByAutomationId("SaveSettings"), "Save").AsButton().Invoke();
-        Assert.Equal("SAVED jpeg=75 key=Shift", host.WaitForStatus(s => s.StartsWith("SAVED", StringComparison.Ordinal), "saved"));
+        Assert.Equal("SAVED jpeg=75 key=Shift tools=Ctrl compress=Smaller combine=ImageSize", host.WaitForStatus(s => s.StartsWith("SAVED", StringComparison.Ordinal), "saved"));
     }
 
     [Fact]

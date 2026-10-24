@@ -1,0 +1,53 @@
+# Phase 2 — manual checks after slice T8 (File tools wheel)
+
+The File tools wheel is now in the app. Custom dialogs and the crop selector come in T9, and the
+selection hotkey in T10. Use the packages from `./scripts/publish.ps1` (rebuilt after T8), on your PC
+first.
+
+**Before you start:**
+
+- Quit any running WheelConvt (tray icon → Quit).
+- Run the new `artifacts\publish\win-x64\WheelConvt.exe`.
+- Use copies of real photos, not your only originals.
+- If something looks wrong, send the lines from `%LOCALAPPDATA%\WheelConvt\logs\wheelconvt.log`.
+  They hold counts and codes only, no file names.
+
+## W. File tools wheel
+
+| # | Do | Expect |
+|---|---|---|
+| W1 | Drag one JPG from Explorer, tap **Ctrl** | The File tools wheel: Compress, Resize, Crop, Rotate / Flip, Strip metadata (no Combine for one file). Centre: "1 file" |
+| W2 | Hover each tool | It highlights; an outer ring shows its choices (e.g. Resize: 50%, 25%, 3840 px…); the centre shows the tool's name |
+| W3 | Move from a tool **outwards** onto one of its choices | The tool stays highlighted while you cross the small gap; the choice highlights; the centre shows it |
+| W4 | Drop on **Rotate / Flip → 90° right** | A notification "Rotate / Flip: done."; `name (rotated).jpg` next to the original, turned right; the original unchanged |
+| W5 | Drop on **Compress** itself (not a choice) | "Compress: done." and `name (compressed).jpg`, or, if it couldn't be made smaller, "1 skipped: Already as small as possible" and **no** new file |
+| W6 | Select 3 images, tap Ctrl, drop on **Combine to PDF** | One PDF named after the first image in name order, e.g. `IMG_0001 (combined).pdf`; "Combined 3 images into a PDF." |
+| W7 | Do W6 with one broken image among them (rename a .txt to .jpg) | The PDF has the good images; the notification says "1 failed: This file looks damaged…" |
+| W8 | After W4 or W6, click **Undo** (or tray → Undo last conversion) | Only the new file goes to the Recycle Bin; the originals stay |
+| W9 | Keyboard: drag, tap Ctrl, press **→** until Resize, **↑** into its ring, **→** to another size, **Enter** | That size is used (`name (1280 px).jpg` etc.); release the mouse afterwards. **↓** goes back from the ring to the tool |
+| W10 | Drag, tap Ctrl, press **Esc** | Wheel closes; Explorer cancels the drag; nothing is created |
+| W11 | Drag an SVG, tap Ctrl | Only Resize, Crop, Rotate / Flip |
+
+## K. Two keys, and Ctrl during a drag (plan section 7, C1–C7)
+
+| # | Do | Expect / note what you see |
+|---|---|---|
+| K1 | Drag, tap **Shift**, then tap **Ctrl**, then Shift again | The wheel switches each time, in place, with the same files |
+| K2 | **Explorer's cursor while you tap Ctrl** over a folder, then over the wheel | Tell me what the cursor shows (it may flash "+ Copy to" while Ctrl is down). Over the wheel it shows Copy |
+| K3 | Drag normally and release on a folder **without** tapping anything | Explorer moves/copies exactly as without the app |
+| K4 | Hold **Ctrl** for the whole drag and drop on a folder | Explorer copies (its normal Ctrl behaviour); no wheel opens |
+| K5 | Press Ctrl **before** starting the drag (Ctrl+click), then drag | No wheel (a key held before the drag never counts); Explorer may toggle the selection as usual |
+| K6 | Hold Shift and tap Ctrl during a drag (Ctrl+Shift = Explorer's "create shortcut") | No wheel opens |
+| K7 | Settings → File tools key **Shift** while Conversions is Shift, Save | Refused: "The two wheels need different keys." |
+| K8 | Settings: set Conversions **Ctrl** and File tools **Shift**, Save | Tapping Ctrl opens Conversions, Shift opens File tools; the tray tooltip names both |
+| K9 | Settings → Compress default **Smallest**, then drop on Compress itself | A smaller result than with Smaller |
+
+## D. Displays and accessibility
+
+| # | Do | Expect |
+|---|---|---|
+| D1 | Open the File tools wheel near each screen edge and corner | The whole wheel, including the outer ring, stays on screen |
+| D2 | Second monitor; 100% + 150% scaling | Both rings sized and placed correctly; hovering a choice hits what you see |
+| D3 | High contrast on | Both rings readable with outlines |
+| D4 | Narrator on, File tools wheel, arrows | Narrator reads tool names, and "Resize: 50%" style names in the ring |
+| D5 | Long names ("Strip metadata", "Combine to PDF", "Flip horizontal") | Fit inside their segments (may wrap to two lines) |

@@ -10,6 +10,7 @@ using WheelConvt.App.Wheel;
 using WheelConvt.Core.Conversion;
 using WheelConvt.Core.Interaction;
 using WheelConvt.Core.Settings;
+using WheelConvt.Core.Tools;
 using WheelConvt.Core.Wheel;
 using WheelConvt.Native.Files;
 using WheelConvt.Native.Interaction;
@@ -34,6 +35,7 @@ internal sealed class AppHost : IDisposable
     private readonly CancellationTokenSource _cts = new();
     private readonly object _gate = new();
     private readonly CapabilityMatrix _matrix = DeclaredImageConverter.Matrix();
+    private readonly ToolCatalog _toolCatalog = Engines.Images.ImageToolDeclarations.Catalog();
     private readonly IScreen _screen = new Screen();
     private AppSettings _settings;
     private InteractionController? _controller;
@@ -61,17 +63,17 @@ internal sealed class AppHost : IDisposable
     public void Start()
     {
         _pool = new SandboxedWorkerPool(new WorkerPoolOptions { WorkerPath = Path.Combine(AppContext.BaseDirectory, "WheelConvt.Worker.exe") });
-        _conversions = new ConversionService(() => _settings, _pool, new SafeOutputFileFactory(), _matrix, new RecycleBin(), _log, Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
+        _conversions = new ConversionService(() => _settings, _pool, _pool, new SafeOutputFileFactory(), _matrix, _toolCatalog, new RecycleBin(), _log, Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
 
         _wheelWindow = new WheelWindow();
-        _wheel = new WheelController(_wheelWindow, _matrix, _screen, _log, (item, files) => _ = _conversions.Start(item, files), OnWheelClosed);
+        _wheel = new WheelController(_wheelWindow, _matrix, _toolCatalog, _screen, _log, (item, files) => _ = _conversions.Start(item, files), (choice, files) => _ = _conversions.StartTool(choice, files), OnWheelClosed);
         _dropTarget = new OleDropTarget(_wheel, _wheelWindow.Handle);
         _dropTarget.SinkFailed += (_, ex) => _log.Error("drop sink: " + AppLog.Describe(ex));
         _wheel.DropTarget = _dropTarget;
         DropTargetRegistration.Register(_wheelWindow.Handle, _dropTarget);
 
         var (dx, dy) = _screen.DragThreshold;
-        _controller = new InteractionController(dx, dy, _settings.WheelKey, MaxTap);
+        _controller = new InteractionController(dx, dy, _settings.WheelKey, _settings.ToolsWheelKey, MaxTap);
         _hook = new LowLevelInputHook(_input.Writer);
         _pump = Task.Run(() => PumpAsync(_cts.Token));
 
@@ -79,7 +81,9 @@ internal sealed class AppHost : IDisposable
         _log.Info("ready");
     }
 
-    private string Tooltip() => Strings.Format(Strings.TrayTooltip, _settings.WheelKey == ModifierKey.Ctrl ? Strings.SettingsKeyCtrl : Strings.SettingsKeyShift);
+    private string Tooltip() => Strings.Format(Strings.TrayTooltip, KeyName(_settings.WheelKey), KeyName(_settings.ToolsWheelKey));
+
+    private static string KeyName(ModifierKey key) => key == ModifierKey.Ctrl ? Strings.SettingsKeyCtrl : Strings.SettingsKeyShift;
 
     private async Task PumpAsync(CancellationToken ct)
     {
@@ -110,7 +114,10 @@ internal sealed class AppHost : IDisposable
         switch (o.Action)
         {
             case ControllerAction.OpenWheel:
-                _wheel!.Open(new PixelPoint(o.X, o.Y), o.TriggerTimestamp);
+                _wheel!.Open(new PixelPoint(o.X, o.Y), o.TriggerTimestamp, o.Wheel);
+                break;
+            case ControllerAction.SwitchWheel:
+                _wheel!.Switch(o.Wheel);
                 break;
             case ControllerAction.DragEnded:
                 _wheel!.DragEnded();
@@ -119,7 +126,7 @@ internal sealed class AppHost : IDisposable
                 _wheel!.Cancel();
                 break;
             case ControllerAction.Navigate:
-                _wheel!.Navigate(o.Step);
+                _wheel!.Navigate(o.Step, o.Vertical);
                 break;
             case ControllerAction.Apply:
                 _wheel!.ApplyHighlighted();
@@ -149,6 +156,7 @@ internal sealed class AppHost : IDisposable
         lock (_gate)
         {
             _controller!.Key = updated.WheelKey;
+            _controller.ToolsKey = updated.ToolsWheelKey;
         }
 
         try
@@ -165,7 +173,7 @@ internal sealed class AppHost : IDisposable
     }
 
     private void ShowHelp() =>
-        MessageBox.Show(Strings.Format(Strings.HelpText, _settings.WheelKey == ModifierKey.Ctrl ? Strings.SettingsKeyCtrl : Strings.SettingsKeyShift), Strings.HelpTitle);
+        MessageBox.Show(Strings.Format(Strings.HelpText, KeyName(_settings.WheelKey), KeyName(_settings.ToolsWheelKey)), Strings.HelpTitle);
 
     /// <summary>Safe from any thread and more than once (exit and crash paths).</summary>
     public void Dispose()

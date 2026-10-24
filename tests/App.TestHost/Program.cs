@@ -12,6 +12,7 @@ using WheelConvt.Core.Formats;
 using WheelConvt.Core.Interaction;
 using WheelConvt.Core.Pipeline;
 using WheelConvt.Core.Settings;
+using WheelConvt.Core.Tools;
 using WheelConvt.Core.Wheel;
 using WheelConvt.Native.Interaction;
 
@@ -19,10 +20,13 @@ namespace WheelConvt.App.TestHost;
 
 /// <summary>
 /// Usage:
-///   wheel png | jpg,png | none | folder | gif     show the wheel for that selection
+///   wheel png | jpg,png | none | folder | gif     show the Conversions wheel for that selection
+///   tools png | jpg,png | svg | ...                show the File tools wheel for that selection
+///   switch png                                     Conversions wheel with "SwitchTools"/"SwitchConversions" buttons
 ///   settings                                       show the settings window (defaults)
 ///   notify                                         show a batch summary notification
-///   convert &lt;input.png&gt; &lt;logdir&gt;                    real ConversionService batch to JPG on "Start"; "TrayUndo" = tray item
+///   convert &lt;input.png&gt; &lt;logdir&gt;                    real ConversionService batch to JPG on "Start"; "Tool" = Rotate 90°
+///                                                  right through the real tool pipeline; "TrayUndo" = tray item
 /// Results go to the "Status" window (AutomationId "Status") and stdout.
 /// </summary>
 internal static class Program
@@ -40,7 +44,7 @@ internal static class Program
         var keys = Channel.CreateUnbounded<InputEvent>();
         var panel = new StackPanel();
         panel.Children.Add(status);
-        foreach (var (id, vk) in new[] { ("KeyRight", 0x27), ("KeyLeft", 0x25), ("KeyEnter", 0x0D), ("KeyEsc", 0x1B) })
+        foreach (var (id, vk) in new[] { ("KeyRight", 0x27), ("KeyLeft", 0x25), ("KeyUp", 0x26), ("KeyDown", 0x28), ("KeyEnter", 0x0D), ("KeyEsc", 0x1B) })
         {
             var b = new Button { Content = id, Margin = new Thickness(2) };
             AutomationProperties.SetAutomationId(b, id);
@@ -48,7 +52,7 @@ internal static class Program
             panel.Children.Add(b);
         }
 
-        var statusWindow = new Window { Title = "WheelConvt test host", Width = 360, Height = 260, Content = panel, Left = 20, Top = 20, WindowStartupLocation = WindowStartupLocation.Manual };
+        var statusWindow = new Window { Title = "WheelConvt test host", Width = 360, Height = 420, Content = new ScrollViewer { Content = panel }, Left = 20, Top = 20, WindowStartupLocation = WindowStartupLocation.Manual };
         AutomationProperties.SetAutomationId(statusWindow, "TestHostStatus");
 
         void Report(string text)
@@ -65,12 +69,18 @@ internal static class Program
             switch (args.FirstOrDefault())
             {
                 case "wheel":
-                    ShowWheel(args.ElementAtOrDefault(1) ?? "png", Report, app.Dispatcher, keys.Reader);
+                    ShowWheel(args.ElementAtOrDefault(1) ?? "png", Report, app.Dispatcher, keys.Reader, WheelKind.Conversions, panel);
+                    break;
+                case "tools":
+                    ShowWheel(args.ElementAtOrDefault(1) ?? "png", Report, app.Dispatcher, keys.Reader, WheelKind.Tools, panel);
+                    break;
+                case "switch":
+                    ShowWheel(args.ElementAtOrDefault(1) ?? "png", Report, app.Dispatcher, keys.Reader, WheelKind.Conversions, panel, withSwitch: true);
                     break;
                 case "settings":
                     var settings = new SettingsWindow(AppSettings.Default);
                     var ok = settings.ShowDialog() == true;
-                    Report(ok ? $"SAVED jpeg={settings.Result!.Conversion.JpegQuality} key={settings.Result.WheelKey}" : "CANCELLED");
+                    Report(ok ? $"SAVED jpeg={settings.Result!.Conversion.JpegQuality} key={settings.Result.WheelKey} tools={settings.Result.ToolsWheelKey} compress={settings.Result.CompressDefault} combine={settings.Result.CombinePageSize}" : "CANCELLED");
                     break;
                 case "convert":
                     // Starts on request, so the test has seen READY first.
@@ -79,6 +89,11 @@ internal static class Program
                     var service = ConversionServiceFor(args[2]);
                     start.Click += (_, _) => _ = Convert(service, args[1], Report);
                     panel.Children.Add(start);
+
+                    var tool = new Button { Content = "Tool", Margin = new Thickness(2) };
+                    AutomationProperties.SetAutomationId(tool, "Tool");
+                    tool.Click += (_, _) => _ = RunTool(service, args[1], Report);
+                    panel.Children.Add(tool);
 
                     // What the tray menu's "Undo last conversion" item does (the notification area itself
                     // can't be driven reliably by UI Automation): enabled state, then the same call.
@@ -110,21 +125,35 @@ internal static class Program
         return app.Run();
     }
 
-    private static void ShowWheel(string scenario, Action<string> report, System.Windows.Threading.Dispatcher ui, ChannelReader<InputEvent> keys)
+    private static void ShowWheel(string scenario, Action<string> report, System.Windows.Threading.Dispatcher ui, ChannelReader<InputEvent> keys, WheelKind kind, StackPanel panel, bool withSwitch = false)
     {
         var matrix = DeclaredImageConverter.Matrix();
         var window = new WheelWindow();
         var controller = new WheelController(
             window,
             matrix,
+            Engines.Images.ImageToolDeclarations.Catalog(),
             new HeldButtonScreen(new Screen()),
             new AppLog(Path.Combine(Path.GetTempPath(), "wcvt-testhost-logs")),
             (item, files) => report($"APPLY {item.Label} {item.FileIndexes.Count}"),
+            (choice, files) => report($"APPLY-TOOL {choice.Item.Tool} {choice.Preset?.Id ?? "default"} {choice.Item.FileIndexes.Count}"),
             () => report("CLOSED"));
 
         var screenCenter = new PixelPoint((int)(SystemParameters.PrimaryScreenWidth / 2), (int)(SystemParameters.PrimaryScreenHeight / 2));
-        controller.Open(screenCenter, System.Diagnostics.Stopwatch.GetTimestamp());
+        controller.Open(screenCenter, System.Diagnostics.Stopwatch.GetTimestamp(), kind);
         controller.ShowSelection(Selection(scenario));
+
+        if (withSwitch)
+        {
+            // What tapping the other wheel's key does (InteractionController emits SwitchWheel).
+            foreach (var (id, target) in new[] { ("SwitchTools", WheelKind.Tools), ("SwitchConversions", WheelKind.Conversions) })
+            {
+                var b = new Button { Content = id, Margin = new Thickness(2) };
+                AutomationProperties.SetAutomationId(b, id);
+                b.Click += (_, _) => controller.Switch(target);
+                panel.Children.Add(b);
+            }
+        }
 
         // Same path as the app after the OS hook: input events → shared wheel key mapping → controller.
         _ = Task.Run(async () =>
@@ -141,7 +170,7 @@ internal static class Program
                     switch (key.Action)
                     {
                         case ControllerAction.Navigate:
-                            controller.Navigate(key.Step);
+                            controller.Navigate(key.Step, InteractionController.IsVertical(e.VirtualKey));
                             break;
                         case ControllerAction.Apply:
                             controller.ApplyHighlighted();
@@ -161,8 +190,10 @@ internal static class Program
         new(
             () => AppSettings.Default,
             new CopyRunner(),
+            new CopyRunner(),
             new Native.Files.SafeOutputFileFactory(),
             DeclaredImageConverter.Matrix(),
+            Engines.Images.ImageToolDeclarations.Catalog(),
             new Native.Files.RecycleBin(),
             new AppLog(logDirectory),
             maxParallel: 2);
@@ -175,8 +206,28 @@ internal static class Program
         report($"CONVERTED {service.LastSummary?.Succeeded ?? -1}");
     }
 
-    private sealed class CopyRunner : IConversionRunner
+    /// <summary>Rotate 90° right on one PNG, through the production ConversionService and tool pipeline.</summary>
+    private static async Task RunTool(ConversionService service, string input, Action<string> report)
     {
+        var catalog = Engines.Images.ImageToolDeclarations.Catalog();
+        var decl = catalog.Find(ImageToolId.RotateFlip)!;
+        var item = new ToolWheelItem(ImageToolId.RotateFlip, [0], [], decl.Presets, decl.DefaultPresetId, decl.HasCustom);
+        await service.StartTool(new ToolChoice(item, null), [new SelectedFile(input, false, DetectionResult.Of(ImageFormat.Png))]);
+        report($"TOOLED {service.LastSummary?.Created.Count() ?? -1}");
+    }
+
+    private sealed class CopyRunner : IConversionRunner, IToolRunner
+    {
+        public async Task<ConversionOutcome> RunAsync(ToolJob job, IReadOnlyList<Stream> inputs, Stream output, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
+        {
+            foreach (var input in inputs)
+            {
+                await input.CopyToAsync(output, cancellationToken);
+            }
+
+            return ConversionOutcome.Plain;
+        }
+
         public async Task<ConversionOutcome> RunAsync(ConversionJob job, Stream input, Stream output, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
         {
             await input.CopyToAsync(output, cancellationToken);

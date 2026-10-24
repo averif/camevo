@@ -7,6 +7,7 @@ using WheelConvt.Core.Conversion;
 using WheelConvt.Core.Interaction;
 using WheelConvt.Core.Pipeline;
 using WheelConvt.Core.Settings;
+using WheelConvt.Core.Tools;
 
 namespace WheelConvt.App.Settings;
 
@@ -20,6 +21,18 @@ internal sealed partial class SettingsWindow : Window
     {
         InitializeComponent();
         _original = settings;
+
+        // Labels come from the tool labels in Core (same text as on the wheel), in enum order.
+        foreach (var level in Enum.GetValues<CompressLevel>())
+        {
+            CompressDefault.Items.Add(ToolLabels.For(CompressParameters.Level(level)));
+        }
+
+        foreach (var page in Enum.GetValues<PdfPageSize>())
+        {
+            CombinePage.Items.Add(ToolLabels.For(new CombineParameters(page)));
+        }
+
         Load(settings);
     }
 
@@ -29,6 +42,9 @@ internal sealed partial class SettingsWindow : Window
     {
         var c = s.Conversion;
         (s.WheelKey == ModifierKey.Ctrl ? KeyCtrl : KeyShift).IsChecked = true;
+        (s.ToolsWheelKey == ModifierKey.Ctrl ? ToolsKeyCtrl : ToolsKeyShift).IsChecked = true;
+        CompressDefault.SelectedIndex = (int)s.CompressDefault;
+        CombinePage.SelectedIndex = (int)s.CombinePageSize;
         (s.OutputLocation == OutputLocation.ChosenFolder ? InFolder : NextToOriginal).IsChecked = true;
         FolderBox.Text = s.OutputFolder ?? string.Empty;
         JpegQuality.Text = c.JpegQuality.ToString(CultureInfo.CurrentCulture);
@@ -98,6 +114,16 @@ internal sealed partial class SettingsWindow : Window
             errors.Add(FolderBox);
         }
 
+        var wheelKey = KeyCtrl.IsChecked == true ? ModifierKey.Ctrl : ModifierKey.Shift;
+        var toolsKey = ToolsKeyCtrl.IsChecked == true ? ModifierKey.Ctrl : ModifierKey.Shift;
+        if (errors.Count == 0 && wheelKey == toolsKey)
+        {
+            // Never two wheels on one key (Phase 2 plan, Q4): refuse rather than silently change it.
+            ValidationText.Text = Strings.SettingsKeysClash;
+            (toolsKey == ModifierKey.Ctrl ? ToolsKeyCtrl : ToolsKeyShift).Focus();
+            return;
+        }
+
         if (errors.Count > 0)
         {
             ValidationText.Text = Strings.SettingsInvalid;
@@ -107,7 +133,10 @@ internal sealed partial class SettingsWindow : Window
 
         Result = (_original with
         {
-            WheelKey = KeyCtrl.IsChecked == true ? ModifierKey.Ctrl : ModifierKey.Shift,
+            WheelKey = wheelKey,
+            ToolsWheelKey = toolsKey,
+            CompressDefault = (CompressLevel)Math.Max(0, CompressDefault.SelectedIndex),
+            CombinePageSize = (PdfPageSize)Math.Max(0, CombinePage.SelectedIndex),
             OutputLocation = useFolder ? OutputLocation.ChosenFolder : OutputLocation.NextToOriginal,
             OutputFolder = useFolder ? FolderBox.Text : _original.OutputFolder,
             StartWithWindows = StartWithWindows.IsChecked == true,

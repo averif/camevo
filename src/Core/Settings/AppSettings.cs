@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using WheelConvt.Core.Conversion;
 using WheelConvt.Core.Interaction;
 using WheelConvt.Core.Pipeline;
+using WheelConvt.Core.Tools;
 
 namespace WheelConvt.Core.Settings;
 
@@ -15,8 +16,18 @@ public sealed record AppSettings
 {
     public static AppSettings Default { get; } = new();
 
-    /// <summary>Shift (default) or Ctrl. Alt is excluded until it tests clean (decision log).</summary>
+    /// <summary>Conversions wheel: Shift (default) or Ctrl. Alt is excluded until it tests clean (decision log).</summary>
     public ModifierKey WheelKey { get; init; } = ModifierKey.Shift;
+
+    /// <summary>File tools wheel: Ctrl by default, and Shift if the Conversions key is Ctrl; never the
+    /// same as <see cref="WheelKey"/> (Phase 2 plan section 8, Q4).</summary>
+    public ModifierKey ToolsWheelKey { get; init; } = ModifierKey.Ctrl;
+
+    /// <summary>Used when a file is dropped on Compress itself rather than on one of its presets.</summary>
+    public CompressLevel CompressDefault { get; init; } = CompressLevel.Smaller;
+
+    /// <summary>Used when files are dropped on Combine itself rather than on one of its presets.</summary>
+    public PdfPageSize CombinePageSize { get; init; } = PdfPageSize.ImageSize;
 
     public OutputLocation OutputLocation { get; init; } = OutputLocation.NextToOriginal;
 
@@ -36,9 +47,16 @@ public sealed record AppSettings
         var location = OutputLocation == OutputLocation.ChosenFolder && string.IsNullOrWhiteSpace(OutputFolder)
             ? OutputLocation.NextToOriginal
             : OutputLocation;
+        var wheelKey = WheelKey is ModifierKey.Shift or ModifierKey.Ctrl ? WheelKey : ModifierKey.Shift;
+        var toolsKey = ToolsWheelKey is ModifierKey.Shift or ModifierKey.Ctrl && ToolsWheelKey != wheelKey
+            ? ToolsWheelKey
+            : wheelKey == ModifierKey.Ctrl ? ModifierKey.Shift : ModifierKey.Ctrl;
         return this with
         {
-            WheelKey = WheelKey is ModifierKey.Shift or ModifierKey.Ctrl ? WheelKey : ModifierKey.Shift,
+            WheelKey = wheelKey,
+            ToolsWheelKey = toolsKey,
+            CompressDefault = Enum.IsDefined(CompressDefault) ? CompressDefault : CompressLevel.Smaller,
+            CombinePageSize = Enum.IsDefined(CombinePageSize) ? CombinePageSize : PdfPageSize.ImageSize,
             OutputLocation = Enum.IsDefined(location) ? location : OutputLocation.NextToOriginal,
             OutputFolder = string.IsNullOrWhiteSpace(OutputFolder) ? null : OutputFolder,
             Conversion = c with

@@ -29,17 +29,32 @@ public enum ControllerAction
 
     /// <summary>Enter while the wheel is open: convert to the highlighted item.</summary>
     Apply,
+
+    /// <summary>The other wheel's key was tapped while a wheel is open: show that wheel instead.</summary>
+    SwitchWheel,
 }
 
-public readonly record struct ControllerOutput(ControllerAction Action, int X, int Y, long TriggerTimestamp, int Step = 0)
+/// <summary>Which wheel a key opens (SPEC 2.1: Conversions, File tools; File actions is a later phase).</summary>
+public enum WheelKind
+{
+    Conversions,
+    Tools,
+}
+
+/// <summary>One decision of the controller. <see cref="Wheel"/> is the wheel to open or switch to, or
+/// the open one. <see cref="Vertical"/> is true for Up/Down (the File tools wheel uses them to move
+/// into and out of the preset ring; the Conversions wheel treats them like Left/Right).</summary>
+public readonly record struct ControllerOutput(ControllerAction Action, int X, int Y, long TriggerTimestamp, int Step = 0, WheelKind Wheel = WheelKind.Conversions, bool Vertical = false)
 {
     public static readonly ControllerOutput Nothing = new(ControllerAction.None, 0, 0, 0);
 }
 
 /// <summary>
 /// Pure state machine: drag detection + modifier tap → "open the wheel here", then keyboard control of
-/// the open wheel (arrows choose, Enter applies, Esc cancels). Runs off the hook thread (events are
-/// queued), never touches Win32 or UI.
+/// the open wheel (arrows choose, Enter applies, Esc cancels). Two wheels: the Conversions key
+/// (<see cref="Key"/>) and the File tools key (<see cref="ToolsKey"/>, optional); tapping the other
+/// wheel's key while one is open switches wheels. Runs off the hook thread (events are queued), never
+/// touches Win32 or UI.
 /// </summary>
 public sealed class InteractionController
 {
@@ -53,24 +68,49 @@ public sealed class InteractionController
     private readonly DragDetector _drag;
     private readonly TimeSpan _maxTap;
     private TapDetector _tap;
+    private TapDetector? _toolsTap;
     private int _lastX;
     private int _lastY;
 
     public InteractionController(int dragThresholdX, int dragThresholdY, ModifierKey key, TimeSpan maxTap)
+        : this(dragThresholdX, dragThresholdY, key, null, maxTap)
+    {
+    }
+
+    public InteractionController(int dragThresholdX, int dragThresholdY, ModifierKey key, ModifierKey? toolsKey, TimeSpan maxTap)
     {
         _drag = new DragDetector(dragThresholdX, dragThresholdY);
         _maxTap = maxTap;
         _tap = new TapDetector(key, maxTap);
+        ToolsKey = toolsKey;
     }
 
     public bool WheelOpen { get; private set; }
+
+    /// <summary>The wheel that is open (meaningful while <see cref="WheelOpen"/>).</summary>
+    public WheelKind OpenWheelKind { get; private set; }
+
+    /// <summary>The File tools key, or null for no File tools wheel. Never the same as <see cref="Key"/>
+    /// (Settings refuse that; a clash here turns the tools key off rather than guess).</summary>
+    public ModifierKey? ToolsKey
+    {
+        get => _toolsTap?.Key;
+        set => _toolsTap = value is { } k && k != Key ? new TapDetector(k, _maxTap) : null;
+    }
 
     public DragPhase DragPhase => _drag.Phase;
 
     public ModifierKey Key
     {
         get => _tap.Key;
-        set => _tap = new TapDetector(value, _maxTap);
+        set
+        {
+            _tap = new TapDetector(value, _maxTap);
+            if (_toolsTap?.Key == value)
+            {
+                _toolsTap = null; // never two wheels on one key; the caller sets ToolsKey next
+            }
+        }
     }
 
     public ControllerOutput Handle(InputEvent e)
@@ -89,6 +129,7 @@ public sealed class InteractionController
                 {
                     // A modifier already held when the drag started must never count as a tap.
                     _tap.Reset();
+                    _toolsTap?.Reset();
                 }
 
                 return ControllerOutput.Nothing;
@@ -136,18 +177,36 @@ public sealed class InteractionController
                 WheelOpen = false;
             }
 
-            return new ControllerOutput(key.Action, _lastX, _lastY, e.Timestamp, key.Step);
+            return new ControllerOutput(key.Action, _lastX, _lastY, e.Timestamp, key.Step, OpenWheelKind, IsVertical(e.VirtualKey));
         }
 
         var ms = e.Timestamp * 1000 / Stopwatch.Frequency;
-        if (_tap.OnKey(e.VirtualKey, isUp, ms) && !WheelOpen)
+        var conversions = _tap.OnKey(e.VirtualKey, isUp, ms);
+        var tools = _toolsTap?.OnKey(e.VirtualKey, isUp, ms) ?? false;
+        WheelKind? tapped = conversions ? WheelKind.Conversions : tools ? WheelKind.Tools : null;
+        if (tapped is not { } kind)
         {
-            WheelOpen = true;
-            return new ControllerOutput(ControllerAction.OpenWheel, _lastX, _lastY, e.Timestamp);
+            return ControllerOutput.Nothing;
         }
 
-        return ControllerOutput.Nothing;
+        if (!WheelOpen)
+        {
+            WheelOpen = true;
+            OpenWheelKind = kind;
+            return new ControllerOutput(ControllerAction.OpenWheel, _lastX, _lastY, e.Timestamp, Wheel: kind);
+        }
+
+        if (kind != OpenWheelKind)
+        {
+            OpenWheelKind = kind;
+            return new ControllerOutput(ControllerAction.SwitchWheel, _lastX, _lastY, e.Timestamp, Wheel: kind);
+        }
+
+        return ControllerOutput.Nothing; // the open wheel's own key: nothing to do
     }
+
+    /// <summary>Up and Down (the File tools wheel moves into and out of the preset ring with them).</summary>
+    public static bool IsVertical(int virtualKey) => virtualKey is VkUp or VkDown;
 
     private ControllerOutput Ended(DragTransition t, long timestamp) =>
         t == DragTransition.Ended

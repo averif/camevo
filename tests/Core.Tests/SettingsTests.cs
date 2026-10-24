@@ -46,6 +46,9 @@ public sealed class SettingsTests : IDisposable
         var custom = AppSettings.Default with
         {
             WheelKey = ModifierKey.Ctrl,
+            ToolsWheelKey = ModifierKey.Shift, // Phase 2: the two wheel keys always differ
+            CompressDefault = WheelConvt.Core.Tools.CompressLevel.Smallest,
+            CombinePageSize = WheelConvt.Core.Tools.PdfPageSize.A4,
             OutputLocation = OutputLocation.ChosenFolder,
             OutputFolder = @"D:\Converted",
             Conversion = ConversionOptions.Default with { JpegQuality = 70, RemoveLocation = false, JpegBackground = new RgbColor(10, 20, 30) },
