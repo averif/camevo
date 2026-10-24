@@ -1,13 +1,16 @@
 using WheelConvt.Core.Conversion;
+using WheelConvt.Core.Tools;
 using WheelConvt.Core.Worker;
 using WheelConvt.Engines.Images;
+using WheelConvt.Engines.Images.Tools;
 
 namespace WheelConvt.Worker;
 
 /// <summary>
-/// Request loop: Request → input Data… → End, answered by Progress…, output Data…, then Result or
-/// Error. One request at a time; the process is reused until the app closes stdin or kills it.
-/// Never logs anything (stderr is not connected) and never sees a file name.
+/// Request loop: Request → input Data… → End (a conversion), or ToolRequest → for each input: Data… →
+/// End (a tool job), answered by Progress…, output Data…, then Result or Error. One request at a time;
+/// the process is reused until the app closes stdin or kills it. Never logs anything (stderr is not
+/// connected) and never sees a file name.
 /// </summary>
 internal static class Program
 {
@@ -37,6 +40,17 @@ internal static class Program
             if (frame is null)
             {
                 return 0; // app closed the pipe: clean shutdown
+            }
+
+            if (frame.Value.Type == FrameType.ToolRequest)
+            {
+                var exit = await RunToolAsync(frame.Value.Payload, stdin, stdout, writeLock).ConfigureAwait(false);
+                if (exit is { } code)
+                {
+                    return code;
+                }
+
+                continue;
             }
 
             if (frame.Value.Type != FrameType.Request)
@@ -83,6 +97,72 @@ internal static class Program
             {
                 GC.Collect();
             }
+        }
+    }
+
+    /// <summary>One tool job. Returns an exit code when the worker must stop, null to keep serving.</summary>
+    private static async Task<int?> RunToolAsync(byte[] payload, Stream stdin, Stream stdout, object writeLock)
+    {
+        WorkerToolRequest request;
+        try
+        {
+            request = Frames.ReadJson<WorkerToolRequest>(payload);
+        }
+        catch (WorkerProtocolException)
+        {
+            return ExitProtocolError; // can't know how many inputs follow, so can't stay in sync
+        }
+
+        if (request.Inputs is null || request.Inputs.Count is 0 or > WorkerLimits.MaxToolInputs || request.Parameters is null || request.Options is null)
+        {
+            // The inputs can't be skipped safely either: answer, then let the app start a fresh worker.
+            Send(stdout, writeLock, FrameType.Error, new WorkerError(request.Inputs?.Count > WorkerLimits.MaxToolInputs ? ConversionErrorCode.TooLarge : ConversionErrorCode.InvalidToolSettings));
+            return ExitProtocolError;
+        }
+
+        var inputs = new SequencedInputs(stdin, request.Inputs.Count, WorkerLimits.MaxToolInputBytes);
+        var output = new FrameOutputStream(stdout, writeLock);
+        var progress = new SyncProgress(stdout, writeLock);
+        try
+        {
+            if (!Enum.IsDefined(request.Parameters.Tool) || !ImageTools.Implemented.TryGetValue(request.Parameters.Tool, out var tool) || !request.Inputs.All(Enum.IsDefined))
+            {
+                throw new ConversionException(ConversionErrorCode.InvalidToolSettings);
+            }
+
+            var outcome = await tool.RunAsync(
+                new ToolRequest([.. inputs.Streams.Select((s, i) => new ToolInput(s, request.Inputs[i]))], request.Parameters, request.Options, output),
+                progress,
+                CancellationToken.None).ConfigureAwait(false);
+            await inputs.DrainAllAsync(CancellationToken.None).ConfigureAwait(false);
+            Send(stdout, writeLock, FrameType.Result, new WorkerResult(outcome.Notes, outcome.Skipped));
+            return null;
+        }
+        catch (ConversionException ex)
+        {
+            DebugReport(ex);
+            await inputs.DrainAllAsync(CancellationToken.None).ConfigureAwait(false);
+            Send(stdout, writeLock, FrameType.Error, new WorkerError(ex.Code));
+            return null;
+        }
+        catch (OutOfMemoryException)
+        {
+            Send(stdout, writeLock, FrameType.Error, new WorkerError(ConversionErrorCode.OutOfMemory));
+            return ExitAfterOutOfMemory;
+        }
+        catch (WorkerProtocolException)
+        {
+            return ExitProtocolError;
+        }
+        catch (Exception ex)
+        {
+            DebugReport(ex);
+            Send(stdout, writeLock, FrameType.Error, new WorkerError(ConversionErrorCode.Internal));
+            return ExitAfterInternalError;
+        }
+        finally
+        {
+            GC.Collect();
         }
     }
 

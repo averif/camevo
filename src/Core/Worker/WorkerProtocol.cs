@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using WheelConvt.Core.Conversion;
 using WheelConvt.Core.Formats;
+using WheelConvt.Core.Tools;
 
 namespace WheelConvt.Core.Worker;
 
@@ -25,13 +26,31 @@ public enum FrameType : byte
 
     /// <summary>Worker → app: failure, a <see cref="WorkerError"/> (JSON). Any output sent so far is discarded.</summary>
     Error = 6,
+
+    /// <summary>App → worker: a <see cref="WorkerToolRequest"/> (JSON). Followed, for each input in
+    /// order, by its Data frames and an End frame (Phase 2, protocol v2).</summary>
+    ToolRequest = 7,
 }
 
 public sealed record WorkerRequest(ImageFormat From, ImageFormat To, ConversionOptions Options);
 
 public sealed record WorkerProgress(ConversionStage Stage, double Fraction);
 
-public sealed record WorkerResult(IReadOnlyList<ConversionNote> Notes);
+/// <summary>A tool job: settings, one detected format per input (in order), options.</summary>
+public sealed record WorkerToolRequest(ToolParameters Parameters, IReadOnlyList<ImageFormat> Inputs, ConversionOptions Options);
+
+/// <summary>Success. <see cref="Skipped"/> is set when a tool wrote nothing (then no Data frames came).</summary>
+public sealed record WorkerResult(IReadOnlyList<ConversionNote> Notes, ToolSkip? Skipped = null);
+
+/// <summary>Limits on tool jobs, checked on both sides of the pipe.</summary>
+public static class WorkerLimits
+{
+    /// <summary>Most inputs in one job (Combine, PHASE2_PLAN.md section 6).</summary>
+    public const int MaxToolInputs = 500;
+
+    /// <summary>Most input bytes in one job, all inputs together.</summary>
+    public const long MaxToolInputBytes = 2L * 1024 * 1024 * 1024;
+}
 
 public sealed record WorkerError(ConversionErrorCode Code);
 
@@ -117,8 +136,9 @@ public static class Frames
         {
             return JsonSerializer.Deserialize<T>(payload, Json) ?? throw new WorkerProtocolException("Empty message.");
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
+            // NotSupportedException: e.g. tool parameters without (or with an unknown) type name.
             throw new WorkerProtocolException("Malformed message.");
         }
     }

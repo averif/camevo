@@ -50,6 +50,17 @@ public sealed record ToolInput(Stream Content, ImageFormat Format);
 /// <summary>A tool job. Combine has many inputs and one output; every other tool has one of each.</summary>
 public sealed record ToolRequest(IReadOnlyList<ToolInput> Inputs, ToolParameters Parameters, ConversionOptions Options, Stream Output);
 
+/// <summary>What a tool job needs besides the bytes: the settings, the detected format of each input
+/// (in order) and the conversion options. The tool is identified by the parameters' type.</summary>
+public sealed record ToolJob(ToolParameters Parameters, IReadOnlyList<ImageFormat> InputFormats, ConversionOptions Options);
+
+/// <summary>Runs one tool job somewhere safe: the production implementation sends it to a sandboxed
+/// worker process. Throws <see cref="ConversionException"/> for every expected failure.</summary>
+public interface IToolRunner
+{
+    Task<ConversionOutcome> RunAsync(ToolJob job, IReadOnlyList<Stream> inputs, Stream output, IProgress<ConversionProgress> progress, CancellationToken cancellationToken);
+}
+
 /// <summary>
 /// Every image tool implements this and declares itself as data. Like <see cref="IConverter"/>, it never
 /// touches file paths and throws <see cref="ConversionException"/> for every expected failure.

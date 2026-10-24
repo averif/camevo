@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using WheelConvt.Core.Conversion;
 
 namespace WheelConvt.Core.Tools;
@@ -13,13 +14,22 @@ public enum ToolParameterError
 }
 
 /// <summary>Parameters for one tool. Each tool has exactly one parameter type (a closed set), so a
-/// preset can't be applied to the wrong tool.</summary>
+/// preset can't be applied to the wrong tool. Sent to the worker as JSON with a type name; an unknown
+/// type name is refused when reading.</summary>
+[JsonPolymorphic]
+[JsonDerivedType(typeof(CompressParameters), "compress")]
+[JsonDerivedType(typeof(ResizeParameters), "resize")]
+[JsonDerivedType(typeof(CropParameters), "crop")]
+[JsonDerivedType(typeof(RotateFlipParameters), "rotate-flip")]
+[JsonDerivedType(typeof(StripMetadataParameters), "strip-metadata")]
+[JsonDerivedType(typeof(CombineParameters), "combine")]
 public abstract record ToolParameters
 {
     private protected ToolParameters()
     {
     }
 
+    [JsonIgnore]
     public abstract ImageToolId Tool { get; }
 
     /// <summary>Static bounds only. Bounds that depend on the decoded image (crop inside the image,
@@ -155,6 +165,7 @@ public sealed record RotateFlipParameters(RotateFlip Transform) : ToolParameters
 {
     public override ImageToolId Tool => ImageToolId.RotateFlip;
 
+    [JsonIgnore]
     public bool IsFlip => Transform is RotateFlip.FlipHorizontal or RotateFlip.FlipVertical;
 
     public override ToolParameterError Validate() =>

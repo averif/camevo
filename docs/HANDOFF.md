@@ -9,9 +9,10 @@ and a wheel of target formats appears under the cursor. Drop on a format and the
 converted next to the originals. **Phase 0 (interaction spike) and Phase 1 (image converter) are
 complete**: verified by the owner on their PC and on a second machine, Undo (K1) closed, on .NET 10.
 **Phase 2 is in progress** (image tools, the File tools wheel, the selection hotkey), following
-[PHASE2_PLAN.md](PHASE2_PLAN.md), approved 2026-10-22. Slices **T1 (Core tool model), T2 (Rotate/Flip,
-Resize), T3 (Crop, Compress) and T4 (Strip metadata) are done**; the next slice is **T5** (worker
-protocol v2 for tool jobs), then **stop for the full report** the plan asks for after T5. Stop for a full report after T5 and
+[PHASE2_PLAN.md](PHASE2_PLAN.md), approved 2026-10-22. Slices **T1–T5 are done** (Core tool model; Rotate/Flip, Resize, Crop, Compress, Strip metadata in
+the engine; worker protocol v2, so all five run in the sandbox). The full report after T5 is
+[PHASE2_REPORT.md](PHASE2_REPORT.md). The next slice is **T6** (Combine images into one PDF). The
+tools are not yet reachable from the app (T7 pipeline, T8 wheel). Stop for a full report after T5 and
 after T11. Nothing after Phase 2 in SPEC.md may be started.
 
 ## What is done and committed
@@ -35,7 +36,8 @@ The repo is local only: there is no remote, so never push. The branch is `main`.
 | a34b361 | Phase 2 T1: `IImageTool`, `ToolDeclaration`, `ToolCatalog`, `ToolWheelModel`, tool parameters and validation, output naming with suffixes, natural order for Combine, the six declarations (`ImageToolDeclarations`), generated "File tools" section in CONVERSION_MATRIX.md, Phase 1 matrix snapshot test |
 | df25811 | Phase 2 T2: `ImageToolBase` (shared tool path reusing the Phase 1 engine steps), `RotateFlipTool`, `ResizeTool`; tool skip outcome, "saved as another format" note, `InvalidToolSettings` error; EXIF thumbnail removed and EXIF pixel size updated; JPEG re-encoded at source quality; reduced-scale JPEG decode; multi-page total pixel cap; independent TIFF tag reader for tests |
 | ecd0d37 | Phase 2 T3: `CropTool` (centred aspect or upright rectangle; already-that-shape skipped), `CompressTool` (per-format levels, target size via jpeg:extent or a 7-encode quality search, kept only if smaller); cross-tool tests (GPS in every format, thumbnail, hostile inputs, bombs) cover all four tools |
-| (T4 commit) | Phase 2 T4: `LosslessStrip` (Core: JPEG/PNG metadata removal without touching pixels; rotated JPEGs keep a minimal orientation-only EXIF; trailer after end-of-image dropped), `StripMetadataTool` (lossless for JPEG/PNG after a full validating decode, ImageMagick for the rest and for rotated PNGs; always removes location); fuzz tests |
+| c5a23a5 | Phase 2 T4: `LosslessStrip` (Core: JPEG/PNG metadata removal without touching pixels; rotated JPEGs keep a minimal orientation-only EXIF; trailer after end-of-image dropped), `StripMetadataTool` (lossless for JPEG/PNG after a full validating decode, ImageMagick for the rest and for rotated PNGs; always removes location); fuzz tests |
+| (T5 commit) | Phase 2 T5: protocol v2 (`ToolRequest` frame with typed parameters, inputs in order with a 2 GB total, skip in results), `IToolRunner` on the pool (500-input cap before any worker starts), worker `RunToolAsync`; sandbox tests: same results as in process, skips, sync after errors, hostile × every tool, offline × every tool. Report: PHASE2_REPORT.md |
 
 What exists:
 
@@ -198,9 +200,10 @@ and it only runs on a PC that has the local files.
 
 ## Next steps
 
-1. **Phase 2, slice T5** (PHASE2_PLAN.md section 10): worker protocol v2 for tool jobs (several
-   inputs for Combine, the skip outcome, re-validated parameters), hostile set × every tool through
-   the sandboxed worker, offline test for every tool. Then **stop for the full report after T5**.
+1. **Phase 2, slice T6** (PHASE2_PLAN.md section 10): Combine images into one PDF (natural order,
+   image-size / A4 / Letter pages, one image decoded at a time, PDF written to a temp file inside
+   the sandbox, memory measured for R2). The worker already accepts several inputs; Combine is
+   refused as invalid settings until then (`ImageTools.Implemented`).
    - Check in a later slice (unverified): auto-orienting orientation 7 leaves an ImageMagick page
      offset (it broke Crop until reset). Phase 1 outputs may carry that offset in PNG/TIFF headers.
    - Plan deviations in T3: no PNG "adaptive filter" setting (the installed Magick.NET has no such

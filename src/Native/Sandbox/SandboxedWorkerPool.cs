@@ -1,4 +1,5 @@
 using WheelConvt.Core.Conversion;
+using WheelConvt.Core.Tools;
 using WheelConvt.Core.Worker;
 
 namespace WheelConvt.Native.Sandbox;
@@ -33,7 +34,7 @@ public sealed record WorkerPoolOptions
 /// Everything a worker sends back is treated as untrusted: frame sizes, types and total output are
 /// bounded, and a worker that misbehaves is killed.
 /// </summary>
-public sealed class SandboxedWorkerPool : IConversionRunner, IDisposable
+public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IDisposable
 {
     private readonly WorkerPoolOptions _options;
     private readonly AppContainerProfile _container;
@@ -106,20 +107,50 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IDisposable
         }
     }
 
-    public async Task<ConversionOutcome> RunAsync(ConversionJob job, Stream input, Stream output, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
+    public Task<ConversionOutcome> RunAsync(ConversionJob job, Stream input, Stream output, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(job);
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(progress);
+        return RunCoreAsync((stdin, ct) => SendAsync(stdin, job, input, ct), KnownLength(input), output, progress, cancellationToken);
+    }
 
+    /// <summary>A tool job (protocol v2): the request, then each input in order.</summary>
+    public Task<ConversionOutcome> RunAsync(ToolJob job, IReadOnlyList<Stream> inputs, Stream output, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        ArgumentNullException.ThrowIfNull(inputs);
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentNullException.ThrowIfNull(progress);
+        if (inputs.Count == 0 || inputs.Count != job.InputFormats.Count)
+        {
+            throw new ConversionException(ConversionErrorCode.InvalidToolSettings);
+        }
+
+        if (inputs.Count > WorkerLimits.MaxToolInputs)
+        {
+            throw new ConversionException(ConversionErrorCode.TooLarge); // refused before any worker starts
+        }
+
+        var total = inputs.Sum(KnownLength);
+        if (total > WorkerLimits.MaxToolInputBytes)
+        {
+            throw new ConversionException(ConversionErrorCode.TooLarge);
+        }
+
+        return RunCoreAsync((stdin, ct) => SendToolAsync(stdin, job, inputs, ct), total, output, progress, cancellationToken);
+    }
+
+    private async Task<ConversionOutcome> RunCoreAsync(Func<Stream, CancellationToken, Task> send, long inputBytes, Stream output, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
+    {
         await _slots.WaitAsync(cancellationToken).ConfigureAwait(false);
         SandboxedProcess? worker = null;
         var reusable = false;
         try
         {
             worker = Acquire();
-            var wallClock = WallClockFor(input);
+            var wallClock = WallClockFor(inputBytes);
             worker.SetCpuBudget(wallClock * Math.Clamp(Environment.ProcessorCount, 1, 8));
             using var timeout = new CancellationTokenSource(wallClock);
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
@@ -128,7 +159,7 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IDisposable
             await using var killOnCancel = linked.Token.Register(worker.Kill).ConfigureAwait(false);
             try
             {
-                var outcome = await ExchangeAsync(worker, job, input, output, progress, linked.Token).ConfigureAwait(false);
+                var outcome = await ExchangeAsync(worker, send, output, progress, linked.Token).ConfigureAwait(false);
                 reusable = !worker.HasExited;
                 return outcome;
             }
@@ -172,26 +203,28 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IDisposable
         }
     }
 
-    private TimeSpan WallClockFor(Stream input)
+    private static long KnownLength(Stream input)
     {
-        long megabytes = 0;
         try
         {
-            megabytes = input.CanSeek ? input.Length / (1024 * 1024) : 0;
+            return input.CanSeek ? input.Length : 0;
         }
         catch (NotSupportedException)
         {
-            // Unknown length: base timeout only.
+            return 0; // unknown length: base timeout only
         }
+    }
 
-        var scaled = _options.WallClock + (_options.WallClockPerMegabyte * megabytes);
+    private TimeSpan WallClockFor(long inputBytes)
+    {
+        var scaled = _options.WallClock + (_options.WallClockPerMegabyte * (inputBytes / (1024 * 1024)));
         return scaled < _options.MaxWallClock ? scaled : _options.MaxWallClock;
     }
 
-    private async Task<ConversionOutcome> ExchangeAsync(SandboxedProcess worker, ConversionJob job, Stream input, Stream output, IProgress<ConversionProgress> progress, CancellationToken ct)
+    private async Task<ConversionOutcome> ExchangeAsync(SandboxedProcess worker, Func<Stream, CancellationToken, Task> sendRequest, Stream output, IProgress<ConversionProgress> progress, CancellationToken ct)
     {
         // Send and receive concurrently so neither side can block the other on a full pipe.
-        var send = Task.Run(() => SendAsync(worker.StandardInput, job, input, ct), ct);
+        var send = Task.Run(() => sendRequest(worker.StandardInput, ct), ct);
         var receive = Task.Run(() => ReceiveAsync(worker.StandardOutput, output, progress, ct), ct);
         try
         {
@@ -220,6 +253,24 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IDisposable
         await stdin.FlushAsync(ct).ConfigureAwait(false);
     }
 
+    private static async Task SendToolAsync(Stream stdin, ToolJob job, IReadOnlyList<Stream> inputs, CancellationToken ct)
+    {
+        await Frames.WriteJsonAsync(stdin, FrameType.ToolRequest, new WorkerToolRequest(job.Parameters, job.InputFormats, job.Options), ct).ConfigureAwait(false);
+        var buffer = new byte[Frames.DataChunk];
+        foreach (var input in inputs)
+        {
+            int read;
+            while ((read = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+            {
+                await Frames.WriteAsync(stdin, FrameType.Data, buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+            }
+
+            await Frames.WriteAsync(stdin, FrameType.End, ReadOnlyMemory<byte>.Empty, ct).ConfigureAwait(false);
+        }
+
+        await stdin.FlushAsync(ct).ConfigureAwait(false);
+    }
+
     private async Task<ConversionOutcome> ReceiveAsync(Stream stdout, Stream output, IProgress<ConversionProgress> progress, CancellationToken ct)
     {
         long written = 0;
@@ -244,7 +295,12 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IDisposable
                     break;
                 case FrameType.Result:
                     var r = Frames.ReadJson<WorkerResult>(frame.Payload);
-                    return new ConversionOutcome([.. r.Notes.Where(Enum.IsDefined).Distinct()]);
+                    if (r.Skipped is { } skip && (!Enum.IsDefined(skip) || written > 0))
+                    {
+                        throw new WorkerProtocolException("Skipped result with output, or unknown skip.");
+                    }
+
+                    return new ConversionOutcome([.. (r.Notes ?? []).Where(Enum.IsDefined).Distinct()], r.Skipped);
                 case FrameType.Error:
                     var e = Frames.ReadJson<WorkerError>(frame.Payload);
                     throw new ConversionException(Enum.IsDefined(e.Code) ? e.Code : ConversionErrorCode.Internal);

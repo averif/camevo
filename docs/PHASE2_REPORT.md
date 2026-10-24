@@ -1,0 +1,110 @@
+# Phase 2 report: after slice T5 (engine and sandbox complete for five tools)
+
+**Status (2026-10-24):** slices T1–T5 of [PHASE2_PLAN.md](PHASE2_PLAN.md) are built and committed.
+`./scripts/check.ps1` passes. Built and run on Windows 11 x64 only.
+
+**What works today:** five of the six image tools run inside the sandboxed worker:
+
+- Compress
+- Resize
+- Crop
+- Rotate/Flip
+- Strip metadata
+
+**What doesn't exist yet:** Combine, and anything you can click. The tools are **not yet reachable
+from the app**. The batch pipeline (T7), the File tools wheel (T8), dialogs (T9) and the hotkey (T10)
+come next. So **there is nothing for you to test by hand yet**; the manual list (plan section 11)
+starts after T8.
+
+## Slices
+
+| Slice | Commit | Delivered |
+|---|---|---|
+| T1 | a34b361 | Core tool model:<br>• `IImageTool`, `ToolDeclaration`, `ToolCatalog`, `ToolWheelModel`<br>• parameter records with validation<br>• output naming with suffixes<br>• natural order for Combine<br>• the six declarations<br>• generated "File tools" section in CONVERSION_MATRIX.md<br>• Phase 1 matrix snapshot |
+| T2 | df25811 | Rotate/Flip and Resize; the shared tool path (`ImageToolBase`); EXIF thumbnail removal; JPEG re-encoded at the source quality; reduced-scale JPEG decode; 1-gigapixel total cap for multi-page TIFF |
+| T3 | ecd0d37 | Crop (aspect presets, upright rectangle); Compress (per-format levels, target size, kept only if smaller) |
+| T4 | c5a23a5 | Strip metadata: lossless JPEG/PNG rewriter in Core, ImageMagick for the rest |
+| T5 | (this commit) | Worker protocol v2: tool jobs with one or more inputs, skip results, limits on both sides; hostile inputs and offline test through the sandbox for every tool |
+
+## Plan acceptance points covered so far
+
+| Plan item | Status | Evidence |
+|---|---|---|
+| Tools modelled as data, nothing hard-coded (§1) | **Done** | Catalogue rules, wheel eligibility, generated doc section, snapshot that the Phase 1 conversion matrix is unchanged |
+| Same sandbox and limits (§3) | **Done** | Tools run in the 0-capability AppContainer with the job object; parameters re-validated in the worker; limits checked from the header before decoding |
+| Decompression-bomb protection (§3) | **Done** for 5 tools | Phase 1 bombs plus 600-page TIFF through every tool, in process and in the sandbox; 1 GP multi-page total; Resize output size checked before allocating; huge SVG raster refused |
+| Naming, never overwrite (§4) | **Done in Core** | Suffix names, numbering, never equal to any input. The end-to-end file writing and Undo for tools come with the pipeline in T7 |
+| Orientation applied first (§5) | **Done** | All 8 EXIF orientations, with and without XMP, for Rotate, Resize and Crop |
+| GPS removed by default in every format (§5) | **Done** | Every tool × JPEG/PNG/WebP/TIFF/AVIF; kept when the setting is off, except Strip, which always removes it |
+| Transparency, ICC, multi-page, animated (§5) | **Done** | Tested per tool |
+| Compress behaviour per format, Q9 (§5) | **Done** | Smaller/Smallest per format, target sizes, "not smaller" skip |
+| Strip metadata lossless (§5) | **Done** | Identical pixels and ICC for JPEG/PNG; about 6,000 mutated files through the rewriter |
+| Offline guarantee (AC4) | **Done** for 5 tools | Listener sees no connection for every tool and format, plus a hostile SVG |
+| Combine (§6) | Not started | T6 |
+| Pipeline, Undo for tools (§4) | Not started | T7 |
+| Wheel, preset ring, Settings (§2, §8) | Not started | T8 |
+| Dialogs, crop selector (§2) | Not started | T9 |
+| Hotkey (§7) | Not started | T10 |
+
+**Test counts now:**
+
+- Core: 315
+- Engines: 624, plus 22 local HEIC tests
+- Integration: 23
+- UI: 16
+
+## Bugs found by the new tests (all fixed, each with a regression test)
+
+1. **WebP orientation:** ImageMagick's header read doesn't report a WebP's EXIF orientation. So Resize
+   planned sizes from the stored shape, and sideways WebPs came out with swapped proportions.
+2. **Orientation 7:** auto-orienting leaves an ImageMagick page offset that shifted crops (output
+   1×1). Crop now resets it.
+3. **TIFF GPS check was blind:** the Phase 1 test "GPS removed from every format" could not see GPS
+   in TIFF (libvips doesn't expose it). It now reads the TIFF tags. While doing this I found that
+   ImageMagick writes **no EXIF at all** into TIFF (K5, which you accepted).
+4. **Huge SVG** for Resize failed as "out of memory" instead of "too large". It's now refused before
+   rendering.
+5. **Protocol:** tool parameters without a type name became an unhandled exception in the worker
+   instead of a protocol error.
+
+## Deviations from the plan (please confirm)
+
+1. **PNG Compress:** no "adaptive filter" setting. The installed Magick.NET has no such value;
+   ImageMagick's default filtering is used.
+2. **TIFF Compress:** plain ZIP without a predictor. `TiffWriteDefines.Predictor` exists, but its
+   type isn't documented, so I didn't guess.
+3. **Strip metadata:**
+   - It removes location even when "keep location" is set; that is the tool's purpose.
+   - Rotated PNGs, and PNGs with compressed XMP or unknown critical chunks, are re-encoded instead of
+     copied. That's lossless for PNG, but the PNG colour type may change.
+   - Animated PNG frames are kept by the lossless path.
+4. **New typed results** (with user text):
+   - skips "Already this size or smaller", "Already as small as possible", "Already this shape";
+   - notes "Saved as JPG or PNG…" and "Couldn't get it down to the size you chose";
+   - error "These settings can't be used for this image".
+5. **Combine** is refused as invalid settings until T6 builds it.
+
+## Not verified / needs you
+
+- **Nothing interactive yet.** No manual test is due until T8.
+- **Please read `src/Core/Tools/LosslessStrip.cs` and the worker's `RunToolAsync` line by line**
+  (CLAUDE.md asks you to read worker code). The rewriter parses hostile files. It runs only in the
+  sandbox and is fuzz-tested, but it is new parsing code.
+- **Possible Phase 1 issue (unverified):** the orientation-7 page offset in finding 2 may also be
+  written into Phase 1 PNG/TIFF outputs' headers. Their pixels are verified correct. I'll check this
+  in a later slice unless you want it first.
+
+## Risks and open questions
+
+| # | Item | Status |
+|---|---|---|
+| R2 | PDFsharp may keep all embedded images in memory until saving | Measured and capped in T6/T7 |
+| R3 | Windows 11 Explorer tabs share one window handle | Spike in T10 |
+| K3 | Performance test flaky on battery | Unchanged; passes on mains power |
+| K6 | Smart App Control blocked an unsigned build (turned off on your PC) | Customers would likely have unsigned builds blocked: code signing (Phase 7) is likely required |
+| — | HEVC patents (libde265), LGPL source offer, unsigned app | Unchanged, before release |
+
+## Next
+
+**T6 (Combine images into one PDF)**, then T7 (pipeline and Undo for tools) and T8 (the File tools
+wheel). After T8 there will be a first manual check list for you.
