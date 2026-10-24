@@ -111,9 +111,39 @@ public sealed class ImageConverter : IConverter
     {
         var notes = new List<ConversionNote>();
         var options = request.Options;
-        var settings = new MagickReadSettings { Format = ToMagick(request.From) };
+        var allPages = request.To == ImageFormat.Pdf && request.From == ImageFormat.Tiff;
+        using var frames = Decode(ref input, request.From, allPages, options, notes, progress, ct);
 
-        if (request.From == ImageFormat.Svg)
+        ct.ThrowIfCancellationRequested();
+        progress.Report(new ConversionProgress(ConversionStage.Encoding, 0.6));
+
+        if (request.To == ImageFormat.Pdf)
+        {
+            PdfWriter.Write(ToPdfPages(frames, request.From, input, options, ct), request.Output);
+        }
+        else
+        {
+            var image = (MagickImage)frames[0];
+            Prepare(image, request.To, options);
+            Encode(image, request.To, options, request.Output);
+        }
+
+        request.Output.Flush();
+        progress.Report(new ConversionProgress(ConversionStage.Writing, 1));
+        return new ConversionOutcome(notes);
+    }
+
+    /// <summary>
+    /// Decodes with every Phase 1 safeguard: the decoder forced to the detected format, SVG sanitised
+    /// (<paramref name="input"/> is replaced by the sanitised SVG), the header checked before any pixels
+    /// exist, every TIFF page when <paramref name="allPages"/>, otherwise the first frame with a note,
+    /// and cut-off files refused.
+    /// </summary>
+    internal static MagickImageCollection Decode(ref byte[] input, ImageFormat from, bool allPages, ConversionOptions options, List<ConversionNote> notes, IProgress<ConversionProgress> progress, CancellationToken ct)
+    {
+        var settings = new MagickReadSettings { Format = ToMagick(from) };
+
+        if (from == ImageFormat.Svg)
         {
             var svg = SvgSanitizer.Sanitize(input, options.SvgLongSide);
             if (svg.RemovedReferences > 0)
@@ -133,56 +163,53 @@ public sealed class ImageConverter : IConverter
         ct.ThrowIfCancellationRequested();
         progress.Report(new ConversionProgress(ConversionStage.Decoding, 0.2));
 
-        var allPages = request.To == ImageFormat.Pdf && request.From == ImageFormat.Tiff;
-        using var frames = new MagickImageCollection();
-        var warnings = new List<MagickWarningException>();
-        frames.Warning += (_, e) => warnings.Add(e.Exception);
-        if (allPages)
+        var frames = new MagickImageCollection();
+        try
         {
-            frames.Read(input, settings);
-        }
-        else
-        {
-            var total = request.From == ImageFormat.Svg ? 1 : CountFrames(input, settings);
-            settings.FrameIndex = 0;
-            settings.FrameCount = 1;
-            frames.Read(input, settings);
-            if (total > 1)
+            var warnings = new List<MagickWarningException>();
+            frames.Warning += (_, e) => warnings.Add(e.Exception);
+            if (allPages)
             {
-                notes.Add(ConversionNote.FirstFrameOnly);
+                frames.Read(input, settings);
             }
-        }
-
-        ThrowIfTruncated(warnings);
-        if (frames.Count == 0)
-        {
-            throw new ConversionException(ConversionErrorCode.Corrupt);
-        }
-
-        ct.ThrowIfCancellationRequested();
-        progress.Report(new ConversionProgress(ConversionStage.Encoding, 0.6));
-
-        if (request.To == ImageFormat.Pdf)
-        {
-            var pages = new List<PdfPage>();
-            foreach (var frame in frames)
+            else
             {
-                ct.ThrowIfCancellationRequested();
-                pages.Add(ToPdfPage((MagickImage)frame, request.From, input, frames.Count == 1, options));
+                var total = from == ImageFormat.Svg ? 1 : CountFrames(input, settings);
+                settings.FrameIndex = 0;
+                settings.FrameCount = 1;
+                frames.Read(input, settings);
+                if (total > 1 && !notes.Contains(ConversionNote.FirstFrameOnly))
+                {
+                    notes.Add(ConversionNote.FirstFrameOnly);
+                }
             }
 
-            PdfWriter.Write(pages, request.Output);
+            ThrowIfTruncated(warnings);
+            if (frames.Count == 0)
+            {
+                throw new ConversionException(ConversionErrorCode.Corrupt);
+            }
+
+            return frames;
         }
-        else
+        catch
         {
-            var image = (MagickImage)frames[0];
-            Prepare(image, request.To, options);
-            Encode(image, request.To, options, request.Output);
+            frames.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>One PDF page per decoded frame (JPEG passed through untouched when it can be).</summary>
+    internal static List<PdfPage> ToPdfPages(MagickImageCollection frames, ImageFormat from, byte[] input, ConversionOptions options, CancellationToken ct)
+    {
+        var pages = new List<PdfPage>();
+        foreach (var frame in frames)
+        {
+            ct.ThrowIfCancellationRequested();
+            pages.Add(ToPdfPage((MagickImage)frame, from, input, frames.Count == 1, options));
         }
 
-        request.Output.Flush();
-        progress.Report(new ConversionProgress(ConversionStage.Writing, 1));
-        return new ConversionOutcome(notes);
+        return pages;
     }
 
     /// <summary>Size and EXIF orientation of one frame, read from the header (no pixels decoded).</summary>

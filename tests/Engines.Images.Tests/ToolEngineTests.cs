@@ -25,6 +25,26 @@ internal static class ToolRunner
         return (buffer.ToArray(), outcome);
     }
 
+    /// <summary>Several inputs (Combine), each as a forward-only stream.</summary>
+    public static async Task<(byte[] Output, ConversionOutcome Outcome)> RunManyAsync(IImageTool tool, IReadOnlyList<(byte[] Bytes, ImageFormat Format)> inputs, ToolParameters parameters, ConversionOptions? options = null)
+    {
+        var streams = inputs.Select(i => new ForwardOnlyStream(new MemoryStream(i.Bytes, writable: false))).ToList();
+        try
+        {
+            using var buffer = new MemoryStream();
+            using var output = new ForwardOnlyStream(buffer);
+            var outcome = await tool.RunAsync(
+                new ToolRequest([.. inputs.Select((i, n) => new ToolInput(streams[n], i.Format))], parameters, options ?? ConversionOptions.Default, output),
+                new Progress<ConversionProgress>(),
+                CancellationToken.None);
+            return (buffer.ToArray(), outcome);
+        }
+        finally
+        {
+            streams.ForEach(s => s.Dispose());
+        }
+    }
+
     public static async Task<ConversionErrorCode> FailureAsync(IImageTool tool, byte[] input, ImageFormat from, ToolParameters parameters)
     {
         var ex = await Assert.ThrowsAsync<ConversionException>(() => RunAsync(tool, input, from, parameters));

@@ -105,7 +105,28 @@ starts after T8.
 | K6 | Smart App Control blocked an unsigned build (turned off on your PC) | Customers would likely have unsigned builds blocked: code signing (Phase 7) is likely required |
 | — | HEVC patents (libde265), LGPL source offer, unsigned app | Unchanged, before release |
 
+## Added after the report
+
+- **T6, Combine (2026-10-24):**
+  - Behaviour:
+    - one image is decoded at a time;
+    - pages are image-size, or A4/Letter turning per image with a 10 mm margin, never enlarged past
+      300 dpi;
+    - JPEGs are passed through only when upright and free of location;
+    - multi-page TIFFs give every page.
+  - **R2 measured:**
+    - in the real sandbox (2 GB cap), 597 MB of distinct photo pages combined fine;
+    - larger jobs could not be tried on this PC (each needs that much free disk for the temp PDF);
+    - the cap is therefore **512 MB of embedded image data** (plus 2,000 pages, 500 inputs);
+    - PDFsharp stores identical images only once.
+  - **Design choice for you to confirm:** one damaged image fails the whole Combine with its typed
+    error. The alternative would be a PDF with that page silently missing.
+  - A full disk while writing the PDF is reported as "couldn't save", not as an internal error. This
+    mapping is not covered by a test, because a full disk can't be produced in tests.
+- Both packages (`artifacts/publish/win-x64`, `win-arm64`) were rebuilt with the page-offset fix.
+  The x64 self-test passes; ARM64 is still unrun.
+
 ## Next
 
-**T6 (Combine images into one PDF)**, then T7 (pipeline and Undo for tools) and T8 (the File tools
-wheel). After T8 there will be a first manual check list for you.
+T7 (pipeline and Undo for tools), then T8 (the File tools wheel). After T8 there will be a first
+manual check list for you.

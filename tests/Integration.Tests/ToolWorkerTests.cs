@@ -119,7 +119,7 @@ public class ToolWorkerTests
         Assert.Empty(cropped);
     }
 
-    /// <summary>Typed errors, extra inputs and an unimplemented tool all leave the worker in sync: the
+    /// <summary>Typed errors, extra inputs and too few inputs all leave the worker in sync: the
     /// same single worker then serves a tool job and a conversion.</summary>
     [Fact]
     public async Task Errors_and_extra_inputs_keep_the_worker_in_sync()
@@ -128,7 +128,7 @@ public class ToolWorkerTests
         var png = Fixtures.For(ImageFormat.Png);
         Assert.Equal(ConversionErrorCode.InvalidToolSettings, await ToolWorkers.FailAsync(pool, ResizeParameters.Percent(0), [(png, ImageFormat.Png)]));
         Assert.Equal(ConversionErrorCode.InvalidToolSettings, await ToolWorkers.FailAsync(pool, new RotateFlipParameters(RotateFlip.Rotate180), [(png, ImageFormat.Png), (png, ImageFormat.Png), (png, ImageFormat.Png)]));
-        Assert.Equal(ConversionErrorCode.InvalidToolSettings, await ToolWorkers.FailAsync(pool, new CombineParameters(PdfPageSize.A4), [(png, ImageFormat.Png), (png, ImageFormat.Png)])); // Combine: slice T6
+        Assert.Equal(ConversionErrorCode.InvalidToolSettings, await ToolWorkers.FailAsync(pool, new CombineParameters(PdfPageSize.A4), [(png, ImageFormat.Png)])); // Combine needs at least two
         Assert.Equal(ConversionErrorCode.Corrupt, await ToolWorkers.FailAsync(pool, new StripMetadataParameters(), [([], ImageFormat.Png)]));
         Assert.Equal(ConversionErrorCode.UnsupportedFormat, await ToolWorkers.FailAsync(pool, new StripMetadataParameters(), [(png, ImageFormat.Svg)]));
 
@@ -136,6 +136,33 @@ public class ToolWorkerTests
         Assert.Equal((Fixtures.H, Fixtures.W), (Fixtures.Decode(rotated).Width, Fixtures.Decode(rotated).Height));
         await Workers.RunAsync(pool, png, ImageFormat.Png, ImageFormat.Jpeg);
         Assert.Equal(1, pool.WorkersStarted);
+    }
+
+    /// <summary>Page objects in a PDFsharp file ("/Type /Page", not "/Pages"). PdfPig is approved for
+    /// Engines.Images.Tests only, which checks page content; here only the count matters.</summary>
+    private static int PageCount(byte[] pdf) =>
+        System.Text.RegularExpressions.Regex.Count(Encoding.Latin1.GetString(pdf), @"/Type\s*/Page(?![s\w])");
+
+    [Fact]
+    public async Task Combine_works_through_the_sandbox_in_order()
+    {
+        using var pool = Workers.Pool();
+        var inputs = new List<(byte[], ImageFormat)> { (Fixtures.For(ImageFormat.Jpeg), ImageFormat.Jpeg), (Fixtures.For(ImageFormat.Svg), ImageFormat.Svg), (Fixtures.For(ImageFormat.Tiff), ImageFormat.Tiff) };
+        var (pdf, outcome) = await ToolWorkers.RunAsync(pool, new CombineParameters(PdfPageSize.A4), inputs);
+        Assert.Null(outcome.Skipped);
+        Assert.Equal(3, PageCount(pdf));
+    }
+
+    /// <summary>The largest allowed job: 500 images (plan section 6), within the 2 GB worker cap.</summary>
+    [Fact]
+    public async Task Combine_handles_500_images_through_the_sandbox()
+    {
+        using var pool = Workers.Pool();
+        var inputs = Enumerable.Range(0, WheelConvt.Core.Worker.WorkerLimits.MaxToolInputs)
+            .Select(i => ((Image.Black(32, 24, bands: 3) + new double[] { i % 256, (i * 7) % 256, (i * 13) % 256 }).Cast(Enums.BandFormat.Uchar).PngsaveBuffer(), ImageFormat.Png))
+            .ToList();
+        var (pdf, _) = await ToolWorkers.RunAsync(pool, new CombineParameters(PdfPageSize.ImageSize), inputs);
+        Assert.Equal(500, PageCount(pdf));
     }
 
     [Fact]
@@ -210,6 +237,9 @@ public sealed class ToolOfflineTests : IDisposable
                 await ToolWorkers.RunAsync(pool, parameters, Fixtures.For(format), format);
             }
         }
+
+        // Combine, with every fixture format in one PDF.
+        await ToolWorkers.RunAsync(pool, new CombineParameters(PdfPageSize.A4), [.. new[] { ImageFormat.Jpeg, ImageFormat.Png, ImageFormat.WebP, ImageFormat.Tiff, ImageFormat.Avif, ImageFormat.Bmp, ImageFormat.Svg }.Select(f => (Fixtures.For(f), f))]);
 
         var svg = $$"""
             <?xml version="1.0"?>
