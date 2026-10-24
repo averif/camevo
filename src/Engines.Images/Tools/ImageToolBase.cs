@@ -77,11 +77,41 @@ public abstract class ImageToolBase : IImageTool
     private protected virtual int SvgLongSide(ToolParameters parameters, ConversionOptions options) => options.SvgLongSide;
 
     /// <summary>The tool's own work on one upright, prepared frame. <paramref name="plan"/> is what
-    /// <see cref="Plan"/> returned (null for SVG).</summary>
-    private protected abstract void Transform(MagickImage image, int frameIndex, ToolParameters parameters, object? plan, ConversionLimits limits);
+    /// <see cref="Plan"/> returned (null for SVG). Returns false if the frame needed no change.</summary>
+    private protected abstract bool Transform(MagickImage image, int frameIndex, ToolParameters parameters, object? plan, ConversionLimits limits);
+
+    /// <summary>Reported when no frame needed a change (null: write the output anyway).</summary>
+    private protected virtual ToolSkip? NothingChanged => null;
+
+    /// <summary>Writes the processed frames. Tools that decide on the result (Compress keeps it only if
+    /// it is smaller) override this and may return a skip, writing nothing.</summary>
+    private protected virtual ToolSkip? Write(MagickImageCollection frames, ImageFormat target, ToolParameters parameters, ConversionOptions options, uint? sourceQuality, byte[] input, Stream output, List<ConversionNote> notes)
+    {
+        if (frames.Count > 1)
+        {
+            WriteTiffPages(frames, options, output);
+        }
+        else
+        {
+            ImageConverter.Encode((MagickImage)frames[0], target, options, output, target == ImageFormat.Jpeg ? sourceQuality : null);
+        }
+
+        return null;
+    }
+
+    private protected static void WriteTiffPages(MagickImageCollection frames, ConversionOptions options, Stream output)
+    {
+        foreach (var frame in frames)
+        {
+            frame.Settings.Compression = ImageConverter.TiffCompressionFor(options);
+        }
+
+        frames.Write(output, MagickFormat.Tiff);
+    }
 
     private ConversionOutcome Run(byte[] input, ImageFormat from, ToolRequest request, IProgress<ConversionProgress> progress, CancellationToken ct)
     {
+        var original = input; // the file as given (input may be replaced by a sanitised SVG below)
         var options = request.Options;
         var target = ToolOutput.FormatFor(Declaration.Output, from);
         var notes = new List<ConversionNote>();
@@ -95,6 +125,14 @@ public abstract class ImageToolBase : IImageTool
         if (from == ImageFormat.Svg)
         {
             var svg = SvgSanitizer.Sanitize(input, SvgLongSide(request.Parameters, options));
+
+            // A tool can ask for a far larger raster than conversions do (Resize to a long edge): refuse
+            // it as too large before librsvg allocates it, not as an allocation failure afterwards.
+            if (svg.Width > options.Limits.MaxSide || svg.Height > options.Limits.MaxSide || (long)svg.Width * svg.Height > options.Limits.MaxPixels)
+            {
+                throw new ConversionException(ConversionErrorCode.TooLarge);
+            }
+
             if (svg.RemovedReferences > 0)
             {
                 notes.Add(ConversionNote.ExternalContentSkipped);
@@ -152,27 +190,24 @@ public abstract class ImageToolBase : IImageTool
         var sourceQuality = from == ImageFormat.Jpeg && frames[0].Quality is var q and >= 1 and <= 100 ? q : (uint?)null;
 
         progress.Report(new ConversionProgress(ConversionStage.Encoding, 0.6));
+        var changed = false;
         for (var i = 0; i < frames.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
             var image = (MagickImage)frames[i];
             ImageConverter.Prepare(image, target, options);
-            Transform(image, i, request.Parameters, plan, options.Limits);
+            changed |= Transform(image, i, request.Parameters, plan, options.Limits);
             FixExif(image);
         }
 
-        if (frames.Count > 1)
+        if (!changed && NothingChanged is { } unchanged)
         {
-            foreach (var frame in frames)
-            {
-                frame.Settings.Compression = ImageConverter.TiffCompressionFor(options);
-            }
-
-            frames.Write(request.Output, MagickFormat.Tiff);
+            return new ConversionOutcome(notes, unchanged);
         }
-        else
+
+        if (Write(frames, target, request.Parameters, options, sourceQuality, original, request.Output, notes) is { } skipped)
         {
-            ImageConverter.Encode((MagickImage)frames[0], target, options, request.Output, target == ImageFormat.Jpeg ? sourceQuality : null);
+            return new ConversionOutcome(notes, skipped);
         }
 
         request.Output.Flush();

@@ -107,7 +107,7 @@ public sealed class ResizeTool() : ImageToolBase(ImageToolId.Resize)
     private protected override int SvgLongSide(ToolParameters parameters, ConversionOptions options) =>
         parameters is ResizeParameters { Mode: ResizeMode.LongEdge } p ? p.Value : options.SvgLongSide;
 
-    private protected override void Transform(MagickImage image, int frameIndex, ToolParameters parameters, object? plan, ConversionLimits limits)
+    private protected override bool Transform(MagickImage image, int frameIndex, ToolParameters parameters, object? plan, ConversionLimits limits)
     {
         var p = (ResizeParameters)parameters;
         var target = plan is IReadOnlyList<PlannedFrame> planned
@@ -117,9 +117,10 @@ public sealed class ResizeTool() : ImageToolBase(ImageToolId.Resize)
                 : TargetSize(image.Width, image.Height, p, limits);
         if (target is not { } t || (t.Width == image.Width && t.Height == image.Height))
         {
-            return; // already this size (e.g. a small page of a multi-page TIFF): left as it is
+            return false; // already this size (e.g. a small page of a multi-page TIFF): left as it is
         }
 
         image.Resize(new MagickGeometry(t.Width, t.Height) { IgnoreAspectRatio = true }, FilterType.Lanczos);
+        return true;
     }
 }

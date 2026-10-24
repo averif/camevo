@@ -42,6 +42,10 @@ public enum ConversionNote
     /// <summary>A tool saved in another format because the original's can't be written (HEIC to JPG,
     /// BMP and SVG to PNG; Phase 2 Q2).</summary>
     OutputFormatChanged,
+
+    /// <summary>Compress to a target size: the smallest result still exceeds the target (it is kept
+    /// because it is smaller than the original).</summary>
+    TargetSizeNotReached,
 }
 
 /// <summary>Why a tool wrote nothing for a file (reported as skipped, not failed).</summary>
@@ -52,6 +56,9 @@ public enum ToolSkip
 
     /// <summary>Compress: the result wasn't smaller than the original (Phase 2 Q9).</summary>
     NotSmaller,
+
+    /// <summary>Crop: the image already has the chosen shape, so there is nothing to cut away.</summary>
+    NothingToCrop,
 }
 
 /// <summary>The result of one conversion or tool job. When <see cref="Skipped"/> is set, nothing was

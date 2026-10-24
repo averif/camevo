@@ -37,10 +37,21 @@ internal static class ToolRunner
 /// libvips, independent of ImageMagick: size, where each coloured quadrant ends up, alpha, orientation
 /// records, GPS, colour profile, multi-page TIFF, JPEG quality, EXIF thumbnail and limits.
 /// </summary>
-public class ToolEngineTests
+public partial class ToolEngineTests
 {
     private static readonly RotateFlipTool Rotate = new();
     private static readonly ResizeTool Resize = new();
+    private static readonly CropTool Crop = new();
+    private static readonly CompressTool Compress = new();
+
+    /// <summary>Every tool with settings that change the test fixtures (for the cross-tool rules).</summary>
+    private static readonly (IImageTool Tool, ToolParameters Parameters)[] AllTools =
+    [
+        (Rotate, new RotateFlipParameters(RotateFlip.Rotate180)),
+        (Resize, ResizeParameters.Percent(50)),
+        (Crop, CropParameters.Aspect(1, 1)),
+        (Compress, CompressParameters.Level(CompressLevel.Smallest)),
+    ];
 
     private enum Q
     {
@@ -270,7 +281,8 @@ public class ToolEngineTests
             return TiffTags.WithGps(W, H, Quadrants(false).WriteToMemory<byte>()); // no library writes TIFF GPS
         }
 
-        using var image = new MagickImage(For(format));
+        // Photo-like content, so Compress really writes a smaller file and the check means something.
+        using var image = new MagickImage(Photo().PngsaveBuffer());
         var exif = new ExifProfile();
         exif.SetValue(ExifTag.Make, "TestCam");
         exif.SetValue(ExifTag.GPSLatitudeRef, "N");
@@ -295,9 +307,10 @@ public class ToolEngineTests
     {
         var source = WithGps(format);
         Assert.True(AnyGps(source, format), $"{format} fixture must contain GPS");
-        foreach (var (tool, parameters) in new (IImageTool, ToolParameters)[] { (Rotate, new RotateFlipParameters(RotateFlip.Rotate180)), (Resize, ResizeParameters.Percent(50)) })
+        foreach (var (tool, parameters) in AllTools)
         {
-            var (output, _) = await ToolRunner.RunAsync(tool, source, format, parameters);
+            var (output, outcome) = await ToolRunner.RunAsync(tool, source, format, parameters);
+            Assert.True(outcome.Skipped is null, $"{tool.Declaration.Id} {format}: skipped ({outcome.Skipped}), so nothing was checked");
             Assert.False(AnyGps(output, format), $"{tool.Declaration.Id} {format}: GPS must be removed");
 
             if (format != ImageFormat.Tiff) // ImageMagick writes no EXIF into TIFF (BehaviourTests)
@@ -365,9 +378,10 @@ public class ToolEngineTests
     {
         var source = JpegWithExifThumbnail();
         Assert.Contains(Decode(source).GetFields(), f => f.StartsWith("exif-ifd1-", StringComparison.Ordinal));
-        foreach (var (tool, parameters) in new (IImageTool, ToolParameters)[] { (Rotate, new RotateFlipParameters(RotateFlip.Rotate90Clockwise)), (Resize, ResizeParameters.Percent(50)) })
+        foreach (var (tool, parameters) in AllTools)
         {
-            var (output, _) = await ToolRunner.RunAsync(tool, source, ImageFormat.Jpeg, parameters);
+            var (output, outcome) = await ToolRunner.RunAsync(tool, source, ImageFormat.Jpeg, parameters);
+            Assert.Null(outcome.Skipped);
             Assert.DoesNotContain(Decode(output).GetFields(), f => f.StartsWith("exif-ifd1-", StringComparison.Ordinal));
         }
     }
@@ -562,15 +576,14 @@ public class ToolEngineTests
         return data;
     }
 
-    /// <summary>The Phase 1 hostile inputs through both tools, in process (the worker run is slice T5).</summary>
+    /// <summary>The Phase 1 hostile inputs through every tool, in process (the worker run is slice T5).</summary>
     [Theory]
     [MemberData(nameof(HostileFormats))]
-    public async Task Hostile_inputs_fail_friendly_in_both_tools(ImageFormat f)
+    public async Task Hostile_inputs_fail_friendly_in_every_tool(ImageFormat f)
     {
         var valid = For(f);
-        foreach (IImageTool tool in new IImageTool[] { Rotate, Resize })
+        foreach (var (tool, parameters) in AllTools)
         {
-            var parameters = tool == Rotate ? (ToolParameters)new RotateFlipParameters(RotateFlip.Rotate90Clockwise) : ResizeParameters.Percent(50);
             foreach (var (name, input) in new[] { ("zero", Array.Empty<byte>()), ("half", Hostile.Truncated(valid)), ("header", Hostile.Truncated(valid, 0.1)), ("garbage", Hostile.Garbage(valid)) })
             {
                 var sw = Stopwatch.StartNew();
@@ -587,7 +600,7 @@ public class ToolEngineTests
     [InlineData("jpeg")]
     [InlineData("tiff")]
     [InlineData("tiff-pages")]
-    public async Task Decompression_bombs_are_refused_by_both_tools(string kind)
+    public async Task Decompression_bombs_are_refused_by_every_tool(string kind)
     {
         var (input, format) = kind switch
         {
@@ -596,9 +609,8 @@ public class ToolEngineTests
             "tiff" => (Hostile.TiffBomb(100_000, 100_000), ImageFormat.Tiff),
             _ => (Hostile.TiffPageBomb(600), ImageFormat.Tiff),
         };
-        foreach (IImageTool tool in new IImageTool[] { Rotate, Resize })
+        foreach (var (tool, parameters) in AllTools)
         {
-            var parameters = tool == Rotate ? (ToolParameters)new RotateFlipParameters(RotateFlip.Rotate180) : ResizeParameters.Percent(25);
             var sw = Stopwatch.StartNew();
             Assert.Equal(ConversionErrorCode.TooLarge, await ToolRunner.FailureAsync(tool, input, format, parameters));
             Assert.True(sw.Elapsed < TimeSpan.FromSeconds(10), $"{tool.Declaration.Id} {kind} took {sw.Elapsed.TotalSeconds:F1}s");

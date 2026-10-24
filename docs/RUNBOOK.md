@@ -41,5 +41,7 @@ messages or paths) to stderr. The sandbox launcher never passes this variable.
   drop across integrity levels). Not worked around in v1.
 - Pictures dragged straight from web pages and email attachments (virtual files) must be saved
   first.
+- TIFF outputs carry no EXIF metadata (ImageMagick writes none into TIFF), even when "keep metadata"
+  is on. Location can't leak through TIFF for the same reason (known issue K5, accepted).
 - HEIC output is disabled pending a licensing decision; HEIC input ships via libde265 (HEVC patent
   risk recorded in CLAUDE.md).

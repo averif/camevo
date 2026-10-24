@@ -70,4 +70,6 @@
   <data name="Note_OutputFormatChanged" xml:space="preserve"><value>Saved as JPG or PNG because the original format can't be written.</value></data>
   <data name="ToolSkip_AlreadySmallEnough" xml:space="preserve"><value>Already this size or smaller</value></data>
   <data name="ToolSkip_NotSmaller" xml:space="preserve"><value>Already as small as possible</value></data>
+  <data name="Note_TargetSizeNotReached" xml:space="preserve"><value>Couldn't get it down to the size you chose; this is as small as it goes.</value></data>
+  <data name="ToolSkip_NothingToCrop" xml:space="preserve"><value>Already this shape</value></data>
 </root>
