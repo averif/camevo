@@ -172,3 +172,33 @@ public sealed class ToolRunUiTests : IDisposable
         Assert.Equal(PngBytes, File.ReadAllBytes(input));
     }
 }
+
+/// <summary>
+/// The owner's Crop bug (2026-10-25): every choice of every tool reachable by mouse in one natural
+/// movement, through the real window (its DPI scale and screen placement) and the same drop-target calls
+/// OLE makes. One file (Compress 2, Resize 6, Crop 5, Rotate/Flip 5, Strip 1 choices) and two files
+/// (+ Combine 3), with the wheel opened in the middle and against every edge and corner.
+/// </summary>
+[Collection("UI")]
+public class ToolsWheelPointerUiTests
+{
+    [Theory]
+    [InlineData("png", "center", 24)]
+    [InlineData("jpg,png", "center", 28)]
+    [InlineData("jpg,png", "topleft", 28)]
+    [InlineData("jpg,png", "topright", 28)]
+    [InlineData("jpg,png", "bottomleft", 28)]
+    [InlineData("jpg,png", "bottomright", 28)]
+    [InlineData("jpg,png", "left", 28)]
+    [InlineData("jpg,png", "top", 28)]
+    [InlineData("jpg,png", "right", 28)]
+    [InlineData("jpg,png", "bottom", 28)]
+    [InlineData("svg", "center", 19)]
+    public void Every_choice_of_every_tool_is_reached_by_pointer_and_dropping_runs_it(string selection, string placement, int drops)
+    {
+        using var host = new Host("trace", selection, placement);
+        host.Click("Trace");
+        var result = host.WaitForStatus(s => s.StartsWith("TRACE", StringComparison.Ordinal), "trace");
+        Assert.Equal($"TRACE {drops}/{drops} inside=True keys=ok", result);
+    }
+}

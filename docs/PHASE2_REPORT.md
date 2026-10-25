@@ -156,6 +156,24 @@ starts after T8.
   - "Custom…" is not on the ring yet (T9).
   - **Manual checks for you:** [PHASE2_MANUAL_CHECKS.md](PHASE2_MANUAL_CHECKS.md).
 
+- **Fix (K7, owner's manual test 2026-10-25): only the choice in line with a tool could be
+  reached by mouse.** Three causes: the choices sat at the tools' own angles all round the
+  circle; crossing the tool band on the way out switched tools; and the layered window let
+  transparent gaps fall through, so OLE reported "drag left" and the highlight cleared.
+  - Design A (approved): the fan is centred on its tool (60° per choice at most); the outer half
+    of the tool band, the gap and the band keep the tool; switching happens only in the inner
+    half, the centre clears; a faint backing disc behind both wheels; the highlight follows the
+    pointer only when it really moved, so a still pointer never undoes an arrow-key choice.
+    The wheel stays 300 DIP.
+  - The drop still runs what is under the pointer (as on the Conversions wheel); Enter runs the
+    keyboard choice.
+  - Tests: Core pointer paths for 2, 3, 5 and 6 choices (`ToolWheelPointerTests`); real-window
+    traces through the drop-target calls for every choice of every tool, at the centre and at
+    every edge and corner (`ToolsWheelPointerUiTests`, 11 runs, incl. "keys survive a still
+    pointer"); every choice's output name and pixel or page size through the sandbox
+    (`ToolChoiceOutputTests`).
+  - **Not verified:** a real mouse drag from Explorer (W12–W15, D1, D2).
+
 ## Next
 
 Your manual checks (W, K, D), then T9 (Custom dialogs, crop selector) and T10 (the hotkey).

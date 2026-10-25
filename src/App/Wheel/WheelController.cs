@@ -38,6 +38,11 @@ internal sealed class WheelController : IDropSink
     private CancellationTokenSource? _inspection;
     private long _releasedSince;
 
+    // Last pointer position seen by the drop target. OLE calls DragOver repeatedly even when the mouse
+    // is still; only a real move may change the highlight, so a still pointer never overrides a choice
+    // made with the arrow keys (owner-approved, 2026-10-25).
+    private (int X, int Y)? _lastPointer;
+
     public WheelController(
         WheelWindow window,
         CapabilityMatrix matrix,
@@ -88,6 +93,7 @@ internal sealed class WheelController : IDropSink
         _toolSession = new ToolWheelSession();
         Kind = kind;
         _files = [];
+        _lastPointer = null;
         DropTarget?.BeginSession();
 
         var scale = _screen.ScaleAt(cursor);
@@ -198,6 +204,7 @@ internal sealed class WheelController : IDropSink
 
     public void OnLeave()
     {
+        _lastPointer = null;
         _session.Hover(-1);
         _toolSession.HoverTool(-1);
         Render();
@@ -207,7 +214,7 @@ internal sealed class WheelController : IDropSink
     {
         if (Kind == WheelKind.Tools)
         {
-            PointAt(x, y);
+            PointAt(x, y); // the drop point decides, as on the Conversions wheel
             var choice = _toolSession.Apply();
             if (choice is not null)
             {
@@ -227,43 +234,41 @@ internal sealed class WheelController : IDropSink
         Close(item is null ? "dropped outside a segment" : "dropped on a segment");
     }
 
+    /// <summary>
+    /// The highlight follows the pointer only when it really moved (a still pointer never overrides an
+    /// arrow-key choice). The cursor, like the drop, always reflects where the pointer is: Copy only
+    /// where a drop would run something; the hub never does (Phase 1 rule M9).
+    /// </summary>
     private DropFeedback Feedback(int x, int y)
     {
+        var moved = _lastPointer != (x, y);
+        _lastPointer = (x, y);
         if (Kind == WheelKind.Tools)
         {
-            PointAt(x, y);
-            Render();
-            return _toolSession.AcceptsDrop && _toolSession.HighlightedItem is not null ? DropFeedback.Copy : DropFeedback.None;
+            var hit = _window.ToolHitAt(x, y, _toolSession);
+            if (moved)
+            {
+                _toolSession.ApplyHit(hit);
+                Render();
+            }
+
+            var droppable = hit.Kind is ToolHitKind.Tool or ToolHitKind.Preset
+                || (hit.Kind is ToolHitKind.KeepTool or ToolHitKind.Keep && _toolSession.HighlightedItem is not null);
+            return _toolSession.AcceptsDrop && droppable ? DropFeedback.Copy : DropFeedback.None;
         }
 
         var index = _window.SegmentAt(x, y);
-        _session.Hover(index);
-        Render();
+        if (moved)
+        {
+            _session.Hover(index);
+            Render();
+        }
+
         return _session.AcceptsDrop && index >= 0 ? DropFeedback.Copy : DropFeedback.None;
     }
 
-    /// <summary>Updates the File tools highlight from the pointer: a tool, a preset of the ring, the gap
-    /// between the rings (unchanged), or nothing.</summary>
-    private void PointAt(int x, int y)
-    {
-        var hit = _window.ToolHitAt(x, y);
-        switch (hit.Kind)
-        {
-            case ToolHitKind.Tool:
-                if (hit.Index != _toolSession.HighlightedTool || _toolSession.HighlightedPreset >= 0)
-                {
-                    _toolSession.HoverTool(hit.Index);
-                }
-
-                break;
-            case ToolHitKind.Preset:
-                _toolSession.HoverPreset(hit.Index);
-                break;
-            case ToolHitKind.Clear:
-                _toolSession.HoverTool(-1);
-                break;
-        }
-    }
+    /// <summary>Updates the File tools highlight from the pointer (rules in <see cref="ToolWheelLayout"/>).</summary>
+    private void PointAt(int x, int y) => _toolSession.ApplyHit(_window.ToolHitAt(x, y, _toolSession));
 
     private void Render()
     {

@@ -71,6 +71,26 @@ public sealed class ToolWheelSession
         }
     }
 
+    /// <summary>Applies a pointer hit from <see cref="ToolWheelLayout.HitTest"/>.</summary>
+    public void ApplyHit(ToolHit hit)
+    {
+        switch (hit.Kind)
+        {
+            case ToolHitKind.Clear:
+                HoverTool(-1);
+                break;
+            case ToolHitKind.Tool when hit.Index != HighlightedTool || HighlightedPreset >= 0:
+                HoverTool(hit.Index);
+                break;
+            case ToolHitKind.Preset:
+                HoverPreset(hit.Index);
+                break;
+            case ToolHitKind.KeepTool:
+                HoverPreset(-1);
+                break;
+        }
+    }
+
     /// <summary>Left/Right: the next tool, or the next preset once in the ring, wrapping around.</summary>
     public void Navigate(int step)
     {

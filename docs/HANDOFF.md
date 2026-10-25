@@ -43,7 +43,8 @@ The repo is local only: there is no remote, so never push. The branch is `main`.
 | ba0c63a | Phase 2 T6: `CombineTool` (one image decoded at a time with every Phase 1 safeguard; image-size or A4/Letter pages turning per image, 10 mm margin, never past 300 dpi; delete-on-close temp PDF inside the sandbox; caps 512 MB embedded, 2,000 pages, 500 inputs); shared `ImageConverter.Decode`/`ToPdfPages`; R2 measured; packages rebuilt with the page-offset fix |
 | 92d2d01 | Combine leaves out damaged images and reports them (owner decision): `InputFailure` in the outcome and the worker result, checked by `WorkerResult.ToOutcome` on the app side |
 | 6dc46a8 | Phase 2 T7: `ToolBatchPipeline` (per-file tools in parallel with suffix names, skips discard the temp output; Combine as one job in natural order, one PDF carried by the first included input, left-out images reported, "needs two images" skip); `FileResult.ToolSkip`; `Created` = results that carry an output; end-to-end tests with real files, sandbox and Recycle Bin |
-| (T8 commit) | Phase 2 T8: two wheel keys and switching (`InteractionController`), chords never a tap (`TapDetector`), `ToolWheelSession` + `ToolDefaults`, File tools wheel with preset ring (`WheelWindow`/`WheelController`), `ConversionService.StartTool`, tool notifications, Settings additions; UI tests; PHASE2_MANUAL_CHECKS.md |
+| 78d4d47 | Phase 2 T8: two wheel keys and switching (`InteractionController`), chords never a tap (`TapDetector`), `ToolWheelSession` + `ToolDefaults`, File tools wheel with preset ring (`WheelWindow`/`WheelController`), `ConversionService.StartTool`, tool notifications, Settings additions; UI tests; PHASE2_MANUAL_CHECKS.md |
+| (fix commit) | Fix (owner's manual test, K7): only the choice in line with a tool could be reached by mouse. Design A (owner-approved): choices fan out centred on their tool (`ToolWheelLayout`, Core); the outer half of the tool band, the gap and the band keep the tool, switching only in the inner half; a faint backing disc so gaps no longer fire "drag left"; the highlight only follows a pointer that really moved. Tests: Core pointer paths, real-window pointer traces at the centre and every edge/corner (`ToolsWheelPointerUiTests`), every choice's output name and size through the sandbox (`ToolChoiceOutputTests`) |
 
 What exists:
 
@@ -96,6 +97,7 @@ What exists:
 | K4 | **UI test harness timing under load** (2026-10-22): the first UI test's test host took over 15 s to start, and UI Automation calls timed out (COMException 0x80131505), while the other test projects used every core on battery. The 100 MP test also failed once (time budget) | **Harness fixed** in the T1 commit: host start-up wait 60 s, and UI Automation timeouts count as "not found yet" while waiting. What the tests check is unchanged. Note: piping `check.ps1` through PowerShell 5.1 with `*>&1` aborts at the first stderr line and hides failure messages; run it as `powershell -File scripts/check.ps1 > log 2>&1` |
 | K5 | **TIFF outputs carry no EXIF at all** (found 2026-10-23): ImageMagick writes no EXIF or GPS directory into TIFF, so "keep metadata" (the default) silently drops EXIF in every TIFF output, conversions included. Location can't leak there. The Phase 1 GPS test was only checking fields libvips can see, which never include TIFF GPS; it now also reads the TIFF tags | **Accepted by the owner 2026-10-24** (decision log): documented, privacy-safe, not worked around |
 | K6 | **Smart App Control blocks unsigned builds** (2026-10-23): it refused to load a freshly built, unsigned test DLL on the owner's PC (Code Integrity event 3077). The owner turned it off on this PC. Customers with Smart App Control on would very likely have our unsigned app blocked the same way | Code signing (Phase 7) is likely required, not optional. If tests are ever blocked again: Code Integrity log, event 3077 |
+| K7 | **File tools wheel: only the choice in line with a tool was reachable** (owner, 2026-10-25, Crop). The choices ring used the tools' angles all round the circle, the tool band switched tools on the way out, and transparent gaps in the layered window made OLE report "drag left", clearing the highlight | **Fixed 2026-10-25** (design A, see the commit table). Conversions wheel was not affected by the ring problem but gets the backing disc and the moved-pointer rule too. Owner to re-test W2, W3, W12–W15 and D1/D2 |
 | K3 | The **performance test is flaky on battery**: it failed in 2 of 4 full `check.ps1` runs on 2026-10-20 and passes on its own | Not fixed; see "check.ps1 timing". Ask the owner before touching it |
 | U9 | HEIC: no independent HEVC pixel decoder on this PC, so "content upright, natural colour" is a by-eye check | Owner passed section H on their PC |
 
@@ -207,7 +209,7 @@ and it only runs on a PC that has the local files.
 ## Next steps
 
 1. **The owner runs [PHASE2_MANUAL_CHECKS.md](PHASE2_MANUAL_CHECKS.md)** with fresh packages
-   (sections W, K, D). Fix what it turns up first.
+   (sections W, K, D; W12–W15 are the re-test for K7). Fix what it turns up first.
 2. **Phase 2, slice T9** (PHASE2_PLAN.md section 10): "Custom…" on the preset ring and its dialogs
    (resize size, compress target, combine order) and the visual crop selector (raw-pixel preview
    from the worker; the app never decodes images).

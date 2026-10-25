@@ -18,7 +18,7 @@ first.
 |---|---|---|
 | W1 | Drag one JPG from Explorer, tap **Ctrl** | The File tools wheel: Compress, Resize, Crop, Rotate / Flip, Strip metadata (no Combine for one file). Centre: "1 file" |
 | W2 | Hover each tool | It highlights; an outer ring shows its choices (e.g. Resize: 50%, 25%, 3840 px…); the centre shows the tool's name |
-| W3 | Move from a tool **outwards** onto one of its choices | The tool stays highlighted while you cross the small gap; the choice highlights; the centre shows it |
+| W3 | Move from a tool **outwards** onto one of its choices | The choices fan out **centred on the tool**. The tool stays highlighted while you cross the gap; the choice highlights; the centre shows it |
 | W4 | Drop on **Rotate / Flip → 90° right** | A notification "Rotate / Flip: done."; `name (rotated).jpg` next to the original, turned right; the original unchanged |
 | W5 | Drop on **Compress** itself (not a choice) | "Compress: done." and `name (compressed).jpg`, or, if it couldn't be made smaller, "1 skipped: Already as small as possible" and **no** new file |
 | W6 | Select 3 images, tap Ctrl, drop on **Combine to PDF** | One PDF named after the first image in name order, e.g. `IMG_0001 (combined).pdf`; "Combined 3 images into a PDF." |
@@ -27,6 +27,10 @@ first.
 | W9 | Keyboard: drag, tap Ctrl, press **→** until Resize, **↑** into its ring, **→** to another size, **Enter** | That size is used (`name (1280 px).jpg` etc.); release the mouse afterwards. **↓** goes back from the ring to the tool |
 | W10 | Drag, tap Ctrl, press **Esc** | Wheel closes; Explorer cancels the drag; nothing is created |
 | W11 | Drag an SVG, tap Ctrl | Only Resize, Crop, Rotate / Flip |
+| W12 | **Re-test of the Crop bug (K7).** Crop: move out of its slice, then drop on **each** of 1:1, 4:3, 3:2, 16:9, 9:16 in turn (one drag each) | Every one can be highlighted and dropped on; `name (cropped).jpg` has that shape |
+| W13 | Same for **Resize** (6 choices) and **Rotate / Flip** (5): reach the first and the last choice of the fan | Reachable without the highlight jumping to another tool; output names `(640 px)`, `(flipped)` etc. |
+| W14 | With a fan open, slide the pointer sideways through the **outer half** of a neighbouring tool, then dip into the **inner half** near the centre | Outer half: your tool stays. Inner half: the neighbour takes over. Centre: nothing highlighted |
+| W15 | **Arrow keys during a drag:** hover a choice, keep the mouse **still**, press → once, then **Enter** | The highlight moves to the next choice and stays there (it must not jump back); Enter runs it. Note: **releasing the mouse** runs whatever is under the pointer, not the key choice |
 
 ## K. Two keys, and Ctrl during a drag (plan section 7, C1–C7)
 
@@ -46,7 +50,7 @@ first.
 
 | # | Do | Expect |
 |---|---|---|
-| D1 | Open the File tools wheel near each screen edge and corner | The whole wheel, including the outer ring, stays on screen |
+| D1 | Open the File tools wheel near each screen edge and corner, and reach a choice on the far side of a tool | The whole wheel stays on screen; the choices are reachable there too |
 | D2 | Second monitor; 100% + 150% scaling | Both rings sized and placed correctly; hovering a choice hits what you see |
 | D3 | High contrast on | Both rings readable with outlines |
 | D4 | Narrator on, File tools wheel, arrows | Narrator reads tool names, and "Resize: 50%" style names in the ring |

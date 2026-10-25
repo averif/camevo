@@ -23,6 +23,9 @@ namespace WheelConvt.App.TestHost;
 ///   wheel png | jpg,png | none | folder | gif     show the Conversions wheel for that selection
 ///   tools png | jpg,png | svg | ...                show the File tools wheel for that selection
 ///   switch png                                     Conversions wheel with "SwitchTools"/"SwitchConversions" buttons
+///   trace png | jpg,png  center | topleft | ...    "Trace": pointer paths through the real drop-target
+///                                                  path (OnEnter/OnOver/OnDrop) to every choice of every
+///                                                  tool, with the wheel opened at that screen position
 ///   settings                                       show the settings window (defaults)
 ///   notify                                         show a batch summary notification
 ///   convert &lt;input.png&gt; &lt;logdir&gt;                    real ConversionService batch to JPG on "Start"; "Tool" = Rotate 90°
@@ -76,6 +79,12 @@ internal static class Program
                     break;
                 case "switch":
                     ShowWheel(args.ElementAtOrDefault(1) ?? "png", Report, app.Dispatcher, keys.Reader, WheelKind.Conversions, panel, withSwitch: true);
+                    break;
+                case "trace":
+                    var trace = new Button { Content = "Trace", Margin = new Thickness(2) };
+                    AutomationProperties.SetAutomationId(trace, "Trace");
+                    trace.Click += async (_, _) => Report(await PointerTrace.Run(Selection(args[1]), args[2]));
+                    panel.Children.Add(trace);
                     break;
                 case "settings":
                     var settings = new SettingsWindow(AppSettings.Default);
@@ -235,7 +244,7 @@ internal static class Program
         }
     }
 
-    private static IReadOnlyList<SelectedFile> Selection(string scenario) => scenario switch
+    internal static IReadOnlyList<SelectedFile> Selection(string scenario) => scenario switch
     {
         "none" => [],
         "folder" => [new SelectedFile(@"C:\x\folder", true, DetectionResult.Unrecognized)],
@@ -267,4 +276,152 @@ internal sealed class HeldButtonScreen(IScreen inner) : IScreen
     public double ScaleAt(PixelPoint point) => inner.ScaleAt(point);
 
     public PixelRect WorkAreaAt(PixelPoint point) => inner.WorkAreaAt(point);
+}
+
+/// <summary>
+/// The owner's Crop bug (2026-10-25) through the real window: for every choice of every tool, open the
+/// File tools wheel at a screen position, move the pointer from the hub into the tool's slice, outward,
+/// then along the choices band (screen points from the real window, its DPI scale and placement), and
+/// drop there through the same IDropSink calls OLE makes. Checks the tool never changes on the way and
+/// the drop runs exactly that choice. Then: a still pointer never overrides an arrow-key choice.
+/// </summary>
+internal static class PointerTrace
+{
+    private const double BandRadius = (ToolWheelLayout.PresetInnerRadius + ToolWheelLayout.OuterRadius) / 2;
+
+    public static async Task<string> Run(IReadOnlyList<SelectedFile> selection, string placement)
+    {
+        var catalog = Engines.Images.ImageToolDeclarations.Catalog();
+        var window = new WheelWindow();
+        ToolChoice? applied = null;
+        var controller = new WheelController(
+            window,
+            DeclaredImageConverter.Matrix(),
+            catalog,
+            new HeldButtonScreen(new Screen()),
+            new AppLog(Path.Combine(Path.GetTempPath(), "wcvt-testhost-logs")),
+            (_, _) => { },
+            (choice, _) => applied = choice,
+            () => { });
+        var work = new Screen().WorkAreaAt(new PixelPoint(0, 0)); // the primary monitor
+        var cursor = Cursor(work, placement);
+        var payload = new DragPayload([.. selection.Select(f => f.Path)], null);
+        var failures = new List<string>();
+        var passed = 0;
+        var total = 0;
+        var inside = true;
+
+        async Task<ToolWheelLayout> Open()
+        {
+            applied = null;
+            controller.Open(cursor, System.Diagnostics.Stopwatch.GetTimestamp(), WheelKind.Tools);
+            controller.ShowSelection(selection);
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            return new ToolWheelLayout(controller.ToolSession.ToolCount);
+        }
+
+        (int X, int Y) At(double radius, double angle) => window.ScreenPointFor(radius * Math.Sin(angle), -radius * Math.Cos(angle));
+
+        var first = await Open();
+        var items = controller.ToolSession.Model!.Items;
+
+        // Opened near an edge, the whole wheel must still be on the screen.
+        for (var a = 0; a < 16; a++)
+        {
+            var (x, y) = At(ToolWheelLayout.OuterRadius, a * Math.PI / 8);
+            inside &= x >= work.Left && x < work.Right && y >= work.Top && y < work.Bottom;
+        }
+
+        for (var t = 0; t < items.Count; t++)
+        {
+            for (var p = -1; p < items[t].Presets.Count; p++) // -1: drop on the tool itself
+            {
+                total++;
+                var layout = total == 1 ? first : await Open();
+                var name = $"{items[t].Tool}/{(p < 0 ? "tool" : items[t].Presets[p].Id)}";
+                var toolAngle = layout.ToolCenter(t);
+                var end = p < 0 ? 80.0 : 124.0;
+                var point = At(20, toolAngle);
+                controller.OnEnter(payload, point.X, point.Y);
+                var ok = true;
+                for (var r = 22.0; r <= end && ok; r += 2)
+                {
+                    point = At(r, toolAngle);
+                    controller.OnOver(point.X, point.Y);
+                    ok = r <= ToolWheelLayout.HubRadius + 2 || controller.ToolSession.HighlightedTool == t;
+                }
+
+                if (p >= 0 && ok)
+                {
+                    var delta = layout.PresetCenter(t, p, items[t].Presets.Count) - toolAngle;
+                    delta = Math.Atan2(Math.Sin(delta), Math.Cos(delta));
+                    var steps = Math.Max(1, (int)Math.Ceiling(Math.Abs(delta) / (Math.PI / 90)));
+                    for (var i = 1; i <= steps && ok; i++)
+                    {
+                        point = At(end, toolAngle + (delta * i / steps));
+                        controller.OnOver(point.X, point.Y);
+                        ok = controller.ToolSession.HighlightedTool == t;
+                    }
+                }
+
+                if (!ok)
+                {
+                    failures.Add($"{name}: tool changed to {controller.ToolSession.HighlightedTool}");
+                    controller.Cancel();
+                    continue;
+                }
+
+                controller.OnDrop(payload, point.X, point.Y);
+                if (applied is { } c && c.Item.Tool == items[t].Tool && c.Preset?.Id == (p < 0 ? null : items[t].Presets[p].Id))
+                {
+                    passed++;
+                }
+                else
+                {
+                    failures.Add($"{name}: applied {applied?.Item.Tool}/{applied?.Preset?.Id ?? "tool"}");
+                }
+            }
+        }
+
+        // Arrow keys during the drag: a still pointer (OLE keeps calling DragOver) keeps the key's choice.
+        var keys = "n/a";
+        var multi = items.ToList().FindIndex(i => i.Presets.Count >= 2);
+        if (multi >= 0)
+        {
+            var layout = await Open();
+            var point = At(20, layout.ToolCenter(multi));
+            controller.OnEnter(payload, point.X, point.Y);
+            foreach (var (radius, angle) in new[] { (80.0, layout.ToolCenter(multi)), (124.0, layout.PresetCenter(multi, 0, items[multi].Presets.Count)) })
+            {
+                point = At(radius, angle);
+                controller.OnOver(point.X, point.Y);
+            }
+
+            controller.Navigate(1); // Right: the next choice
+            for (var i = 0; i < 5; i++)
+            {
+                controller.OnOver(point.X, point.Y);
+            }
+
+            var kept = controller.ToolSession.HighlightedPreset == 1;
+            controller.ApplyHighlighted();
+            keys = kept && applied?.Preset?.Id == items[multi].Presets[1].Id ? "ok" : $"failed (preset {controller.ToolSession.HighlightedPreset})";
+            controller.Cancel();
+        }
+
+        return $"TRACE {passed}/{total} inside={inside} keys={keys}" + (failures.Count > 0 ? " | " + string.Join("; ", failures.Take(8)) : string.Empty);
+    }
+
+    private static PixelPoint Cursor(PixelRect w, string placement) => placement switch
+    {
+        "topleft" => new(w.Left + 2, w.Top + 2),
+        "topright" => new(w.Right - 3, w.Top + 2),
+        "bottomleft" => new(w.Left + 2, w.Bottom - 3),
+        "bottomright" => new(w.Right - 3, w.Bottom - 3),
+        "left" => new(w.Left + 2, (w.Top + w.Bottom) / 2),
+        "right" => new(w.Right - 3, (w.Top + w.Bottom) / 2),
+        "top" => new((w.Left + w.Right) / 2, w.Top + 2),
+        "bottom" => new((w.Left + w.Right) / 2, w.Bottom - 3),
+        _ => new((w.Left + w.Right) / 2, (w.Top + w.Bottom) / 2),
+    };
 }

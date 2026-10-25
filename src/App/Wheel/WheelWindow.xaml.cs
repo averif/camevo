@@ -25,14 +25,12 @@ internal sealed partial class WheelWindow : Window
     public const double InnerRadius = 54;
     private const double Center = 150;
 
-    /// <summary>File tools wheel: tools from <see cref="InnerRadius"/> to here, then a small gap, then
-    /// the preset ring to <see cref="OuterRadius"/>.</summary>
-    private const double ToolOuterRadius = 104;
-    private const double PresetInnerRadius = 108;
+    private const double ToolOuterRadius = ToolWheelLayout.ToolOuterRadius;
+    private const double PresetInnerRadius = ToolWheelLayout.PresetInnerRadius;
 
     private readonly List<WheelSegment> _segments = [];
     private readonly List<WheelSegment> _presetSegments = [];
-    private WheelGeometry _presetGeometry = new(0, PresetInnerRadius, OuterRadius);
+    private ToolWheelLayout _toolLayout = new(0);
     private bool _toolsShown;
     private string _toolsKey = string.Empty;
     private readonly TextBlock _hub = new();
@@ -126,7 +124,7 @@ internal sealed partial class WheelWindow : Window
         {
             _toolsShown = true;
             _toolsKey = key;
-            RebuildTools(tools, ring);
+            RebuildTools(tools, ring, session.HighlightedTool);
         }
 
         for (var i = 0; i < _segments.Count; i++)
@@ -153,30 +151,26 @@ internal sealed partial class WheelWindow : Window
         };
     }
 
-    /// <summary>What is under a physical-pixel screen point on the File tools wheel.</summary>
-    public ToolHit ToolHitAt(int screenX, int screenY)
+    /// <summary>What is under a physical-pixel screen point on the File tools wheel (rules in
+    /// <see cref="ToolWheelLayout.HitTest"/>).</summary>
+    public ToolHit ToolHitAt(int screenX, int screenY, ToolWheelSession session)
     {
-        if (!IsVisible || !_toolsShown || _segments.Count == 0)
+        ArgumentNullException.ThrowIfNull(session);
+        if (!IsVisible || !_toolsShown || _toolLayout.ToolCount == 0)
         {
             return ToolHit.Clear;
         }
 
         var p = Root.PointFromScreen(new Point(screenX, screenY));
-        var (dx, dy) = (p.X - Center, p.Y - Center);
-        var r = Math.Sqrt((dx * dx) + (dy * dy));
-        if (r > ToolOuterRadius && r < PresetInnerRadius)
-        {
-            return ToolHit.Keep; // the gap between the rings: keep the tool so its ring stays reachable
-        }
+        return _toolLayout.HitTest(p.X - Center, p.Y - Center, session.HighlightedTool, session.HighlightedItem?.Presets.Count ?? 0);
+    }
 
-        if (r >= PresetInnerRadius)
-        {
-            var preset = _presetGeometry.HitTest(dx, dy);
-            return preset.Kind == WheelHitKind.Segment && _presetSegments.Count > 0 ? ToolHit.ForPreset(preset.Index) : ToolHit.Clear;
-        }
-
-        var tool = _geometry.HitTest(dx, dy);
-        return tool.Kind == WheelHitKind.Segment ? ToolHit.ForTool(tool.Index) : ToolHit.Clear;
+    /// <summary>The physical-pixel screen point at an offset in DIPs from the wheel's centre (tests use it
+    /// to trace pointer paths through the real window, scaling and placement).</summary>
+    public (int X, int Y) ScreenPointFor(double dx, double dy)
+    {
+        var p = Root.PointToScreen(new Point(Center + dx, Center + dy));
+        return ((int)Math.Round(p.X), (int)Math.Round(p.Y));
     }
 
     private void SetWheelName(string name)
@@ -188,43 +182,59 @@ internal sealed partial class WheelWindow : Window
         }
     }
 
-    private void RebuildTools(IReadOnlyList<ToolWheelItem> tools, ToolWheelItem? ring)
+    private void RebuildTools(IReadOnlyList<ToolWheelItem> tools, ToolWheelItem? ring, int ringTool)
     {
         ApplyTheme();
         Root.Children.Clear();
         _segments.Clear();
         _presetSegments.Clear();
+        _toolLayout = new ToolWheelLayout(tools.Count);
         _geometry = new WheelGeometry(tools.Count, InnerRadius, ToolOuterRadius);
-        _presetGeometry = new WheelGeometry(ring?.Presets.Count ?? 0, PresetInnerRadius, OuterRadius);
 
-        if (tools.Count == 0)
-        {
-            var empty = new System.Windows.Shapes.Ellipse { Width = OuterRadius * 2, Height = OuterRadius * 2, Fill = _fill, Stroke = _stroke?.Brush, IsHitTestVisible = true };
-            Canvas.SetLeft(empty, Center - OuterRadius);
-            Canvas.SetTop(empty, Center - OuterRadius);
-            Root.Children.Add(empty);
-        }
-        else
-        {
-            // A faint backing for the preset ring area keeps the whole wheel droppable (layered windows
-            // pass fully transparent pixels through) and shows where the presets appear.
-            var backing = new System.Windows.Shapes.Path { Data = Annulus(PresetInnerRadius, OuterRadius), Fill = Frozen(Color.FromArgb(0x40, 0x1C, 0x26, 0x33)) };
-            if (SystemParameters.HighContrast)
-            {
-                backing.Fill = SystemColors.WindowBrush;
-            }
-
-            Root.Children.Add(backing);
-        }
-
+        AddBacking();
         AddRing(tools.Select(t => (ToolLabels.For(t.Tool), ToolLabels.For(t.Tool), "WheelTool_" + t.Tool)).ToList(), _geometry, InnerRadius + 4, ToolOuterRadius, _segments, 11);
-        if (ring is not null)
+
+        // The highlighted tool's choices: a fan on the outer band centred on its slice (design A).
+        if (ring is not null && ringTool >= 0)
         {
             var toolName = ToolLabels.For(ring.Tool);
-            AddRing(ring.Presets.Select(p => (ToolLabels.For(p.Parameters), Strings.Format(Strings.WheelPresetItemName, toolName, ToolLabels.For(p.Parameters)), "WheelPreset_" + p.Id)).ToList(), _presetGeometry, PresetInnerRadius, OuterRadius, _presetSegments, 10);
+            var count = ring.Presets.Count;
+            var sweep = ToolWheelLayout.PresetSweep(count);
+            for (var j = 0; j < count; j++)
+            {
+                var mid = _toolLayout.PresetCenter(ringTool, j, count);
+                var gap = 0.03;
+                var shape = Sector(mid - (sweep / 2) + gap, mid + (sweep / 2) - gap, PresetInnerRadius, OuterRadius);
+                var labelAt = OnCircle((PresetInnerRadius + OuterRadius) / 2, mid);
+                var maxWidth = Math.Max(30, Math.Min((OuterRadius - PresetInnerRadius) * 2.2, sweep * (PresetInnerRadius + OuterRadius) / 2 * 0.9));
+                var label = ToolLabels.For(ring.Presets[j].Parameters);
+                var segment = new WheelSegment(shape, _fill, _stroke, label, labelAt, _text, Strings.Format(Strings.WheelPresetItemName, toolName, label), "WheelPreset_" + ring.Presets[j].Id, 10, maxWidth);
+                _presetSegments.Add(segment);
+                Root.Children.Add(segment);
+            }
         }
 
         AddHub();
+    }
+
+    /// <summary>
+    /// A faint disc behind the whole wheel. A layered window lets fully transparent pixels fall through
+    /// to the window underneath, so without it the gaps between segments and rings make OLE report
+    /// "drag left the wheel", which cleared the highlight (found with the owner's Crop bug, 2026-10-25).
+    /// </summary>
+    private void AddBacking()
+    {
+        var backing = new System.Windows.Shapes.Ellipse
+        {
+            Width = OuterRadius * 2,
+            Height = OuterRadius * 2,
+            Fill = SystemParameters.HighContrast ? SystemColors.WindowBrush : Frozen(Color.FromArgb(0x40, 0x1C, 0x26, 0x33)),
+            Stroke = _stroke?.Brush,
+            IsHitTestVisible = true,
+        };
+        Canvas.SetLeft(backing, Center - OuterRadius);
+        Canvas.SetTop(backing, Center - OuterRadius);
+        Root.Children.Add(backing);
     }
 
     private void AddRing(IReadOnlyList<(string Label, string Name, string Id)> items, WheelGeometry geometry, double inner, double outer, List<WheelSegment> into, double fontSize)
@@ -280,6 +290,8 @@ internal sealed partial class WheelWindow : Window
         _presetSegments.Clear();
         var items = session.State is WheelSessionState.Ready or WheelSessionState.Applied ? session.Model?.Items ?? [] : [];
         _geometry = new WheelGeometry(items.Count, InnerRadius, OuterRadius);
+
+        AddBacking();
 
         // An empty ring (loading / message) still paints so it can receive the drag and show text.
         if (items.Count == 0)
@@ -377,26 +389,4 @@ internal sealed partial class WheelWindow : Window
         g.Freeze();
         return g;
     }
-}
-
-/// <summary>What the pointer is over on the File tools wheel.</summary>
-internal readonly record struct ToolHit(ToolHitKind Kind, int Index)
-{
-    public static readonly ToolHit Clear = new(ToolHitKind.Clear, -1);
-    public static readonly ToolHit Keep = new(ToolHitKind.Keep, -1);
-
-    public static ToolHit ForTool(int index) => new(ToolHitKind.Tool, index);
-
-    public static ToolHit ForPreset(int index) => new(ToolHitKind.Preset, index);
-}
-
-internal enum ToolHitKind
-{
-    /// <summary>Hub, outside, or the preset ring with no tool highlighted: nothing highlighted.</summary>
-    Clear,
-
-    /// <summary>The gap between the rings: leave the highlight as it is.</summary>
-    Keep,
-    Tool,
-    Preset,
 }
