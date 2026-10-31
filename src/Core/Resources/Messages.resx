@@ -47,6 +47,10 @@
   <data name="Preset_ResizePercent" xml:space="preserve"><value>{0}%</value></data>
   <data name="Preset_ResizeLongEdge" xml:space="preserve"><value>{0} px</value></data>
   <data name="Preset_ResizeExact" xml:space="preserve"><value>{0}×{1}</value></data>
+  <data name="Preset_ResizeFit" xml:space="preserve"><value>max {0}×{1}</value></data>
+  <data name="Preset_ResizeFitWidth" xml:space="preserve"><value>{0} px wide</value></data>
+  <data name="Preset_ResizeFitHeight" xml:space="preserve"><value>{0} px high</value></data>
+  <data name="Preset_Custom" xml:space="preserve"><value>Custom…</value></data>
   <data name="Preset_CropAspect" xml:space="preserve"><value>{0}:{1}</value></data>
   <data name="Preset_CropRectangle" xml:space="preserve"><value>Custom area</value></data>
   <data name="Preset_Rotate90Clockwise" xml:space="preserve"><value>90° right</value></data>
@@ -61,16 +65,26 @@
   <data name="Suffix_ResizePercent" xml:space="preserve"><value>{0}%</value></data>
   <data name="Suffix_ResizeLongEdge" xml:space="preserve"><value>{0} px</value></data>
   <data name="Suffix_ResizeExact" xml:space="preserve"><value>{0}×{1}</value></data>
+  <data name="Suffix_ResizeFit" xml:space="preserve"><value>max {0}×{1}</value></data>
+  <data name="Suffix_ResizeFitWidth" xml:space="preserve"><value>{0} px wide</value></data>
+  <data name="Suffix_ResizeFitHeight" xml:space="preserve"><value>{0} px high</value></data>
   <data name="Suffix_Crop" xml:space="preserve"><value>cropped</value></data>
   <data name="Suffix_Rotate" xml:space="preserve"><value>rotated</value></data>
   <data name="Suffix_Flip" xml:space="preserve"><value>flipped</value></data>
   <data name="Suffix_StripMetadata" xml:space="preserve"><value>no metadata</value></data>
   <data name="Suffix_Combine" xml:space="preserve"><value>combined</value></data>
   <data name="Error_InvalidToolSettings" xml:space="preserve"><value>These settings can't be used for this image.</value></data>
+  <data name="Error_CropOutsideImage" xml:space="preserve"><value>The selected area doesn't fit this image or one of its pages.</value></data>
   <data name="Note_OutputFormatChanged" xml:space="preserve"><value>Saved as JPG or PNG because the original format can't be written.</value></data>
   <data name="ToolSkip_AlreadySmallEnough" xml:space="preserve"><value>Already this size or smaller</value></data>
   <data name="ToolSkip_NotSmaller" xml:space="preserve"><value>Already as small as possible</value></data>
   <data name="Note_TargetSizeNotReached" xml:space="preserve"><value>Couldn't get it down to the size you chose; this is as small as it goes.</value></data>
   <data name="ToolSkip_NothingToCrop" xml:space="preserve"><value>Already this shape</value></data>
   <data name="ToolSkip_NotEnoughImages" xml:space="preserve"><value>Combine needs at least two images</value></data>
+  <data name="Custom_Percent" xml:space="preserve"><value>Enter a whole number from 1 to 400.</value></data>
+  <data name="Custom_Pixels" xml:space="preserve"><value>Enter a whole number of pixels from 1 to 30,000.</value></data>
+  <data name="Custom_WidthOrHeight" xml:space="preserve"><value>Enter a width, a height, or both.</value></data>
+  <data name="Custom_WidthAndHeight" xml:space="preserve"><value>Enter both a width and a height (at most 250 megapixels), or tick "Keep aspect ratio".</value></data>
+  <data name="Custom_TargetSize" xml:space="preserve"><value>Enter a size from 10 KB to 1024 MB.</value></data>
+  <data name="Custom_TargetNotForLossless" xml:space="preserve"><value>A target size isn't possible for PNG or TIFF files. Choose a level instead.</value></data>
 </root>

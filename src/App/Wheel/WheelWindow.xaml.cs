@@ -144,6 +144,7 @@ internal sealed partial class WheelWindow : Window
             WheelSessionState.Loading => Strings.WheelLoading,
             WheelSessionState.Applied => Strings.WheelWorking,
             _ when session.HighlightedPresetValue is { } p => ToolLabels.For(p.Parameters),
+            _ when session.HighlightedItem is { } t && t.IsCustom(session.HighlightedPreset) => ToolLabels.Custom,
             _ when session.HighlightedItem is { } t => ToolLabels.For(t.Tool),
             _ when session.Model is { Message: not WheelMessage.None } m => UserMessages.For(m.Message),
             _ when session.Model is { Items.Count: > 0 } m => FileCount(m.Items.Max(i => i.FileIndexes.Count)),
@@ -162,7 +163,7 @@ internal sealed partial class WheelWindow : Window
         }
 
         var p = Root.PointFromScreen(new Point(screenX, screenY));
-        return _toolLayout.HitTest(p.X - Center, p.Y - Center, session.HighlightedTool, session.HighlightedItem?.Presets.Count ?? 0);
+        return _toolLayout.HitTest(p.X - Center, p.Y - Center, session.HighlightedTool, session.HighlightedItem?.ChoiceCount ?? 0);
     }
 
     /// <summary>The physical-pixel screen point at an offset in DIPs from the wheel's centre (tests use it
@@ -198,7 +199,7 @@ internal sealed partial class WheelWindow : Window
         if (ring is not null && ringTool >= 0)
         {
             var toolName = ToolLabels.For(ring.Tool);
-            var count = ring.Presets.Count;
+            var count = ring.ChoiceCount; // the presets, then "Custom…" when the tool has it
             var sweep = ToolWheelLayout.PresetSweep(count);
             for (var j = 0; j < count; j++)
             {
@@ -207,8 +208,10 @@ internal sealed partial class WheelWindow : Window
                 var shape = Sector(mid - (sweep / 2) + gap, mid + (sweep / 2) - gap, PresetInnerRadius, OuterRadius);
                 var labelAt = OnCircle((PresetInnerRadius + OuterRadius) / 2, mid);
                 var maxWidth = Math.Max(30, Math.Min((OuterRadius - PresetInnerRadius) * 2.2, sweep * (PresetInnerRadius + OuterRadius) / 2 * 0.9));
-                var label = ToolLabels.For(ring.Presets[j].Parameters);
-                var segment = new WheelSegment(shape, _fill, _stroke, label, labelAt, _text, Strings.Format(Strings.WheelPresetItemName, toolName, label), "WheelPreset_" + ring.Presets[j].Id, 10, maxWidth);
+                var custom = ring.IsCustom(j);
+                var label = custom ? ToolLabels.Custom : ToolLabels.For(ring.Presets[j].Parameters);
+                var id = "WheelPreset_" + (custom ? "custom" : ring.Presets[j].Id);
+                var segment = new WheelSegment(shape, _fill, _stroke, label, labelAt, _text, Strings.Format(Strings.WheelPresetItemName, toolName, label), id, 10, maxWidth);
                 _presetSegments.Add(segment);
                 Root.Children.Add(segment);
             }

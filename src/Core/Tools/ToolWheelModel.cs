@@ -11,7 +11,14 @@ public sealed record ToolWheelItem(
     IReadOnlyList<SkippedFile> Skipped,
     IReadOnlyList<ToolPreset> Presets,
     string DefaultPresetId,
-    bool CustomAvailable);
+    bool CustomAvailable)
+{
+    /// <summary>Choices on the ring: the presets, then "Custom…" (index <see cref="Presets"/>.Count) when
+    /// available.</summary>
+    public int ChoiceCount => Presets.Count + (CustomAvailable ? 1 : 0);
+
+    public bool IsCustom(int choice) => CustomAvailable && choice == Presets.Count;
+}
 
 public sealed record ToolWheelModel(IReadOnlyList<ToolWheelItem> Items, WheelMessage Message, IReadOnlyList<SkippedFile> Unsupported)
 {

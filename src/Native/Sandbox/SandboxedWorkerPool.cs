@@ -1,4 +1,5 @@
 using WheelConvt.Core.Conversion;
+using WheelConvt.Core.Formats;
 using WheelConvt.Core.Tools;
 using WheelConvt.Core.Worker;
 
@@ -34,7 +35,7 @@ public sealed record WorkerPoolOptions
 /// Everything a worker sends back is treated as untrusted: frame sizes, types and total output are
 /// bounded, and a worker that misbehaves is killed.
 /// </summary>
-public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IDisposable
+public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IPreviewRunner, IDisposable
 {
     private readonly WorkerPoolOptions _options;
     private readonly AppContainerProfile _container;
@@ -142,7 +143,44 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IDispo
         return RunCoreAsync((stdin, ct) => SendToolAsync(stdin, job, inputs, ct), total, inputs.Count, output, progress, cancellationToken);
     }
 
-    private async Task<ConversionOutcome> RunCoreAsync(Func<Stream, CancellationToken, Task> send, long inputBytes, int inputCount, Stream output, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
+    /// <summary>The crop selector's preview (T9): the worker decodes, the app only gets raw pixels,
+    /// at most <see cref="ImagePreview.MaxSide"/>² × 4 bytes, checked before use.</summary>
+    public async Task<ImagePreview> PreviewAsync(Stream input, ImageFormat format, ConversionOptions options, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(options);
+        using var pixels = new BoundedBuffer((long)ImagePreview.MaxSide * ImagePreview.MaxSide * 4);
+        WorkerPreviewResult? result = null;
+        await RunCoreAsync(
+            (stdin, ct) => SendPreviewAsync(stdin, format, options, input, ct),
+            KnownLength(input),
+            pixels,
+            new Progress<ConversionProgress>(),
+            (type, payload, _) =>
+            {
+                if (type != FrameType.PreviewResult)
+                {
+                    return null;
+                }
+
+                result = Frames.ReadJson<WorkerPreviewResult>(payload);
+                return ConversionOutcome.Plain;
+            },
+            cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return result!.ToPreview(pixels.ToArray(), options.Limits);
+        }
+        catch (WorkerProtocolException ex)
+        {
+            throw new ConversionException(ConversionErrorCode.WorkerCrashed, ex); // a worker that lies about its pixels isn't trusted
+        }
+    }
+
+    private Task<ConversionOutcome> RunCoreAsync(Func<Stream, CancellationToken, Task> send, long inputBytes, int inputCount, Stream output, IProgress<ConversionProgress> progress, CancellationToken cancellationToken) =>
+        RunCoreAsync(send, inputBytes, output, progress, (type, payload, written) => type == FrameType.Result ? Frames.ReadJson<WorkerResult>(payload).ToOutcome(inputCount, written) : null, cancellationToken);
+
+    private async Task<ConversionOutcome> RunCoreAsync(Func<Stream, CancellationToken, Task> send, long inputBytes, Stream output, IProgress<ConversionProgress> progress, Func<FrameType, byte[], long, ConversionOutcome?> finish, CancellationToken cancellationToken)
     {
         await _slots.WaitAsync(cancellationToken).ConfigureAwait(false);
         SandboxedProcess? worker = null;
@@ -159,7 +197,7 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IDispo
             await using var killOnCancel = linked.Token.Register(worker.Kill).ConfigureAwait(false);
             try
             {
-                var outcome = await ExchangeAsync(worker, send, inputCount, output, progress, linked.Token).ConfigureAwait(false);
+                var outcome = await ExchangeAsync(worker, send, output, progress, finish, linked.Token).ConfigureAwait(false);
                 reusable = !worker.HasExited;
                 return outcome;
             }
@@ -221,11 +259,11 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IDispo
         return scaled < _options.MaxWallClock ? scaled : _options.MaxWallClock;
     }
 
-    private async Task<ConversionOutcome> ExchangeAsync(SandboxedProcess worker, Func<Stream, CancellationToken, Task> sendRequest, int inputCount, Stream output, IProgress<ConversionProgress> progress, CancellationToken ct)
+    private async Task<ConversionOutcome> ExchangeAsync(SandboxedProcess worker, Func<Stream, CancellationToken, Task> sendRequest, Stream output, IProgress<ConversionProgress> progress, Func<FrameType, byte[], long, ConversionOutcome?> finish, CancellationToken ct)
     {
         // Send and receive concurrently so neither side can block the other on a full pipe.
         var send = Task.Run(() => sendRequest(worker.StandardInput, ct), ct);
-        var receive = Task.Run(() => ReceiveAsync(worker.StandardOutput, inputCount, output, progress, ct), ct);
+        var receive = Task.Run(() => ReceiveAsync(worker.StandardOutput, output, progress, finish, ct), ct);
         try
         {
             await send.ConfigureAwait(false);
@@ -242,6 +280,20 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IDispo
     private static async Task SendAsync(Stream stdin, ConversionJob job, Stream input, CancellationToken ct)
     {
         await Frames.WriteJsonAsync(stdin, FrameType.Request, new WorkerRequest(job.From, job.To, job.Options), ct).ConfigureAwait(false);
+        var buffer = new byte[Frames.DataChunk];
+        int read;
+        while ((read = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+        {
+            await Frames.WriteAsync(stdin, FrameType.Data, buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+        }
+
+        await Frames.WriteAsync(stdin, FrameType.End, ReadOnlyMemory<byte>.Empty, ct).ConfigureAwait(false);
+        await stdin.FlushAsync(ct).ConfigureAwait(false);
+    }
+
+    private static async Task SendPreviewAsync(Stream stdin, ImageFormat format, ConversionOptions options, Stream input, CancellationToken ct)
+    {
+        await Frames.WriteJsonAsync(stdin, FrameType.PreviewRequest, new WorkerPreviewRequest(format, options), ct).ConfigureAwait(false);
         var buffer = new byte[Frames.DataChunk];
         int read;
         while ((read = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
@@ -271,7 +323,9 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IDispo
         await stdin.FlushAsync(ct).ConfigureAwait(false);
     }
 
-    private async Task<ConversionOutcome> ReceiveAsync(Stream stdout, int inputCount, Stream output, IProgress<ConversionProgress> progress, CancellationToken ct)
+    /// <summary>Reads progress, output and errors until <paramref name="finish"/> accepts a frame as the
+    /// answer; any other frame is a protocol error.</summary>
+    private async Task<ConversionOutcome> ReceiveAsync(Stream stdout, Stream output, IProgress<ConversionProgress> progress, Func<FrameType, byte[], long, ConversionOutcome?> finish, CancellationToken ct)
     {
         long written = 0;
         while (true)
@@ -293,13 +347,11 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IDispo
 
                     await output.WriteAsync(frame.Payload, ct).ConfigureAwait(false);
                     break;
-                case FrameType.Result:
-                    return Frames.ReadJson<WorkerResult>(frame.Payload).ToOutcome(inputCount, written);
                 case FrameType.Error:
                     var e = Frames.ReadJson<WorkerError>(frame.Payload);
                     throw new ConversionException(Enum.IsDefined(e.Code) ? e.Code : ConversionErrorCode.Internal);
                 default:
-                    throw new WorkerProtocolException("Unexpected frame from worker.");
+                    return finish(frame.Type, frame.Payload, written) ?? throw new WorkerProtocolException("Unexpected frame from worker.");
             }
         }
     }
@@ -377,5 +429,48 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IDispo
         }
 
         _slots.Dispose();
+    }
+}
+
+/// <summary>An in-memory output that refuses to grow past <paramref name="limit"/> bytes (a worker can't
+/// make the app hold more than a preview's worth of pixels).</summary>
+internal sealed class BoundedBuffer(long limit) : MemoryStream
+{
+    public override void Write(byte[] buffer, int offset, int count)
+    {
+        Check(count);
+        base.Write(buffer, offset, count);
+    }
+
+    public override void Write(ReadOnlySpan<byte> buffer)
+    {
+        Check(buffer.Length);
+        base.Write(buffer);
+    }
+
+    public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+    {
+        Check(count);
+        return base.WriteAsync(buffer, offset, count, cancellationToken);
+    }
+
+    public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        Check(buffer.Length);
+        return base.WriteAsync(buffer, cancellationToken);
+    }
+
+    public override void WriteByte(byte value)
+    {
+        Check(1);
+        base.WriteByte(value);
+    }
+
+    private void Check(long count)
+    {
+        if (Length + count > limit)
+        {
+            throw new WorkerProtocolException("Worker output exceeds the limit.");
+        }
     }
 }

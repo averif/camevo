@@ -110,6 +110,9 @@ public enum ConversionErrorCode
 
     /// <summary>A tool's settings can't be used (out of range, wrong tool, or more than 4× upscaling).</summary>
     InvalidToolSettings,
+
+    /// <summary>A crop rectangle reaches outside the image or one of its pages (T9 decision C).</summary>
+    CropOutsideImage,
 }
 
 /// <summary>Typed failure. The message is for developers only; users see the text mapped from

@@ -85,6 +85,9 @@ internal sealed class WheelController : IDropSink
 
     public ToolWheelSession ToolSession => _toolSession;
 
+    /// <summary>Where the wheel was last shown (physical pixels): the monitor dialogs after it belong on.</summary>
+    public PixelPoint Center { get; private set; }
+
     public void Open(PixelPoint cursor, long triggerTimestamp, WheelKind kind = WheelKind.Conversions)
     {
         _dropGrace.Stop();
@@ -99,6 +102,7 @@ internal sealed class WheelController : IDropSink
         var scale = _screen.ScaleAt(cursor);
         var radius = (int)Math.Ceiling(WheelWindow.DipSize / 2 * scale);
         var center = WheelPlacement.Clamp(cursor, radius, _screen.WorkAreaAt(cursor));
+        Center = center;
         Render();
         _window.ShowAt(center, scale);
 
@@ -334,7 +338,7 @@ internal sealed class WheelController : IDropSink
     private void StartTool(ToolChoice choice)
     {
         var files = _files;
-        _log.Info($"tool {choice.Item.Tool} ({choice.Preset?.Id ?? "default"}) on {choice.Item.FileIndexes.Count} file(s); {choice.Item.Skipped.Count} skipped");
+        _log.Info($"tool {choice.Item.Tool} ({(choice.Custom ? "custom" : choice.Preset?.Id ?? "default")}) on {choice.Item.FileIndexes.Count} file(s); {choice.Item.Skipped.Count} skipped");
         _startTool(choice, files);
     }
 

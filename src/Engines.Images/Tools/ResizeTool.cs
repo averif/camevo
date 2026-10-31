@@ -7,8 +7,9 @@ using WheelConvt.Core.Tools;
 namespace WheelConvt.Engines.Images.Tools;
 
 /// <summary>
-/// Resize by percent, to a long edge, or to an exact size (Lanczos). Long-edge sizes never upscale: a
-/// file already that small is skipped. Percent and exact sizes may upscale up to 4×. The output size
+/// Resize by percent, to a long edge, to fit a box, or to an exact size (Lanczos). Long-edge and fit
+/// sizes never upscale: a file already that small is skipped. Percent and exact sizes may upscale up
+/// to 4×. The output size
 /// is checked against the decode limits from the header, before any pixels exist (plan section 3).
 /// </summary>
 public sealed class ResizeTool() : ImageToolBase(ImageToolId.Resize)
@@ -25,6 +26,13 @@ public sealed class ResizeTool() : ImageToolBase(ImageToolId.Resize)
             return null; // long-edge sizes never upscale
         }
 
+        // Fit inside the box (0 = any size on that side), keeping the aspect ratio; shrink only.
+        var fit = Math.Min(p.Width > 0 ? p.Width / (double)width : double.PositiveInfinity, p.Height > 0 ? p.Height / (double)height : double.PositiveInfinity);
+        if (p.Mode == ResizeMode.Fit && fit >= 1)
+        {
+            return null;
+        }
+
         var (w, h) = p.Mode switch
         {
             ResizeMode.Percent => (Scale(width, p.Value / 100.0), Scale(height, p.Value / 100.0)),
@@ -32,6 +40,7 @@ public sealed class ResizeTool() : ImageToolBase(ImageToolId.Resize)
                 ? ((long)p.Value, Scale(height, p.Value / (double)width))
                 : (Scale(width, p.Value / (double)height), (long)p.Value),
             ResizeMode.Exact => ((long)p.Width, (long)p.Height),
+            ResizeMode.Fit => (Math.Min(Scale(width, fit), p.Width > 0 ? p.Width : long.MaxValue), Math.Min(Scale(height, fit), p.Height > 0 ? p.Height : long.MaxValue)),
             _ => throw new ConversionException(ConversionErrorCode.InvalidToolSettings),
         };
 

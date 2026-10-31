@@ -52,15 +52,31 @@ internal sealed class ConversionService
     }
 
     /// <summary>Runs the tool chosen on the File tools wheel (the tool itself means its default).</summary>
-    public Task StartTool(ToolChoice choice, IReadOnlyList<SelectedFile> files)
+    /// <remarks>
+    /// <paramref name="custom"/>: values from a Custom dialog (T9) instead of the choice's preset or
+    /// default. <paramref name="order"/>: the Combine dialog's order, the same file indexes as the
+    /// choice in a new order; Combine then keeps it instead of sorting by name.
+    /// </remarks>
+    public Task StartTool(ToolChoice choice, IReadOnlyList<SelectedFile> files, ToolParameters? custom = null, IReadOnlyList<int>? order = null)
     {
         ArgumentNullException.ThrowIfNull(choice);
-        var paths = choice.Item.FileIndexes.Where(i => i >= 0 && i < files.Count).Select(i => files[i].Path).ToList();
+        ArgumentNullException.ThrowIfNull(files);
+        if (custom is not null && custom.Tool != choice.Item.Tool)
+        {
+            throw new ArgumentException("Custom values are for another tool.", nameof(custom));
+        }
+
+        if (order is not null && !order.Order().SequenceEqual(choice.Item.FileIndexes.Order()))
+        {
+            throw new ArgumentException("The order must list the same files.", nameof(order));
+        }
+
+        var paths = (order ?? choice.Item.FileIndexes).Where(i => i >= 0 && i < files.Count).Select(i => files[i].Path).ToList();
         var tool = choice.Item.Tool;
         return RunAsync(
             tool.ToString(),
             paths.Count,
-            (s, progress, ct) => _tools.RunAsync(new ToolBatchRequest(paths, ToolDefaults.Resolve(choice, s), s.Conversion, s.OutputLocation, s.OutputFolder), progress, ct),
+            (s, progress, ct) => _tools.RunAsync(new ToolBatchRequest(paths, custom ?? ToolDefaults.Resolve(choice, s), s.Conversion, s.OutputLocation, s.OutputFolder, KeepGivenOrder: order is not null), progress, ct),
             (window, summary) => window.ShowToolSummary(summary, tool));
     }
 

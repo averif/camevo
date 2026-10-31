@@ -10,7 +10,8 @@ public sealed record ToolBatchRequest(
     ToolParameters Parameters,
     ConversionOptions Options,
     OutputLocation Location = OutputLocation.NextToOriginal,
-    string? OutputFolder = null);
+    string? OutputFolder = null,
+    bool KeepGivenOrder = false);
 
 /// <summary>
 /// Runs a tool on many files (PHASE2_PLAN.md section 4), with the same guarantees as conversions:
@@ -139,12 +140,15 @@ public sealed class ToolBatchPipeline(IToolRunner runner, IOutputFileFactory out
     private async Task<BatchSummary> CombineAsync(ToolDeclaration tool, ToolBatchRequest request, IProgress<BatchProgress> progress, CancellationToken ct)
     {
         var results = new FileResult?[request.InputPaths.Count];
-        var order = request.InputPaths
-            .Select((path, index) => (Path: path, Index: index))
-            .OrderBy(x => Path.GetFileName(x.Path), NaturalStringComparer.Instance)
-            .ThenBy(x => x.Path, NaturalStringComparer.Instance)
-            .ThenBy(x => x.Index)
-            .ToList();
+        // Natural name order, unless the user put the images in order in the Combine dialog (T9).
+        var given = request.InputPaths.Select((path, index) => (Path: path, Index: index));
+        var order = request.KeepGivenOrder
+            ? given.ToList()
+            : given
+                .OrderBy(x => Path.GetFileName(x.Path), NaturalStringComparer.Instance)
+                .ThenBy(x => x.Path, NaturalStringComparer.Instance)
+                .ThenBy(x => x.Index)
+                .ToList();
 
         var sources = new List<(int Index, string Path, Stream Stream, ImageFormat Format)>();
         try

@@ -5,6 +5,7 @@ using WheelConvt.App.Logging;
 using WheelConvt.App.Notifications;
 using WheelConvt.App.Resources;
 using WheelConvt.App.Settings;
+using WheelConvt.App.Tools;
 using WheelConvt.App.Tray;
 using WheelConvt.App.Wheel;
 using WheelConvt.Core.Conversion;
@@ -46,6 +47,8 @@ internal sealed class AppHost : IDisposable
     private LowLevelInputHook? _hook;
     private TrayIcon? _tray;
     private ConversionService? _conversions;
+    private CustomToolFlow? _custom;
+    private (ToolChoice Choice, IReadOnlyList<SelectedFile> Files)? _pendingCustom;
     private Task? _pump;
     private int _disposed;
 
@@ -66,7 +69,8 @@ internal sealed class AppHost : IDisposable
         _conversions = new ConversionService(() => _settings, _pool, _pool, new SafeOutputFileFactory(), _matrix, _toolCatalog, new RecycleBin(), _log, Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
 
         _wheelWindow = new WheelWindow();
-        _wheel = new WheelController(_wheelWindow, _matrix, _toolCatalog, _screen, _log, (item, files) => _ = _conversions.Start(item, files), (choice, files) => _ = _conversions.StartTool(choice, files), OnWheelClosed);
+        _custom = new CustomToolFlow(() => _settings, _pool, new RecentToolValuesStore(RecentToolValuesStore.DefaultPath), _toolCatalog, (c, f, p, o) => _conversions.StartTool(c, f, p, o), _log);
+        _wheel = new WheelController(_wheelWindow, _matrix, _toolCatalog, _screen, _log, (item, files) => _ = _conversions.Start(item, files), OnToolChosen, OnWheelClosed);
         _dropTarget = new OleDropTarget(_wheel, _wheelWindow.Handle);
         _dropTarget.SinkFailed += (_, ex) => _log.Error("drop sink: " + AppLog.Describe(ex));
         _wheel.DropTarget = _dropTarget;
@@ -134,12 +138,54 @@ internal sealed class AppHost : IDisposable
         }
     }
 
+    private void OnToolChosen(ToolChoice choice, IReadOnlyList<SelectedFile> files)
+    {
+        if (choice.Custom)
+        {
+            // The dialog opens once the wheel has closed: never inside the OLE drop call (a modal window
+            // there would hold Explorer's drag) and never while the drag is still going (Enter mid-drag).
+            _pendingCustom = (choice, files);
+            return;
+        }
+
+        _ = _conversions!.StartTool(choice, files);
+    }
+
     private void OnWheelClosed()
     {
         lock (_gate)
         {
             _controller?.NotifyWheelClosed();
         }
+
+        if (_pendingCustom is { } pending && _custom is { } custom)
+        {
+            _pendingCustom = null;
+            var max = MaxCropPicture();
+            _ui.BeginInvoke(DispatcherPriority.Background, () => _ = RunCustomAsync(custom, pending.Choice, pending.Files, max));
+        }
+    }
+
+    private async Task RunCustomAsync(CustomToolFlow custom, ToolChoice choice, IReadOnlyList<SelectedFile> files, Size max)
+    {
+        try
+        {
+            await custom.RunAsync(choice, files, max);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _log.Error("custom tool failed: " + AppLog.Describe(ex)); // type and stack only, never names
+        }
+    }
+
+    /// <summary>The crop selector's picture stays within 80% of the monitor where the wheel was
+    /// (decision E), leaving room for its fields and buttons. In DIPs of that monitor.</summary>
+    private Size MaxCropPicture()
+    {
+        var at = _wheel?.Center ?? new PixelPoint(0, 0);
+        var work = _screen.WorkAreaAt(at);
+        var scale = Math.Max(0.5, _screen.ScaleAt(at));
+        return new Size(Math.Max(200, (work.Right - work.Left) * 0.8 / scale - 40), Math.Max(150, (work.Bottom - work.Top) * 0.8 / scale - 220));
     }
 
     private void OpenSettings()

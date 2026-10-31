@@ -32,9 +32,10 @@ public sealed class CropTool() : ImageToolBase(ImageToolId.Crop)
 
                 return ((int)((width - w) / 2), (int)((height - h) / 2), w, h);
             case CropMode.Rectangle:
+                // Also a multi-page TIFF with a page smaller than the first (T9 decision C).
                 if ((long)p.X + p.Width > width || (long)p.Y + p.Height > height)
                 {
-                    throw new ConversionException(ConversionErrorCode.InvalidToolSettings);
+                    throw new ConversionException(ConversionErrorCode.CropOutsideImage);
                 }
 
                 return (p.X, p.Y, (uint)p.Width, (uint)p.Height);

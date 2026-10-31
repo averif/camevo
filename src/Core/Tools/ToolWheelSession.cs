@@ -4,8 +4,9 @@ using WheelConvt.Core.Wheel;
 namespace WheelConvt.Core.Tools;
 
 /// <summary>What the user chose on the File tools wheel. <see cref="Preset"/> is null when they chose
-/// the tool itself, which means its default (<see cref="ToolDefaults.Resolve"/>).</summary>
-public sealed record ToolChoice(ToolWheelItem Item, ToolPreset? Preset);
+/// the tool itself, which means its default (<see cref="ToolDefaults.Resolve"/>). <paramref name="Custom"/>:
+/// "Custom…" was chosen; the app asks for the values in a dialog after the drop (T9).</summary>
+public sealed record ToolChoice(ToolWheelItem Item, ToolPreset? Preset, bool Custom = false);
 
 /// <summary>
 /// One opening of the File tools wheel (PHASE2_PLAN.md section 2, option A): tools on the inner ring,
@@ -22,7 +23,8 @@ public sealed class ToolWheelSession
 
     public int HighlightedTool { get; private set; } = -1;
 
-    /// <summary>Index into the highlighted tool's presets, or -1 (the tool itself).</summary>
+    /// <summary>Index into the highlighted tool's choices (presets, then "Custom…"), or -1 (the tool
+    /// itself).</summary>
     public int HighlightedPreset { get; private set; } = -1;
 
     public int ToolCount => Model?.Items.Count ?? 0;
@@ -67,7 +69,7 @@ public sealed class ToolWheelSession
     {
         if (State == WheelSessionState.Ready && HighlightedItem is { } item)
         {
-            HighlightedPreset = index >= 0 && index < item.Presets.Count ? index : -1;
+            HighlightedPreset = index >= 0 && index < item.ChoiceCount ? index : -1;
         }
     }
 
@@ -101,7 +103,7 @@ public sealed class ToolWheelSession
 
         if (HighlightedPreset >= 0 && HighlightedItem is { } item)
         {
-            HighlightedPreset = Wrap(HighlightedPreset + step, item.Presets.Count);
+            HighlightedPreset = Wrap(HighlightedPreset + step, item.ChoiceCount);
             return;
         }
 
@@ -121,7 +123,7 @@ public sealed class ToolWheelSession
         {
             HighlightedPreset = -1;
         }
-        else if (HighlightedPreset < 0 && item.Presets.Count > 0)
+        else if (HighlightedPreset < 0 && item.ChoiceCount > 0)
         {
             var preferred = item.Presets.ToList().FindIndex(p => p.Id == item.DefaultPresetId);
             HighlightedPreset = preferred >= 0 ? preferred : 0;
@@ -137,7 +139,7 @@ public sealed class ToolWheelSession
         }
 
         State = WheelSessionState.Applied;
-        return new ToolChoice(item, HighlightedPresetValue);
+        return new ToolChoice(item, HighlightedPresetValue, item.IsCustom(HighlightedPreset));
     }
 
     public void Close() => State = WheelSessionState.Closed;

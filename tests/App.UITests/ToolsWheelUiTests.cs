@@ -69,7 +69,7 @@ public class ToolsWheelUiTests
         host.Press(VirtualKeyShort.RIGHT);
         host.Press(VirtualKeyShort.RIGHT); // Resize
         Host.WaitFor(() => Hub(wheel) == "Resize" ? "ok" : null, "highlight Resize");
-        Assert.Equal(["Resize: 50%", "Resize: 25%", "Resize: 3840 px", "Resize: 1920 px", "Resize: 1280 px", "Resize: 640 px"], PresetNames(wheel));
+        Assert.Equal(["Resize: 50%", "Resize: 25%", "Resize: 3840 px", "Resize: 1920 px", "Resize: 1280 px", "Resize: 640 px", "Resize: Custom…"], PresetNames(wheel));
 
         host.Press(VirtualKeyShort.UP);   // into the ring, on the default (1920 px)
         Host.WaitFor(() => Hub(wheel) == "1920 px" ? "ok" : null, "default preset");
@@ -77,6 +77,23 @@ public class ToolsWheelUiTests
         Host.WaitFor(() => Hub(wheel) == "1280 px" ? "ok" : null, "next preset");
         host.Press(VirtualKeyShort.RETURN);
         Assert.Equal("APPLY-TOOL Resize 1280 1", host.WaitForStatus(s => s.StartsWith("APPLY", StringComparison.Ordinal), "apply"));
+    }
+
+    [Fact]
+    public void Custom_is_the_last_choice_of_the_ring_and_enter_chooses_it()
+    {
+        using var host = new Host("tools", "png");
+        var wheel = Wheel(host);
+        host.Press(VirtualKeyShort.RIGHT);
+        host.Press(VirtualKeyShort.RIGHT); // Resize
+        host.Press(VirtualKeyShort.UP);    // its default, 1920 px (4th)
+        Host.WaitFor(() => Hub(wheel) == "1920 px" ? "ok" : null, "default preset");
+        host.Press(VirtualKeyShort.RIGHT);
+        host.Press(VirtualKeyShort.RIGHT);
+        host.Press(VirtualKeyShort.RIGHT); // past 640 px: Custom…
+        Host.WaitFor(() => Hub(wheel) == "Custom…" ? "ok" : null, "Custom highlighted");
+        host.Press(VirtualKeyShort.RETURN);
+        Assert.Equal("APPLY-TOOL Resize custom 1", host.WaitForStatus(s => s.StartsWith("APPLY", StringComparison.Ordinal), "apply"));
     }
 
     [Fact]
@@ -182,18 +199,21 @@ public sealed class ToolRunUiTests : IDisposable
 [Collection("UI")]
 public class ToolsWheelPointerUiTests
 {
+    // Drops = every choice + each tool itself. Since T9 the ring ends with "Custom…" where a tool has it:
+    // one PNG 5 tools + 19 presets + 3 Custom (Compress, Resize, Crop); two files add Combine (3 + Custom)
+    // but Crop loses Custom (one file only); an SVG has Resize, Crop, Rotate/Flip: 3 + 16 + 2.
     [Theory]
-    [InlineData("png", "center", 24)]
-    [InlineData("jpg,png", "center", 28)]
-    [InlineData("jpg,png", "topleft", 28)]
-    [InlineData("jpg,png", "topright", 28)]
-    [InlineData("jpg,png", "bottomleft", 28)]
-    [InlineData("jpg,png", "bottomright", 28)]
-    [InlineData("jpg,png", "left", 28)]
-    [InlineData("jpg,png", "top", 28)]
-    [InlineData("jpg,png", "right", 28)]
-    [InlineData("jpg,png", "bottom", 28)]
-    [InlineData("svg", "center", 19)]
+    [InlineData("png", "center", 27)]
+    [InlineData("jpg,png", "center", 31)]
+    [InlineData("jpg,png", "topleft", 31)]
+    [InlineData("jpg,png", "topright", 31)]
+    [InlineData("jpg,png", "bottomleft", 31)]
+    [InlineData("jpg,png", "bottomright", 31)]
+    [InlineData("jpg,png", "left", 31)]
+    [InlineData("jpg,png", "top", 31)]
+    [InlineData("jpg,png", "right", 31)]
+    [InlineData("jpg,png", "bottom", 31)]
+    [InlineData("svg", "center", 21)]
     public void Every_choice_of_every_tool_is_reached_by_pointer_and_dropping_runs_it(string selection, string placement, int drops)
     {
         using var host = new Host("trace", selection, placement);

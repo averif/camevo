@@ -71,6 +71,10 @@ public enum ResizeMode
     Percent,
     LongEdge,
     Exact,
+
+    /// <summary>Fit inside <c>Width</c> × <c>Height</c>, keeping the aspect ratio; 0 means "any" for that
+    /// side (at least one is set). Shrinks only, like <see cref="LongEdge"/> (T9 decision A).</summary>
+    Fit,
 }
 
 /// <summary>Resize by percent, to a long edge (aspect kept), or to an exact size.</summary>
@@ -86,6 +90,9 @@ public sealed record ResizeParameters(ResizeMode Mode, int Value, int Width, int
 
     public static ResizeParameters Exact(int width, int height) => new(ResizeMode.Exact, 0, width, height);
 
+    /// <summary>Fit inside a box; pass 0 for a side that may be any size.</summary>
+    public static ResizeParameters Fit(int width, int height) => new(ResizeMode.Fit, 0, width, height);
+
     public override ToolParameterError Validate() => Mode switch
     {
         ResizeMode.Percent => Value is >= 1 and <= MaxPercent ? ToolParameterError.None : ToolParameterError.OutOfRange,
@@ -93,6 +100,10 @@ public sealed record ResizeParameters(ResizeMode Mode, int Value, int Width, int
         ResizeMode.Exact => Side(Width) is var w and not ToolParameterError.None ? w
             : Side(Height) is var h and not ToolParameterError.None ? h
             : (long)Width * Height > ConversionLimits.Default.MaxPixels ? ToolParameterError.TooLarge
+            : ToolParameterError.None,
+        ResizeMode.Fit => Width < 0 || Height < 0 || (Width == 0 && Height == 0) ? ToolParameterError.OutOfRange
+            : Width > 0 && Side(Width) is var w and not ToolParameterError.None ? w
+            : Height > 0 && Side(Height) is var h and not ToolParameterError.None ? h
             : ToolParameterError.None,
         _ => ToolParameterError.UnknownValue,
     };

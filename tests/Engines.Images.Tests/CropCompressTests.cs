@@ -75,8 +75,8 @@ public partial class ToolEngineTests
     [Fact]
     public async Task Crop_rectangle_outside_the_image_is_refused()
     {
-        Assert.Equal(ConversionErrorCode.InvalidToolSettings, await ToolRunner.FailureAsync(Crop, For(ImageFormat.Png), ImageFormat.Png, CropParameters.Rectangle(W - 10, 0, 11, 10)));
-        Assert.Equal(ConversionErrorCode.InvalidToolSettings, await ToolRunner.FailureAsync(Crop, For(ImageFormat.Png), ImageFormat.Png, CropParameters.Rectangle(0, H, 10, 1)));
+        Assert.Equal(ConversionErrorCode.CropOutsideImage, await ToolRunner.FailureAsync(Crop, For(ImageFormat.Png), ImageFormat.Png, CropParameters.Rectangle(W - 10, 0, 11, 10)));
+        Assert.Equal(ConversionErrorCode.CropOutsideImage, await ToolRunner.FailureAsync(Crop, For(ImageFormat.Png), ImageFormat.Png, CropParameters.Rectangle(0, H, 10, 1)));
     }
 
     [Fact]

@@ -30,6 +30,14 @@ public enum FrameType : byte
     /// <summary>App → worker: a <see cref="WorkerToolRequest"/> (JSON). Followed, for each input in
     /// order, by its Data frames and an End frame (Phase 2, protocol v2).</summary>
     ToolRequest = 7,
+
+    /// <summary>App → worker: a <see cref="WorkerPreviewRequest"/> (JSON), then the image as Data frames
+    /// and End. The worker answers with the preview's raw pixels as Data frames, then
+    /// <see cref="PreviewResult"/> (or <see cref="Error"/>). T9, crop selector.</summary>
+    PreviewRequest = 8,
+
+    /// <summary>Worker → app: a <see cref="WorkerPreviewResult"/> (JSON) after the pixel Data frames.</summary>
+    PreviewResult = 9,
 }
 
 public sealed record WorkerRequest(ImageFormat From, ImageFormat To, ConversionOptions Options);
@@ -37,6 +45,22 @@ public sealed record WorkerRequest(ImageFormat From, ImageFormat To, ConversionO
 public sealed record WorkerProgress(ConversionStage Stage, double Fraction);
 
 /// <summary>A tool job: settings, one detected format per input (in order), options.</summary>
+/// <summary>Asks for the crop selector's preview of one image.</summary>
+public sealed record WorkerPreviewRequest(ImageFormat Format, ConversionOptions Options);
+
+/// <summary>The preview's sizes (the pixels came before it as Data frames). Checked by
+/// <see cref="ToPreview"/> before the app uses anything.</summary>
+public sealed record WorkerPreviewResult(int Width, int Height, int SourceWidth, int SourceHeight, IReadOnlyList<ConversionNote> Notes)
+{
+    /// <summary>The preview, or a protocol error if the sizes and the pixels don't agree exactly.</summary>
+    public ImagePreview ToPreview(byte[] pixels, ConversionLimits limits)
+    {
+        ArgumentNullException.ThrowIfNull(limits);
+        var preview = new ImagePreview(Width, Height, SourceWidth, SourceHeight, pixels, [.. (Notes ?? []).Where(Enum.IsDefined).Distinct()]);
+        return preview.IsConsistent(limits) ? preview : throw new WorkerProtocolException("Inconsistent preview.");
+    }
+}
+
 public sealed record WorkerToolRequest(ToolParameters Parameters, IReadOnlyList<ImageFormat> Inputs, ConversionOptions Options);
 
 /// <summary>Success. <see cref="Skipped"/> is set when a tool wrote nothing (then no Data frames came).

@@ -162,6 +162,76 @@ public static class Strings
 
     public static string HelpText => Get("HelpText");
 
+    public static string CustomOk => Get("CustomOk");
+
+    public static string ResizeTitle => Get("ResizeTitle");
+
+    public static string ResizePercent => Get("ResizePercent");
+
+    public static string ResizeLongEdge => Get("ResizeLongEdge");
+
+    public static string ResizeBox => Get("ResizeBox");
+
+    public static string ResizeWidth => Get("ResizeWidth");
+
+    public static string ResizeHeight => Get("ResizeHeight");
+
+    public static string ResizeKeepAspect => Get("ResizeKeepAspect");
+
+    public static string ResizeKeepAspectHelp => Get("ResizeKeepAspectHelp");
+
+    public static string UnitPercent => Get("UnitPercent");
+
+    public static string UnitPixels => Get("UnitPixels");
+
+    public static string CompressTitle => Get("CompressTitle");
+
+    public static string CompressTarget => Get("CompressTarget");
+
+    public static string UnitKilobytes => Get("UnitKilobytes");
+
+    public static string UnitMegabytes => Get("UnitMegabytes");
+
+    public static string CombineTitle => Get("CombineTitle");
+
+    public static string CombinePageSize => Get("CombinePageSize");
+
+    public static string CombineOrder => Get("CombineOrder");
+
+    public static string CombineMoveUp => Get("CombineMoveUp");
+
+    public static string CombineMoveDown => Get("CombineMoveDown");
+
+    public static string CombineOrderHelp => Get("CombineOrderHelp");
+
+    public static string CropTitle => Get("CropTitle");
+
+    public static string CropLoading => Get("CropLoading");
+
+    public static string CropFailed => Get("CropFailed");
+
+    public static string CropShape => Get("CropShape");
+
+    public static string CropFree => Get("CropFree");
+
+    public static string CropX => Get("CropX");
+
+    public static string CropY => Get("CropY");
+
+    public static string CropWidth => Get("CropWidth");
+
+    public static string CropHeight => Get("CropHeight");
+
+    public static string CropArea => Get("CropArea");
+
+    public static string CropHelp => Get("CropHelp");
+
+    public static string CropSize => Get("CropSize");
+
+    public static string CropWholeImage => Get("CropWholeImage");
+
+    public static string CropNotANumber => Get("CropNotANumber");
+
     public static string Format(string template, params object[] args) => string.Format(CultureInfo.CurrentCulture, template, args);
 
     private static string Get(string key) =>

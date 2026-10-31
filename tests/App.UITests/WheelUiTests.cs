@@ -100,9 +100,9 @@ internal sealed class Host : IDisposable
         {
             StatusWindow.Close();
         }
-        catch (Exception ex) when (ex is FlaUI.Core.Exceptions.ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+        catch (Exception ex) when (ex is FlaUI.Core.Exceptions.ElementNotAvailableException or FlaUI.Core.Exceptions.ElementNotEnabledException or InvalidOperationException or System.Runtime.InteropServices.COMException)
         {
-            // Already closing; the kill below covers it.
+            // Already closing, or disabled behind a modal dialog (T9 Custom dialogs); the kill below covers it.
         }
 
         using var process = Process.GetProcessById(_app.ProcessId);

@@ -1,8 +1,9 @@
-# Phase 2 — manual checks after slice T8 (File tools wheel)
+# Phase 2 — manual checks after slices T8 and T9
 
-The File tools wheel is now in the app. Custom dialogs and the crop selector come in T9, and the
-selection hotkey in T10. Use the packages from `./scripts/publish.ps1` (rebuilt after T8), on your PC
-first.
+The File tools wheel is in the app (T8; the K7 re-tests W12–W15, W2/W3, D1/D2 passed, reported
+2026-10-31), and so are the Custom
+dialogs and the crop selector (T9; section C below). The selection hotkey comes in T10. Use the
+packages from `./scripts/publish.ps1` (rebuilt after T9), on your PC first.
 
 **Before you start:**
 
@@ -45,6 +46,30 @@ first.
 | K7 | Settings → File tools key **Shift** while Conversions is Shift, Save | Refused: "The two wheels need different keys." |
 | K8 | Settings: set Conversions **Ctrl** and File tools **Shift**, Save | Tapping Ctrl opens Conversions, Shift opens File tools; the tray tooltip names both |
 | K9 | Settings → Compress default **Smallest**, then drop on Compress itself | A smaller result than with Smaller |
+
+## C. Custom dialogs and the crop selector (T9)
+
+"Custom…" is the last choice on the ring of Compress, Resize, Combine, and Crop (Crop: one file only).
+Its dialog opens after you drop (or press Enter and then let go of the mouse).
+
+| # | Do | Expect |
+|---|---|---|
+| C1 | Drag a JPG, tap Ctrl, drop on **Resize → Custom…** | The Resize dialog opens on the monitor you dropped on and has the focus. Explorer is not stuck |
+| C2 | Choose **Width and height**, type width 800, leave height empty, keep "Keep aspect ratio" ticked, OK | `name (800 px wide).jpg`, 800 px wide, same shape. A photo already narrower than 800 is skipped ("already small enough") |
+| C3 | Untick "Keep aspect ratio", type 800 × 800, OK | `name (800×800).jpg`, stretched to a square |
+| C4 | Type 0, letters, or 99999 in any box, OK | A short red message; nothing runs; the dialog stays open |
+| C5 | Open Resize → Custom… again | It starts with what you used last time |
+| C6 | Drag 2 JPGs, **Compress → Custom…**, "Aim for a file size of" 200 KB | Each output at or under about 200 KB, or a note if that wasn't reachable |
+| C7 | Drag a JPG and a PNG, Compress → Custom… | "Aim for a file size" is greyed out, with a note why |
+| C8 | Drag 3 images, **Combine to PDF → Custom…**, move the last one to the top, A4, OK | One PDF, pages in your order, named after your first page |
+| C9 | Drag one **sideways phone photo**, **Crop → Custom…** | The selector shows it **upright**; "Selected: … of W × H px" shows the real size |
+| C10 | Drag a rectangle, move it, resize it from a corner, try each Shape | It follows the mouse; with a shape it keeps that shape and stays inside the picture |
+| C11 | Use the keyboard only: arrows, Shift+arrows, Tab to the boxes, type values, Enter | Arrows move, Shift+arrows resize, the boxes update; Enter crops |
+| C12 | Check the result of C10/C11 | `name (cropped).jpg` shows exactly the area you selected, upright; the original is unchanged |
+| C13 | Crop → Custom… on a **huge panorama** and on a **broken download** | Panorama: a preview within a few seconds. Broken file: "The preview couldn't be made…" and nothing written |
+| C14 | Open the crop selector and close it with Esc or the window's X **while** "Preparing the preview…" shows | Closes at once; nothing written; WheelConvt keeps working |
+| C15 | Narrator on: open each dialog | Fields, buttons and the crop area are read with their names; errors are read out |
+| C16 | High contrast on: open each dialog and the selector | Everything readable; the selection frame is visible |
 
 ## D. Displays and accessibility
 

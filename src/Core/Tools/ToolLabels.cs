@@ -8,6 +8,9 @@ public static class ToolLabels
 {
     public static string For(ImageToolId tool) => UserMessages.Text($"Tool_{tool}");
 
+    /// <summary>The "Custom…" choice at the end of a tool's ring (T9).</summary>
+    public static string Custom => UserMessages.Text("Preset_Custom");
+
     public static string For(ToolParameters parameters)
     {
         ArgumentNullException.ThrowIfNull(parameters);
@@ -17,6 +20,9 @@ public static class ToolLabels
             CompressParameters c => UserMessages.Text($"Preset_Compress_{c.CompressionLevel}"),
             ResizeParameters { Mode: ResizeMode.Percent } r => Format("Preset_ResizePercent", r.Value),
             ResizeParameters { Mode: ResizeMode.LongEdge } r => Format("Preset_ResizeLongEdge", r.Value),
+            ResizeParameters { Mode: ResizeMode.Fit, Height: 0 } r => Format("Preset_ResizeFitWidth", r.Width),
+            ResizeParameters { Mode: ResizeMode.Fit, Width: 0 } r => Format("Preset_ResizeFitHeight", r.Height),
+            ResizeParameters { Mode: ResizeMode.Fit } r => Format("Preset_ResizeFit", r.Width, r.Height),
             ResizeParameters r => Format("Preset_ResizeExact", r.Width, r.Height),
             CropParameters { Mode: CropMode.Aspect } c => Format("Preset_CropAspect", c.AspectWidth, c.AspectHeight),
             CropParameters => UserMessages.Text("Preset_CropRectangle"),

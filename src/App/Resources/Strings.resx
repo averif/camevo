@@ -101,4 +101,39 @@ Privacy: WheelConvt works completely offline. Images are converted in an isolate
   <data name="SettingsCompressDefault" xml:space="preserve"><value>Compress, when dropped on the tool itself</value></data>
   <data name="SettingsCombinePage" xml:space="preserve"><value>Combine to PDF, pages when dropped on the tool itself</value></data>
   <data name="SettingsKeysClash" xml:space="preserve"><value>The two wheels need different keys.</value></data>
+  <data name="CustomOk" xml:space="preserve"><value>OK</value></data>
+  <data name="ResizeTitle" xml:space="preserve"><value>Resize: custom size</value></data>
+  <data name="ResizePercent" xml:space="preserve"><value>Percent of the current size</value></data>
+  <data name="ResizeLongEdge" xml:space="preserve"><value>Longest side</value></data>
+  <data name="ResizeBox" xml:space="preserve"><value>Width and height</value></data>
+  <data name="ResizeWidth" xml:space="preserve"><value>Width (px)</value></data>
+  <data name="ResizeHeight" xml:space="preserve"><value>Height (px)</value></data>
+  <data name="ResizeKeepAspect" xml:space="preserve"><value>Keep aspect ratio</value></data>
+  <data name="ResizeKeepAspectHelp" xml:space="preserve"><value>Ticked: the picture fits inside this box and is never enlarged; leave one side empty to set only the other. Unticked: exactly this size, enlarging up to 4 times (the picture may stretch).</value></data>
+  <data name="UnitPercent" xml:space="preserve"><value>%</value></data>
+  <data name="UnitPixels" xml:space="preserve"><value>px</value></data>
+  <data name="CompressTitle" xml:space="preserve"><value>Compress: custom</value></data>
+  <data name="CompressTarget" xml:space="preserve"><value>Aim for a file size of</value></data>
+  <data name="UnitKilobytes" xml:space="preserve"><value>KB</value></data>
+  <data name="UnitMegabytes" xml:space="preserve"><value>MB</value></data>
+  <data name="CombineTitle" xml:space="preserve"><value>Combine to PDF: custom</value></data>
+  <data name="CombinePageSize" xml:space="preserve"><value>Page size</value></data>
+  <data name="CombineOrder" xml:space="preserve"><value>Page order</value></data>
+  <data name="CombineMoveUp" xml:space="preserve"><value>Move _up</value></data>
+  <data name="CombineMoveDown" xml:space="preserve"><value>Move _down</value></data>
+  <data name="CombineOrderHelp" xml:space="preserve"><value>Select an image, then move it up or down (or press Ctrl+Up / Ctrl+Down).</value></data>
+  <data name="CropTitle" xml:space="preserve"><value>Crop: select an area</value></data>
+  <data name="CropLoading" xml:space="preserve"><value>Preparing the preview…</value></data>
+  <data name="CropFailed" xml:space="preserve"><value>The preview couldn't be made. {0}</value></data>
+  <data name="CropShape" xml:space="preserve"><value>Shape</value></data>
+  <data name="CropFree" xml:space="preserve"><value>Free</value></data>
+  <data name="CropX" xml:space="preserve"><value>Left (px)</value></data>
+  <data name="CropY" xml:space="preserve"><value>Top (px)</value></data>
+  <data name="CropWidth" xml:space="preserve"><value>Width (px)</value></data>
+  <data name="CropHeight" xml:space="preserve"><value>Height (px)</value></data>
+  <data name="CropArea" xml:space="preserve"><value>Crop area</value></data>
+  <data name="CropHelp" xml:space="preserve"><value>Drag to select an area. Drag inside it to move it, drag a corner to resize it. Arrow keys move it, Shift+arrow keys resize it. Enter crops, Esc cancels.</value></data>
+  <data name="CropSize" xml:space="preserve"><value>Selected: {0} × {1} px of {2} × {3} px</value></data>
+  <data name="CropWholeImage" xml:space="preserve"><value>The selection is the whole image, so there is nothing to crop.</value></data>
+  <data name="CropNotANumber" xml:space="preserve"><value>Enter whole numbers of pixels.</value></data>
 </root>

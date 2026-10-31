@@ -174,6 +174,34 @@ starts after T8.
     (`ToolChoiceOutputTests`).
   - **Not verified:** a real mouse drag from Explorer (W12–W15, D1, D2).
 
+- **T9: Custom dialogs and the crop selector** (plan approved 2026-10-31 with answers A–E).
+  - "Custom…" is the last choice on the ring of Compress, Resize, Combine and (one file) Crop, by
+    pointer and keyboard. The dialog opens only after the wheel has closed, never inside the OLE drop
+    (a modal window there would hold Explorer's drag) and never mid-drag.
+  - Resize: percent, longest side, or width × height. "Keep aspect ratio" = new `ResizeMode.Fit`
+    (fit inside the box, either side may be empty). **Detail I chose, please confirm:** Fit never
+    enlarges, like the longest-side presets; enlarging stays with percent and exact size (up to 4×).
+  - Compress: level or target size; the target is greyed out with a note when any file would be
+    saved as PNG or TIFF (BMP and SVG are saved as PNG).
+  - Combine: page size and page order; the pipeline keeps the given order (`KeepGivenOrder`).
+  - Crop selector: the worker makes an upright preview of at most 1024 px and sends raw BGRA pixels
+    (protocol frames 8 and 9). The pool caps them at 4 MB and checks sizes and byte count exactly; a
+    worker that lies is treated as crashed. The app has no image decoder: checked from WheelConvt.dll's
+    metadata (no WPF decoder, no image library, GDI+ only to draw the tray icon, engine only for
+    declarations) and at run time (no decoder assembly loaded while the selector shows a picture).
+  - Multi-page TIFF: the selector shows page 1; the rectangle applies to every page; a smaller page
+    fails the file with "The selected area doesn't fit this image or one of its pages."
+  - Last custom values in `%LOCALAPPDATA%\WheelConvt\recent-tools.json`, numbers only.
+  - **Found by the new UI tests and fixed:** typing a left/top value in the crop boxes snapped it
+    back while the old width still filled the picture. Now the value just typed wins (a position
+    shrinks the size, a size moves the position).
+  - Changed tests (intended behaviour changes): two Crop tests now expect the new
+    `CropOutsideImage` error instead of the generic one; the pointer-trace totals and the Resize
+    ring names include the new "Custom…" choices; the test host's `Host.Dispose` also accepts a
+    status window disabled behind a modal dialog (then kills the host as before).
+  - **Not verified:** real mouse and keyboard use of the dialogs and the selector on screen, Narrator,
+    high contrast, mixed DPI (section C of the manual checks).
+
 ## Next
 
-Your manual checks (W, K, D), then T9 (Custom dialogs, crop selector) and T10 (the hotkey).
+Your manual checks, section C, then T10 (the hotkey) when you say so.

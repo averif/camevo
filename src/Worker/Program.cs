@@ -53,6 +53,17 @@ internal static class Program
                 continue;
             }
 
+            if (frame.Value.Type == FrameType.PreviewRequest)
+            {
+                var exit = await RunPreviewAsync(frame.Value.Payload, stdin, stdout, writeLock).ConfigureAwait(false);
+                if (exit is { } code)
+                {
+                    return code;
+                }
+
+                continue;
+            }
+
             if (frame.Value.Type != FrameType.Request)
             {
                 return ExitProtocolError;
@@ -142,6 +153,66 @@ internal static class Program
         {
             DebugReport(ex);
             await inputs.DrainAllAsync(CancellationToken.None).ConfigureAwait(false);
+            Send(stdout, writeLock, FrameType.Error, new WorkerError(ex.Code));
+            return null;
+        }
+        catch (OutOfMemoryException)
+        {
+            Send(stdout, writeLock, FrameType.Error, new WorkerError(ConversionErrorCode.OutOfMemory));
+            return ExitAfterOutOfMemory;
+        }
+        catch (WorkerProtocolException)
+        {
+            return ExitProtocolError;
+        }
+        catch (Exception ex)
+        {
+            DebugReport(ex);
+            Send(stdout, writeLock, FrameType.Error, new WorkerError(ConversionErrorCode.Internal));
+            return ExitAfterInternalError;
+        }
+        finally
+        {
+            GC.Collect();
+        }
+    }
+
+    /// <summary>The crop selector's preview (T9): one image in, raw upright pixels out.</summary>
+    private static async Task<int?> RunPreviewAsync(byte[] payload, Stream stdin, Stream stdout, object writeLock)
+    {
+        WorkerPreviewRequest request;
+        try
+        {
+            request = Frames.ReadJson<WorkerPreviewRequest>(payload);
+        }
+        catch (WorkerProtocolException)
+        {
+            return ExitProtocolError;
+        }
+
+        var input = new FrameInputStream(stdin);
+        try
+        {
+            if (request.Options is null || !Enum.IsDefined(request.Format))
+            {
+                throw new ConversionException(ConversionErrorCode.InvalidToolSettings);
+            }
+
+            var preview = await PreviewRenderer.RenderAsync(input, request.Format, request.Options, CancellationToken.None).ConfigureAwait(false);
+            await input.DrainAsync(CancellationToken.None).ConfigureAwait(false);
+            using (var output = new FrameOutputStream(stdout, writeLock))
+            {
+                await output.WriteAsync(preview.Bgra, CancellationToken.None).ConfigureAwait(false);
+                await output.FlushAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+
+            Send(stdout, writeLock, FrameType.PreviewResult, new WorkerPreviewResult(preview.Width, preview.Height, preview.SourceWidth, preview.SourceHeight, preview.Notes));
+            return null;
+        }
+        catch (ConversionException ex)
+        {
+            DebugReport(ex);
+            await input.DrainAsync(CancellationToken.None).ConfigureAwait(false);
             Send(stdout, writeLock, FrameType.Error, new WorkerError(ex.Code));
             return null;
         }

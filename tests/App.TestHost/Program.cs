@@ -26,6 +26,8 @@ namespace WheelConvt.App.TestHost;
 ///   trace png | jpg,png  center | topleft | ...    "Trace": pointer paths through the real drop-target
 ///                                                  path (OnEnter/OnOver/OnDrop) to every choice of every
 ///                                                  tool, with the wheel opened at that screen position
+///   custom resize|compress|combine|crop &lt;files&gt; &lt;recent.json&gt; [portrait|fail]
+///                                                  "Start": the real Custom dialog flow (see CustomScenario)
 ///   settings                                       show the settings window (defaults)
 ///   notify                                         show a batch summary notification
 ///   convert &lt;input.png&gt; &lt;logdir&gt;                    real ConversionService batch to JPG on "Start"; "Tool" = Rotate 90°
@@ -86,6 +88,9 @@ internal static class Program
                     trace.Click += async (_, _) => Report(await PointerTrace.Run(Selection(args[1]), args[2]));
                     panel.Children.Add(trace);
                     break;
+                case "custom":
+                    CustomScenario.Add(args, panel, Report);
+                    break;
                 case "settings":
                     var settings = new SettingsWindow(AppSettings.Default);
                     var ok = settings.ShowDialog() == true;
@@ -145,7 +150,7 @@ internal static class Program
             new HeldButtonScreen(new Screen()),
             new AppLog(Path.Combine(Path.GetTempPath(), "wcvt-testhost-logs")),
             (item, files) => report($"APPLY {item.Label} {item.FileIndexes.Count}"),
-            (choice, files) => report($"APPLY-TOOL {choice.Item.Tool} {choice.Preset?.Id ?? "default"} {choice.Item.FileIndexes.Count}"),
+            (choice, files) => report($"APPLY-TOOL {choice.Item.Tool} {(choice.Custom ? "custom" : choice.Preset?.Id ?? "default")} {choice.Item.FileIndexes.Count}"),
             () => report("CLOSED"));
 
         var screenCenter = new PixelPoint((int)(SystemParameters.PrimaryScreenWidth / 2), (int)(SystemParameters.PrimaryScreenHeight / 2));
@@ -334,11 +339,12 @@ internal static class PointerTrace
 
         for (var t = 0; t < items.Count; t++)
         {
-            for (var p = -1; p < items[t].Presets.Count; p++) // -1: drop on the tool itself
+            for (var p = -1; p < items[t].ChoiceCount; p++) // -1: drop on the tool itself; last may be "Custom…"
             {
                 total++;
                 var layout = total == 1 ? first : await Open();
-                var name = $"{items[t].Tool}/{(p < 0 ? "tool" : items[t].Presets[p].Id)}";
+                var custom = items[t].IsCustom(p);
+                var name = $"{items[t].Tool}/{(p < 0 ? "tool" : custom ? "custom" : items[t].Presets[p].Id)}";
                 var toolAngle = layout.ToolCenter(t);
                 var end = p < 0 ? 80.0 : 124.0;
                 var point = At(20, toolAngle);
@@ -353,7 +359,7 @@ internal static class PointerTrace
 
                 if (p >= 0 && ok)
                 {
-                    var delta = layout.PresetCenter(t, p, items[t].Presets.Count) - toolAngle;
+                    var delta = layout.PresetCenter(t, p, items[t].ChoiceCount) - toolAngle;
                     delta = Math.Atan2(Math.Sin(delta), Math.Cos(delta));
                     var steps = Math.Max(1, (int)Math.Ceiling(Math.Abs(delta) / (Math.PI / 90)));
                     for (var i = 1; i <= steps && ok; i++)
@@ -372,13 +378,13 @@ internal static class PointerTrace
                 }
 
                 controller.OnDrop(payload, point.X, point.Y);
-                if (applied is { } c && c.Item.Tool == items[t].Tool && c.Preset?.Id == (p < 0 ? null : items[t].Presets[p].Id))
+                if (applied is { } c && c.Item.Tool == items[t].Tool && c.Custom == custom && c.Preset?.Id == (p < 0 || custom ? null : items[t].Presets[p].Id))
                 {
                     passed++;
                 }
                 else
                 {
-                    failures.Add($"{name}: applied {applied?.Item.Tool}/{applied?.Preset?.Id ?? "tool"}");
+                    failures.Add($"{name}: applied {applied?.Item.Tool}/{(applied?.Custom == true ? "custom" : applied?.Preset?.Id ?? "tool")}");
                 }
             }
         }
@@ -391,7 +397,7 @@ internal static class PointerTrace
             var layout = await Open();
             var point = At(20, layout.ToolCenter(multi));
             controller.OnEnter(payload, point.X, point.Y);
-            foreach (var (radius, angle) in new[] { (80.0, layout.ToolCenter(multi)), (124.0, layout.PresetCenter(multi, 0, items[multi].Presets.Count)) })
+            foreach (var (radius, angle) in new[] { (80.0, layout.ToolCenter(multi)), (124.0, layout.PresetCenter(multi, 0, items[multi].ChoiceCount)) })
             {
                 point = At(radius, angle);
                 controller.OnOver(point.X, point.Y);
