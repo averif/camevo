@@ -202,6 +202,41 @@ starts after T8.
   - **Not verified:** real mouse and keyboard use of the dialogs and the selector on screen, Narrator,
     high contrast, mixed DPI (section C of the manual checks).
 
+- **T10: the selection hotkey** (plan approved 2026-11-02 with answers A–C).
+  - Ctrl+Alt+Space (on by default, changeable, can be turned off) opens the Conversions wheel for
+    the files selected in File Explorer or on the desktop. Registered with `RegisterHotKey` and
+    `MOD_NOREPEAT` on a message-loop thread of its own (no window needed: Windows posts the press to
+    that thread). If another app uses the combination, Settings refuses it and the app says so once
+    at start.
+  - The selection is read through the Shell's own automation objects on an STA thread with a 1 s
+    limit. Windows 11 tabs: the active tab is the window's front `ShellTabWindowClass` child, matched
+    through each tab's `IShellBrowser` window; failing that the visible tab; failing that the first.
+    Virtual items are left out as a drag leaves them out; only virtual items → "These items aren't
+    saved as files…". Zip files count as files, not folders (the Shell calls them folders).
+  - The wheel takes the focus (Q7) and is driven by mouse or keys, closes after a choice, Esc,
+    focus lost, or half a second without being in front; File Explorer gets the focus back after a
+    choice or Esc, never after a click elsewhere.
+  - **Found by the new UI tests and fixed:** closing the wheel inside Windows' "focus lost"
+    notification made Windows hand the focus to the next window in line (File Explorer) instead of
+    the one you clicked. It now closes just after the focus change.
+  - Changed tests (intended): the settings report in two UI tests includes the shortcut; the test
+    host's settings scenario can simulate "taken". Two hotkey UI tests accept whichever format or
+    tool is highlighted when Enter is pressed: UI tests share your live desktop, and a real mouse
+    movement over the wheel moves the highlight (as it should). Arrow-key order stays covered by
+    the wheel tests.
+  - Test-only: the test host brings its stand-in Explorer window to the front with AttachThreadInput
+    (a real press gives the app that right; the test host gets no real press). The app never does this.
+  - The real-Explorer reader test is opt-in (`WHEELCONVT_EXPLORER_TESTS=1`); it passed on this PC.
+    `explorer /select` opened the folder without selecting anything on this Windows 11, so the test
+    selects through the view's `SelectItem` and closes only the window or tab it opened.
+  - **Not verified:** Windows 11 tabs, the Desktop, virtual folders, AltGr layouts, the
+    "not in front" close (no way to make Windows refuse focus on demand in a test), real key presses
+    and clicks (section H).
+  - Known limit: if File Explorer hangs, each press leaves one waiting background thread behind
+    until Explorer answers or WheelConvt exits.
+  - The tray tooltip can't name the shortcut (Windows limits it to 63 characters, already used);
+    the tray's Help text names it.
+
 ## Next
 
-Your manual checks, section C, then T10 (the hotkey) when you say so.
+Your manual checks, sections C and H, then T11 (packaging and the full Phase 2 report) when you say so.

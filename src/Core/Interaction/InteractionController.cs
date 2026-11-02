@@ -156,15 +156,34 @@ public sealed class InteractionController
         _ => null,
     };
 
-    /// <summary>The UI closed the wheel (drop handled, watchdog, Esc).</summary>
-    public void NotifyWheelClosed() => WheelOpen = false;
+    /// <summary>The UI closed the wheel (drop handled, watchdog, Esc, focus lost).</summary>
+    public void NotifyWheelClosed()
+    {
+        WheelOpen = false;
+        KeyboardMode = false;
+    }
+
+    /// <summary>True while a wheel opened by the selection hotkey is open (no drag): wheel keys and the
+    /// wheel-switching taps work without a drag (T10).</summary>
+    public bool KeyboardMode { get; private set; }
+
+    /// <summary>The selection hotkey opened <paramref name="kind"/>. Keys still held from the hotkey
+    /// itself (Ctrl, Alt) never count as a tap.</summary>
+    public void NotifyOpenedByHotkey(WheelKind kind)
+    {
+        WheelOpen = true;
+        OpenWheelKind = kind;
+        KeyboardMode = true;
+        _tap.Reset();
+        _toolsTap?.Reset();
+    }
 
     /// <summary>Watchdog: the button is no longer physically held but we missed the up event.</summary>
     public ControllerOutput ForceEndDrag(long timestamp) => Ended(_drag.Reset(), timestamp);
 
     private ControllerOutput HandleKey(InputEvent e)
     {
-        if (_drag.Phase != DragPhase.Dragging)
+        if (_drag.Phase != DragPhase.Dragging && !KeyboardMode)
         {
             return ControllerOutput.Nothing;
         }
@@ -175,6 +194,7 @@ public sealed class InteractionController
             if (key.Action == ControllerAction.CancelWheel)
             {
                 WheelOpen = false;
+                KeyboardMode = false;
             }
 
             return new ControllerOutput(key.Action, _lastX, _lastY, e.Timestamp, key.Step, OpenWheelKind, IsVertical(e.VirtualKey));

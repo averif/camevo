@@ -16,6 +16,7 @@ using WheelConvt.Core.Wheel;
 using WheelConvt.Native.Files;
 using WheelConvt.Native.Interaction;
 using WheelConvt.Native.Sandbox;
+using WheelConvt.Native.Shell;
 using WheelConvt.Native.SystemIntegration;
 
 namespace WheelConvt.App;
@@ -48,6 +49,10 @@ internal sealed class AppHost : IDisposable
     private TrayIcon? _tray;
     private ConversionService? _conversions;
     private CustomToolFlow? _custom;
+    private readonly IShellSelectionReader _selectionReader = new ExplorerSelectionReader();
+    private GlobalHotkey? _hotkey;
+    private bool _readingSelection;
+    private SelectionHotkeySetting? _hotkeySetting;
     private (ToolChoice Choice, IReadOnlyList<SelectedFile> Files)? _pendingCustom;
     private Task? _pump;
     private int _disposed;
@@ -82,6 +87,7 @@ internal sealed class AppHost : IDisposable
         _pump = Task.Run(() => PumpAsync(_cts.Token));
 
         _tray = new TrayIcon(Tooltip(), OpenSettings, ShowHelp, () => _conversions.UndoLast("tray"), () => _conversions.CanUndo, () => _conversions.Cancel(), () => Application.Current.Shutdown());
+        RegisterHotkey(announceProblems: true);
         _log.Info("ready");
     }
 
@@ -138,6 +144,81 @@ internal sealed class AppHost : IDisposable
         }
     }
 
+    /// <summary>(Re)registers the selection hotkey from the settings (T10). A combination another app
+    /// already uses is reported once, in the notification, at start.</summary>
+    private void RegisterHotkey(bool announceProblems)
+    {
+        _hotkey?.Dispose();
+        _hotkey = null;
+        var setting = _settings.SelectionHotkey;
+        _hotkeySetting = setting;
+        if (!setting.Enabled)
+        {
+            _log.Info("selection hotkey: off");
+            return;
+        }
+
+        _hotkey = GlobalHotkey.Register(setting.Keys, () => _ui.BeginInvoke(DispatcherPriority.Input, () => _ = OnHotkeyAsync()));
+        _log.Info($"selection hotkey: {_hotkey.Status}");
+        if (_hotkey.Status == HotkeyRegistration.Taken && announceProblems)
+        {
+            _conversions!.ShowMessage(Strings.Format(Strings.NotifyHotkeyTaken, setting.Keys.ToString()));
+        }
+    }
+
+    /// <summary>Whether a combination could be used: the one we hold ourselves counts as free.</summary>
+    private HotkeyRegistration ProbeHotkey(Hotkey keys) =>
+        _hotkey is { Status: HotkeyRegistration.Registered } && _settings.SelectionHotkey.Keys == keys
+            ? HotkeyRegistration.Registered
+            : GlobalHotkey.Probe(keys);
+
+    /// <summary>The hotkey was pressed (UI thread): read File Explorer's selection, then open the
+    /// Conversions wheel for it, or say in the notification why not (decision C). Logs outcomes and
+    /// counts only.</summary>
+    private async Task OnHotkeyAsync()
+    {
+        if (_readingSelection || _wheel is null || _wheel.IsOpen)
+        {
+            return; // one at a time; never over an open wheel
+        }
+
+        _readingSelection = true;
+        try
+        {
+            var pressed = System.Diagnostics.Stopwatch.GetTimestamp();
+            var foreground = _screen.ForegroundWindow;
+            var selection = await _selectionReader.ReadAsync(foreground, _cts.Token);
+            var plan = HotkeyPlan.For(selection);
+            _log.Info($"hotkey: {plan.Outcome}, {plan.Paths.Count} file(s)");
+            if (plan.Outcome != HotkeyOutcome.OpenWheel)
+            {
+                _conversions!.ShowMessage(HotkeyPlan.Message(plan.Outcome));
+                return;
+            }
+
+            if (_wheel.IsOpen)
+            {
+                return; // a drag opened a wheel meanwhile
+            }
+
+            var at = ForegroundWindows.WheelPosition(foreground, ForegroundWindows.Cursor());
+            lock (_gate)
+            {
+                _controller?.NotifyOpenedByHotkey(WheelKind.Conversions);
+            }
+
+            _wheel.OpenFromSelection(at, pressed, plan.Paths, foreground);
+        }
+        catch (OperationCanceledException)
+        {
+            // Shutting down.
+        }
+        finally
+        {
+            _readingSelection = false;
+        }
+    }
+
     private void OnToolChosen(ToolChoice choice, IReadOnlyList<SelectedFile> files)
     {
         if (choice.Custom)
@@ -190,7 +271,7 @@ internal sealed class AppHost : IDisposable
 
     private void OpenSettings()
     {
-        var window = new SettingsWindow(_settings);
+        var window = new SettingsWindow(_settings, ProbeHotkey);
         if (window.ShowDialog() != true || window.Result is not { } updated)
         {
             return;
@@ -214,12 +295,18 @@ internal sealed class AppHost : IDisposable
             _log.Error("start-with-Windows setting: " + AppLog.Describe(ex));
         }
 
+        if (updated.SelectionHotkey != _hotkeySetting)
+        {
+            _hotkeySetting = updated.SelectionHotkey;
+            RegisterHotkey(announceProblems: false); // Settings already checked it
+        }
+
         _tray?.SetTooltip(Tooltip());
         _log.Info("settings saved");
     }
 
     private void ShowHelp() =>
-        MessageBox.Show(Strings.Format(Strings.HelpText, KeyName(_settings.WheelKey), KeyName(_settings.ToolsWheelKey)), Strings.HelpTitle);
+        MessageBox.Show(Strings.Format(Strings.HelpText, KeyName(_settings.WheelKey), KeyName(_settings.ToolsWheelKey), _settings.SelectionHotkey.Keys.ToString()), Strings.HelpTitle);
 
     /// <summary>Safe from any thread and more than once (exit and crash paths).</summary>
     public void Dispose()
@@ -230,6 +317,7 @@ internal sealed class AppHost : IDisposable
         }
 
         _hook?.Dispose();          // 1. stop seeing input
+        _hotkey?.Dispose();        //    and free the selection hotkey (Windows frees it on exit anyway)
         _cts.Cancel();
         _input.Writer.TryComplete();
         if (_ui.CheckAccess())

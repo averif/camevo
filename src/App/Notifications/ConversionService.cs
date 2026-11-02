@@ -82,6 +82,9 @@ internal sealed class ConversionService
 
     public void Cancel() => _current?.Cancel();
 
+    /// <summary>A short message in the notification window (e.g. "Select files in File Explorer first").</summary>
+    public void ShowMessage(string headline, string details = "") => _window.Value.ShowMessage(headline, details);
+
     /// <summary>True when the last finished batch wrote files and no batch is running.</summary>
     public bool CanUndo => !IsRunning && LastSummary is { } last && last.Created.Any();
 

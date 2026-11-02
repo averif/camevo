@@ -140,7 +140,7 @@ public class ToolsWheelUiTests
 
         Host.Find(settings, cf => cf.ByAutomationId("ToolsKeyCtrl"), "tools key Ctrl").AsRadioButton().IsChecked = true;
         Host.Find(settings, cf => cf.ByAutomationId("SaveSettings"), "Save").AsButton().Invoke();
-        Assert.Equal("SAVED jpeg=90 key=Shift tools=Ctrl compress=Smaller combine=ImageSize", host.WaitForStatus(s => s.StartsWith("SAVED", StringComparison.Ordinal), "saved"));
+        Assert.Equal("SAVED jpeg=90 key=Shift tools=Ctrl compress=Smaller combine=ImageSize hotkey=on:Ctrl+Alt+Space", host.WaitForStatus(s => s.StartsWith("SAVED", StringComparison.Ordinal), "saved"));
     }
 }
 

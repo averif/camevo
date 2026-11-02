@@ -71,6 +71,28 @@ Its dialog opens after you drop (or press Enter and then let go of the mouse).
 | C15 | Narrator on: open each dialog | Fields, buttons and the crop area are read with their names; errors are read out |
 | C16 | High contrast on: open each dialog and the selector | Everything readable; the selection frame is visible |
 
+## H. Selection hotkey (T10)
+
+Select files in File Explorer or on the desktop, then press **Ctrl+Alt+Space** (no dragging).
+
+| # | Do | Expect |
+|---|---|---|
+| H1 | Select 2 JPGs in File Explorer, press Ctrl+Alt+Space | The Conversions wheel opens at the pointer (or the window's centre if the pointer is elsewhere) and has the focus: File Explorer's selection does **not** move when you press the arrows |
+| H2 | Choose with the arrows and Enter | It converts; the wheel closes; File Explorer has the focus again |
+| H3 | Open it again and **click** a format | Same as H2, by mouse |
+| H4 | Open it, tap **Ctrl** | It switches to the File tools wheel; tap Shift to switch back |
+| H5 | Open it, press Esc | Closes; nothing is created; File Explorer has the focus |
+| H6 | Open it, then click another app's window (or Alt+Tab) | The wheel closes; the app you clicked keeps the focus |
+| H7 | **Windows 11 tabs:** two tabs, select files in the second, press the shortcut | Uses the files of the tab you're looking at. Then try with the first tab active |
+| H8 | **Desktop:** select files on the desktop, press it | Opens the wheel for them |
+| H9 | Select a folder; select a phone or zip folder's contents; select nothing; have Notepad in front | "Folders aren't supported yet." on the wheel; "These items aren't saved as files…"; "Nothing is selected…"; "Select files in File Explorer first…" in the notification |
+| H10 | Settings → Selection shortcut: click the box, press Ctrl+Alt+K, Save; try it | The new shortcut works and the old one doesn't |
+| H11 | Settings: press Alt+Space in the box and Save; then a shortcut another app uses (for example one you've set in another tool) | Refused with a short message each time |
+| H12 | Untick "Open the wheel for the files selected…", Save, press the old shortcut | Nothing happens |
+| H13 | If you use a keyboard layout with AltGr (Polish, German…): type characters such as ą or @ in Notepad | They still type (Ctrl+Alt+Space should not clash; tell me if any letter does) |
+| H14 | Press the shortcut while a slow or busy File Explorer window is in front | Either the wheel, or "File Explorer didn't answer" within about a second; WheelConvt never freezes |
+| H15 | Open the wheel with the shortcut, then make another window come to the front without clicking (e.g. a notification you click) | The wheel closes within about half a second; it never stays on screen without the focus |
+
 ## D. Displays and accessibility
 
 | # | Do | Expect |

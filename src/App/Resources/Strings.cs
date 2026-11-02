@@ -232,6 +232,20 @@ public static class Strings
 
     public static string CropNotANumber => Get("CropNotANumber");
 
+    public static string SettingsHotkeyGroup => Get("SettingsHotkeyGroup");
+
+    public static string SettingsHotkeyEnabled => Get("SettingsHotkeyEnabled");
+
+    public static string SettingsHotkeyBox => Get("SettingsHotkeyBox");
+
+    public static string SettingsHotkeyHelp => Get("SettingsHotkeyHelp");
+
+    public static string SettingsHotkeyTaken => Get("SettingsHotkeyTaken");
+
+    public static string SettingsHotkeyUnreadable => Get("SettingsHotkeyUnreadable");
+
+    public static string NotifyHotkeyTaken => Get("NotifyHotkeyTaken");
+
     public static string Format(string template, params object[] args) => string.Format(CultureInfo.CurrentCulture, template, args);
 
     private static string Get(string key) =>

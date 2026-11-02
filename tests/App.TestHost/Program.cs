@@ -28,7 +28,9 @@ namespace WheelConvt.App.TestHost;
 ///                                                  tool, with the wheel opened at that screen position
 ///   custom resize|compress|combine|crop &lt;files&gt; &lt;recent.json&gt; [portrait|fail]
 ///                                                  "Start": the real Custom dialog flow (see CustomScenario)
-///   settings                                       show the settings window (defaults)
+///   hotkey &lt;files&gt; &lt;steps&gt;                       the selection hotkey's wheel (see HotkeyScenario)
+///   settings [taken]                               show the settings window (defaults); "taken": only
+///                                                  the default shortcut counts as free
 ///   notify                                         show a batch summary notification
 ///   convert &lt;input.png&gt; &lt;logdir&gt;                    real ConversionService batch to JPG on "Start"; "Tool" = Rotate 90°
 ///                                                  right through the real tool pipeline; "TrayUndo" = tray item
@@ -91,10 +93,17 @@ internal static class Program
                 case "custom":
                     CustomScenario.Add(args, panel, Report);
                     break;
+                case "hotkey":
+                    HotkeyScenario.Run(args, statusWindow, Report);
+                    break;
                 case "settings":
-                    var settings = new SettingsWindow(AppSettings.Default);
+                    // "settings taken": every shortcut but the default counts as used by another app.
+                    Func<Hotkey, Native.Shell.HotkeyRegistration>? probe = args.ElementAtOrDefault(1) == "taken"
+                        ? h => h == Hotkey.Default ? Native.Shell.HotkeyRegistration.Registered : Native.Shell.HotkeyRegistration.Taken
+                        : null;
+                    var settings = new SettingsWindow(AppSettings.Default, probe);
                     var ok = settings.ShowDialog() == true;
-                    Report(ok ? $"SAVED jpeg={settings.Result!.Conversion.JpegQuality} key={settings.Result.WheelKey} tools={settings.Result.ToolsWheelKey} compress={settings.Result.CompressDefault} combine={settings.Result.CombinePageSize}" : "CANCELLED");
+                    Report(ok ? $"SAVED jpeg={settings.Result!.Conversion.JpegQuality} key={settings.Result.WheelKey} tools={settings.Result.ToolsWheelKey} compress={settings.Result.CompressDefault} combine={settings.Result.CombinePageSize} hotkey={(settings.Result.SelectionHotkey.Enabled ? "on" : "off")}:{settings.Result.SelectionHotkey.Keys}" : "CANCELLED");
                     break;
                 case "convert":
                     // Starts on request, so the test has seen READY first.

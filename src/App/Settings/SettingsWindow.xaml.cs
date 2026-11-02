@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using WheelConvt.App.Resources;
 using WheelConvt.Core.Conversion;
@@ -8,6 +9,7 @@ using WheelConvt.Core.Interaction;
 using WheelConvt.Core.Pipeline;
 using WheelConvt.Core.Settings;
 using WheelConvt.Core.Tools;
+using WheelConvt.Native.Shell;
 
 namespace WheelConvt.App.Settings;
 
@@ -16,11 +18,15 @@ namespace WheelConvt.App.Settings;
 internal sealed partial class SettingsWindow : Window
 {
     private readonly AppSettings _original;
+    private readonly Func<Hotkey, HotkeyRegistration>? _probeHotkey;
 
-    public SettingsWindow(AppSettings settings)
+    /// <param name="probeHotkey">Says whether a shortcut is free (the app's own counts as free); null
+    /// skips that check (test host).</param>
+    public SettingsWindow(AppSettings settings, Func<Hotkey, HotkeyRegistration>? probeHotkey = null)
     {
         InitializeComponent();
         _original = settings;
+        _probeHotkey = probeHotkey;
 
         // Labels come from the tool labels in Core (same text as on the wheel), in enum order.
         foreach (var level in Enum.GetValues<CompressLevel>())
@@ -60,8 +66,28 @@ internal sealed partial class SettingsWindow : Window
         RemoveLocation.IsChecked = c.RemoveLocation;
         KeepProfile.IsChecked = c.ColorHandling == ColorHandling.KeepOriginalProfile;
         JpegBackground.Text = $"#{c.JpegBackground.R:X2}{c.JpegBackground.G:X2}{c.JpegBackground.B:X2}";
+        HotkeyEnabled.IsChecked = s.SelectionHotkey.Enabled;
+        HotkeyBox.Text = s.SelectionHotkey.Keys.ToString();
         StartWithWindows.IsChecked = s.StartWithWindows;
         DebugLogging.IsChecked = s.DebugLogging;
+    }
+
+    /// <summary>The shortcut box records the keys pressed while Ctrl or Alt is held (Alt combinations
+    /// arrive as system keys); other typing is left alone, so the text can also be typed.</summary>
+    private void OnHotkeyKeyDown(object sender, KeyEventArgs e)
+    {
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        var modifiers = Keyboard.Modifiers;
+        if ((modifiers & (ModifierKeys.Control | ModifierKeys.Alt)) == 0 || key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin)
+        {
+            return;
+        }
+
+        var mods = (modifiers.HasFlag(ModifierKeys.Control) ? HotkeyModifiers.Ctrl : 0)
+            | (modifiers.HasFlag(ModifierKeys.Alt) ? HotkeyModifiers.Alt : 0)
+            | (modifiers.HasFlag(ModifierKeys.Shift) ? HotkeyModifiers.Shift : 0);
+        HotkeyBox.Text = new Hotkey(mods, KeyInterop.VirtualKeyFromKey(key)).ToString();
+        e.Handled = true;
     }
 
     private void OnBrowse(object sender, RoutedEventArgs e)
@@ -131,6 +157,36 @@ internal sealed partial class SettingsWindow : Window
             return;
         }
 
+        // The selection shortcut (T10 decision B): readable, allowed, and not used by another app.
+        var hotkeyOn = HotkeyEnabled.IsChecked == true;
+        var hotkey = _original.SelectionHotkey.Keys;
+        if (hotkeyOn || HotkeyBox.Text.Trim() != hotkey.ToString())
+        {
+            string? problem = null;
+            if (!Hotkey.TryParse(HotkeyBox.Text, out hotkey))
+            {
+                problem = Strings.SettingsHotkeyUnreadable;
+            }
+            else if (hotkey.Validate() is var error and not HotkeyError.None)
+            {
+                problem = HotkeyPlan.Message(error);
+            }
+            else if (hotkeyOn && _probeHotkey?.Invoke(hotkey) == HotkeyRegistration.Taken)
+            {
+                problem = Strings.SettingsHotkeyTaken;
+            }
+
+            if (problem is not null)
+            {
+                ValidationText.Text = problem;
+                HotkeyBox.BorderBrush = Brushes.Firebrick;
+                HotkeyBox.Focus();
+                return;
+            }
+
+            HotkeyBox.ClearValue(BorderBrushProperty);
+        }
+
         Result = (_original with
         {
             WheelKey = wheelKey,
@@ -139,6 +195,7 @@ internal sealed partial class SettingsWindow : Window
             CombinePageSize = (PdfPageSize)Math.Max(0, CombinePage.SelectedIndex),
             OutputLocation = useFolder ? OutputLocation.ChosenFolder : OutputLocation.NextToOriginal,
             OutputFolder = useFolder ? FolderBox.Text : _original.OutputFolder,
+            SelectionHotkey = new SelectionHotkeySetting(hotkeyOn, hotkey),
             StartWithWindows = StartWithWindows.IsChecked == true,
             DebugLogging = DebugLogging.IsChecked == true,
             Conversion = _original.Conversion with

@@ -64,6 +64,14 @@ public static class OverlayWindow
         SetWindowLong(hwnd, GWL_EXSTYLE, ex | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST);
     }
 
+    /// <summary>The selection hotkey's wheel takes focus like a context menu (Q7, the one exception to
+    /// rule 5); it is made non-activating again when it closes.</summary>
+    public static void SetActivatable(nint hwnd, bool activatable)
+    {
+        var ex = GetWindowLong(hwnd, GWL_EXSTYLE);
+        SetWindowLong(hwnd, GWL_EXSTYLE, activatable ? ex & ~WS_EX_NOACTIVATE : ex | WS_EX_NOACTIVATE);
+    }
+
     /// <summary>Places the window so its center is at <paramref name="center"/> (physical pixels), keeping
     /// its size as WPF chose it for that monitor's DPI.</summary>
     public static void CenterAt(nint hwnd, PixelPoint center, int expectedSize)

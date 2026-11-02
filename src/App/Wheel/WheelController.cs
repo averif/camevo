@@ -7,6 +7,7 @@ using WheelConvt.Core.Interaction;
 using WheelConvt.Core.Tools;
 using WheelConvt.Core.Wheel;
 using WheelConvt.Native.Interaction;
+using WheelConvt.Native.Shell;
 
 namespace WheelConvt.App.Wheel;
 
@@ -20,6 +21,7 @@ namespace WheelConvt.App.Wheel;
 internal sealed class WheelController : IDropSink
 {
     private static readonly TimeSpan DropGrace = TimeSpan.FromMilliseconds(400);
+    private static readonly TimeSpan NotInFrontLimit = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan WatchdogRelease = TimeSpan.FromMilliseconds(600);
 
     private readonly WheelWindow _window;
@@ -42,6 +44,11 @@ internal sealed class WheelController : IDropSink
     // is still; only a real move may change the highlight, so a still pointer never overrides a choice
     // made with the arrow keys (owner-approved, 2026-10-25).
     private (int X, int Y)? _lastPointer;
+
+    // Opened by the selection hotkey (T10): no drag; the wheel has the focus; Explorer gets it back.
+    private bool _hotkeyMode;
+    private nint _returnFocus;
+    private long _notInFrontSince;
 
     public WheelController(
         WheelWindow window,
@@ -71,7 +78,37 @@ internal sealed class WheelController : IDropSink
             _dropGrace.Stop();
             Close("drag ended without a drop");
         };
+        _window.PointerMoved += (x, y) =>
+        {
+            if (_hotkeyMode)
+            {
+                Feedback(x, y);
+            }
+        };
+        _window.PointerClicked += (x, y) =>
+        {
+            if (_hotkeyMode)
+            {
+                ApplyAt(x, y);
+            }
+        };
+        _window.FocusLost += (_, _) =>
+        {
+            // Close after Windows has finished giving the focus to the other window: hiding the wheel
+            // in the middle of that made Windows pick the next window in line instead (found by the
+            // T10 UI test: a click elsewhere landed in File Explorer). Never pull the focus back.
+            _window.Dispatcher.BeginInvoke(DispatcherPriority.Normal, () =>
+            {
+                if (_hotkeyMode)
+                {
+                    Close("focus lost", restoreFocus: false);
+                }
+            });
+        };
     }
+
+    /// <summary>True while the open wheel came from the selection hotkey.</summary>
+    public bool IsHotkeyMode => _hotkeyMode && IsOpen;
 
     /// <summary>Set by the host after it creates the drop target for this window.</summary>
     public OleDropTarget? DropTarget { get; set; }
@@ -94,6 +131,12 @@ internal sealed class WheelController : IDropSink
         _inspection?.Cancel();
         _session = new WheelSession();
         _toolSession = new ToolWheelSession();
+        if (_hotkeyMode)
+        {
+            _hotkeyMode = false;
+            _window.LeaveFocusMode();
+        }
+
         Kind = kind;
         _files = [];
         _lastPointer = null;
@@ -115,6 +158,22 @@ internal sealed class WheelController : IDropSink
         CompositionTarget.Rendering += FirstFrame;
         _releasedSince = 0;
         _watchdog.Start();
+    }
+
+    /// <summary>
+    /// The selection hotkey (T10): the Conversions wheel for <paramref name="paths"/> (read from File
+    /// Explorer), checked exactly as a drag's files are. The wheel takes focus; when it closes after a
+    /// choice or Esc, <paramref name="returnFocusTo"/> gets it back.
+    /// </summary>
+    public void OpenFromSelection(PixelPoint at, long triggerTimestamp, IReadOnlyList<string> paths, nint returnFocusTo)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        Open(at, triggerTimestamp, WheelKind.Conversions);
+        _hotkeyMode = true;
+        _returnFocus = returnFocusTo;
+        _notInFrontSince = 0;
+        _window.EnterFocusMode();
+        StartInspection(new DragPayload(paths, null));
     }
 
     /// <summary>The other wheel's key was tapped: show that wheel, same place, same selection.</summary>
@@ -168,7 +227,7 @@ internal sealed class WheelController : IDropSink
             if (_toolSession.Apply() is { } choice)
             {
                 StartTool(choice);
-                Render(); // stays open as "Working…" to absorb the rest of the drag
+                AfterKeyboardApply();
             }
 
             return;
@@ -177,15 +236,29 @@ internal sealed class WheelController : IDropSink
         if (_session.Apply() is { } item)
         {
             Start(item);
-            Render(); // stays open as "Converting…" to absorb the rest of the drag
+            AfterKeyboardApply();
         }
     }
 
     public void Cancel() => Close("cancelled with Esc");
 
+    /// <summary>During a drag the wheel stays open ("Working…") to absorb the rest of the drag; the
+    /// hotkey's wheel has no drag to absorb, so it closes.</summary>
+    private void AfterKeyboardApply()
+    {
+        if (_hotkeyMode)
+        {
+            Close("applied with Enter");
+        }
+        else
+        {
+            Render();
+        }
+    }
+
     public void DragEnded()
     {
-        if (IsOpen)
+        if (IsOpen && !_hotkeyMode)
         {
             _dropGrace.Stop();
             _dropGrace.Start(); // the OLE drop (if any) arrives right after the button-up
@@ -214,7 +287,10 @@ internal sealed class WheelController : IDropSink
         Render();
     }
 
-    public void OnDrop(DragPayload payload, int x, int y)
+    public void OnDrop(DragPayload payload, int x, int y) => ApplyAt(x, y);
+
+    /// <summary>A drop, or a click on the hotkey's wheel: what is under the point runs.</summary>
+    private void ApplyAt(int x, int y)
     {
         if (Kind == WheelKind.Tools)
         {
@@ -342,11 +418,23 @@ internal sealed class WheelController : IDropSink
         _startTool(choice, files);
     }
 
-    private void Close(string reason)
+    private void Close(string reason, bool restoreFocus = true)
     {
         if (!IsOpen)
         {
             return;
+        }
+
+        if (_hotkeyMode)
+        {
+            _hotkeyMode = false;
+            _window.LeaveFocusMode();
+            if (restoreFocus)
+            {
+                ForegroundWindows.Activate(_returnFocus);
+            }
+
+            _returnFocus = 0;
         }
 
         _session.Close();
@@ -365,6 +453,27 @@ internal sealed class WheelController : IDropSink
         if (!IsOpen)
         {
             _watchdog.Stop();
+            return;
+        }
+
+        if (_hotkeyMode)
+        {
+            // No drag to watch: it closes on a choice, Esc or focus lost. But if Windows never gave it
+            // the focus (or took it without telling), it must not stay on screen: rule 5, never a
+            // stuck overlay.
+            if (_screen.ForegroundWindow == _window.Handle)
+            {
+                _notInFrontSince = 0;
+            }
+            else if (_notInFrontSince == 0)
+            {
+                _notInFrontSince = Stopwatch.GetTimestamp();
+            }
+            else if (Stopwatch.GetElapsedTime(_notInFrontSince) >= NotInFrontLimit)
+            {
+                Close("not in front", restoreFocus: false);
+            }
+
             return;
         }
 

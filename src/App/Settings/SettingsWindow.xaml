@@ -41,6 +41,21 @@
           </StackPanel>
         </GroupBox>
 
+        <GroupBox Header="{x:Static res:Strings.SettingsHotkeyGroup}" Padding="8" Margin="0,0,0,8">
+          <StackPanel>
+            <CheckBox x:Name="HotkeyEnabled" Content="{x:Static res:Strings.SettingsHotkeyEnabled}" Margin="0,2"
+                      AutomationProperties.AutomationId="HotkeyEnabled" />
+            <DockPanel Margin="0,4,0,0">
+              <Label Content="{x:Static res:Strings.SettingsHotkeyBox}" Target="{Binding ElementName=HotkeyBox}" />
+              <TextBox x:Name="HotkeyBox" Width="180" HorizontalAlignment="Left" PreviewKeyDown="OnHotkeyKeyDown"
+                       AutomationProperties.AutomationId="HotkeyBox" AutomationProperties.Name="{x:Static res:Strings.SettingsHotkeyBox}"
+                       AutomationProperties.HelpText="{x:Static res:Strings.SettingsHotkeyHelp}" />
+            </DockPanel>
+            <TextBlock Text="{x:Static res:Strings.SettingsHotkeyHelp}" TextWrapping="Wrap" Margin="0,4,0,0"
+                       Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" />
+          </StackPanel>
+        </GroupBox>
+
         <GroupBox Header="{x:Static res:Strings.SettingsOutput}" Padding="8" Margin="0,0,0,8">
           <StackPanel>
             <RadioButton x:Name="NextToOriginal" Content="{x:Static res:Strings.SettingsNextToOriginal}" GroupName="Out" Margin="0,0,0,4" />

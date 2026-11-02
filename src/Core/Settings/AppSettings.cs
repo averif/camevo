@@ -37,6 +37,10 @@ public sealed record AppSettings
 
     public bool StartWithWindows { get; init; }
 
+    /// <summary>Opens the wheel for the files selected in File Explorer (T10). On, Ctrl+Alt+Space by
+    /// default (PHASE2_PLAN.md section 8).</summary>
+    public SelectionHotkeySetting SelectionHotkey { get; init; } = SelectionHotkeySetting.Default;
+
     /// <summary>Opt-in only: debug logs may contain file names.</summary>
     public bool DebugLogging { get; init; }
 
@@ -51,8 +55,10 @@ public sealed record AppSettings
         var toolsKey = ToolsWheelKey is ModifierKey.Shift or ModifierKey.Ctrl && ToolsWheelKey != wheelKey
             ? ToolsWheelKey
             : wheelKey == ModifierKey.Ctrl ? ModifierKey.Shift : ModifierKey.Ctrl;
+        var hotkey = SelectionHotkey ?? SelectionHotkeySetting.Default;
         return this with
         {
+            SelectionHotkey = hotkey.Keys.Validate() == HotkeyError.None ? hotkey : hotkey with { Keys = Hotkey.Default },
             WheelKey = wheelKey,
             ToolsWheelKey = toolsKey,
             CompressDefault = Enum.IsDefined(CompressDefault) ? CompressDefault : CompressLevel.Smaller,

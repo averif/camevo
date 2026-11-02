@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using WheelConvt.App.Resources;
@@ -15,8 +16,9 @@ namespace WheelConvt.App.Wheel;
 /// <summary>
 /// The ring under the cursor. Renders a <see cref="WheelSession"/> (Conversions) or a
 /// <see cref="ToolWheelSession"/> (File tools: tools on an inner ring, the highlighted tool's presets on
-/// an outer ring); owns no logic. Transparent, topmost, non-activating (never takes focus). Respects
-/// high contrast; uses no animation (reduced motion).
+/// an outer ring); owns no logic. Transparent, topmost, non-activating (never takes focus), except in
+/// focus mode: the selection hotkey's wheel takes focus like a context menu (Q7) and reports the
+/// pointer itself, as there is no drag. Respects high contrast; uses no animation (reduced motion).
 /// </summary>
 internal sealed partial class WheelWindow : Window
 {
@@ -39,6 +41,7 @@ internal sealed partial class WheelWindow : Window
     private Brush _text = Brushes.White;
     private Pen? _stroke;
     private WheelGeometry _geometry = new(0, InnerRadius, OuterRadius);
+    private bool _focusMode;
 
     public WheelWindow()
     {
@@ -57,6 +60,73 @@ internal sealed partial class WheelWindow : Window
 
     public string HubText => _hub.Text;
 
+    /// <summary>Focus mode only: the pointer moved over the wheel (physical-pixel screen point).</summary>
+    public event Action<int, int>? PointerMoved;
+
+    /// <summary>Focus mode only: a click on the wheel (physical-pixel screen point).</summary>
+    public event Action<int, int>? PointerClicked;
+
+    /// <summary>Focus mode only: another window took the focus (a click elsewhere, Alt+Tab).</summary>
+    public event EventHandler? FocusLost;
+
+    /// <summary>The selection hotkey's wheel: takes focus, so arrows, Enter and Esc go to it and not to
+    /// File Explorer (Q7). Undone by <see cref="LeaveFocusMode"/> when the wheel closes.</summary>
+    public void EnterFocusMode()
+    {
+        _focusMode = true;
+        OverlayWindow.SetActivatable(Handle, true);
+        Focusable = true;
+        Activate();
+        Focus();
+    }
+
+    public void LeaveFocusMode()
+    {
+        if (!_focusMode)
+        {
+            return;
+        }
+
+        _focusMode = false;
+        Focusable = false;
+        OverlayWindow.SetActivatable(Handle, false);
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (_focusMode)
+        {
+            var (x, y) = ScreenPoint(e);
+            PointerMoved?.Invoke(x, y);
+        }
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        if (_focusMode)
+        {
+            var (x, y) = ScreenPoint(e);
+            PointerClicked?.Invoke(x, y);
+        }
+    }
+
+    protected override void OnDeactivated(EventArgs e)
+    {
+        base.OnDeactivated(e);
+        if (_focusMode)
+        {
+            FocusLost?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private (int X, int Y) ScreenPoint(MouseEventArgs e)
+    {
+        var p = PointToScreen(e.GetPosition(this));
+        return ((int)Math.Round(p.X), (int)Math.Round(p.Y));
+    }
+
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
@@ -65,10 +135,11 @@ internal sealed partial class WheelWindow : Window
         HwndSource.FromHwnd(hwnd)?.AddHook(WndProc);
     }
 
-    private static nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
+    private nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
-        // Belt and braces with WS_EX_NOACTIVATE: a click on the wheel never takes focus.
-        if (msg == OverlayWindow.WmMouseActivate)
+        // Belt and braces with WS_EX_NOACTIVATE: a click on the wheel never takes focus (except in
+        // focus mode, where the wheel already has it).
+        if (msg == OverlayWindow.WmMouseActivate && !_focusMode)
         {
             handled = true;
             return OverlayWindow.MaNoActivate;

@@ -8,8 +8,15 @@ using WheelConvt.Native.TestHelper;
 //   probe <forbidden file> <port>  (run inside the sandbox) report what the process may do
 //   alloc                          (inside the sandbox) allocate until memory runs out
 //   spin                           (inside the sandbox) burn CPU forever
+//   hold-hotkey <Ctrl+Alt+F23>     register a global hotkey, print REGISTERED (or the status), hang until killed
 switch (args.FirstOrDefault())
 {
+    case "hold-hotkey" when args.Length == 2 && WheelConvt.Core.Interaction.Hotkey.TryParse(args[1], out var hotkey):
+        var held = WheelConvt.Native.Shell.GlobalHotkey.Register(hotkey, static () => { });
+        Console.WriteLine(held.Status == WheelConvt.Native.Shell.HotkeyRegistration.Registered ? "REGISTERED" : held.Status.ToString());
+        Console.Out.Flush();
+        Thread.Sleep(Timeout.Infinite);
+        return 0;
     case "probe" when args.Length == 3:
         return SandboxProbe.Run(args[1], int.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture));
     case "alloc":

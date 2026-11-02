@@ -87,4 +87,12 @@
   <data name="Custom_WidthAndHeight" xml:space="preserve"><value>Enter both a width and a height (at most 250 megapixels), or tick "Keep aspect ratio".</value></data>
   <data name="Custom_TargetSize" xml:space="preserve"><value>Enter a size from 10 KB to 1024 MB.</value></data>
   <data name="Custom_TargetNotForLossless" xml:space="preserve"><value>A target size isn't possible for PNG or TIFF files. Choose a level instead.</value></data>
+  <data name="Hotkey_NotExplorer" xml:space="preserve"><value>Select files in File Explorer first, then press the shortcut.</value></data>
+  <data name="Hotkey_NotSaved" xml:space="preserve"><value>These items aren't saved as files. Save them first, then select them.</value></data>
+  <data name="Hotkey_NothingSelected" xml:space="preserve"><value>Nothing is selected in File Explorer.</value></data>
+  <data name="Hotkey_TooMany" xml:space="preserve"><value>Too many items are selected. Select at most 1,000.</value></data>
+  <data name="Hotkey_NoAnswer" xml:space="preserve"><value>File Explorer didn't answer. Try again.</value></data>
+  <data name="HotkeyError_NeedsCtrlOrAlt" xml:space="preserve"><value>Use Ctrl or Alt (or both) in the shortcut.</value></data>
+  <data name="HotkeyError_KeyNotAllowed" xml:space="preserve"><value>Use a letter, a digit, F1 to F24 (not F12), Space, or Insert, Delete, Home, End, Page Up or Page Down.</value></data>
+  <data name="HotkeyError_Reserved" xml:space="preserve"><value>Windows already uses this shortcut. Choose another.</value></data>
 </root>
