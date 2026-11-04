@@ -46,6 +46,10 @@ public readonly record struct Hotkey(HotkeyModifiers Modifiers, int Key)
     /// <summary>Ctrl+Alt+Space (Q6, approved default).</summary>
     public static Hotkey Default { get; } = new(HotkeyModifiers.Ctrl | HotkeyModifiers.Alt, VkSpace);
 
+    /// <summary>Ctrl+Alt+Shift+Space: used when another app already has the default (owner decision
+    /// 2026-11-04, option C). Rarely taken, and types nothing on any keyboard layout.</summary>
+    public static Hotkey Fallback { get; } = new(HotkeyModifiers.Ctrl | HotkeyModifiers.Alt | HotkeyModifiers.Shift, VkSpace);
+
     public HotkeyError Validate()
     {
         if ((Modifiers & ~(HotkeyModifiers.Alt | HotkeyModifiers.Ctrl | HotkeyModifiers.Shift)) != 0)
@@ -184,4 +188,8 @@ public readonly record struct Hotkey(HotkeyModifiers Modifiers, int Key)
 public sealed record SelectionHotkeySetting(bool Enabled, Hotkey Keys)
 {
     public static SelectionHotkeySetting Default { get; } = new(true, Hotkey.Default);
+
+    /// <summary>The shortcuts to try, in order: the default falls back to <see cref="Hotkey.Fallback"/>
+    /// when another app has it; a shortcut the user chose is never swapped for another.</summary>
+    public IReadOnlyList<Hotkey> Candidates => !Enabled ? [] : Keys == Hotkey.Default ? [Hotkey.Default, Hotkey.Fallback] : [Keys];
 }

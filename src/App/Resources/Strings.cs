@@ -246,6 +246,8 @@ public static class Strings
 
     public static string NotifyHotkeyTaken => Get("NotifyHotkeyTaken");
 
+    public static string NotifyHotkeyFallback => Get("NotifyHotkeyFallback");
+
     public static string Format(string template, params object[] args) => string.Format(CultureInfo.CurrentCulture, template, args);
 
     private static string Get(string key) =>

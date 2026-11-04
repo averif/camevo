@@ -73,7 +73,9 @@ Its dialog opens after you drop (or press Enter and then let go of the mouse).
 
 ## H. Selection hotkey (T10)
 
-Select files in File Explorer or on the desktop, then press **Ctrl+Alt+Space** (no dragging).
+Select files in File Explorer or on the desktop, then press **Ctrl+Alt+Space** (no dragging). If another
+app already uses Ctrl+Alt+Space, WheelConvt uses **Ctrl+Alt+Shift+Space** instead and says so once when it
+starts; use that shortcut below.
 
 | # | Do | Expect |
 |---|---|---|
@@ -91,6 +93,7 @@ Select files in File Explorer or on the desktop, then press **Ctrl+Alt+Space** (
 | H12 | Untick "Open the wheel for the files selected…", Save, press the old shortcut | Nothing happens |
 | H13 | If you use a keyboard layout with AltGr (Polish, German…): type characters such as ą or @ in Notepad | They still type (Ctrl+Alt+Space should not clash; tell me if any letter does) |
 | H14 | Press the shortcut while a slow or busy File Explorer window is in front | Either the wheel, or "File Explorer didn't answer" within about a second; WheelConvt never freezes |
+| H16 | (Your PC, where another app has Ctrl+Alt+Space.) Quit WheelConvt, delete `%APPDATA%\WheelConvt\settings.json` (or set the shortcut back to Ctrl+Alt+Space in Settings and restart), start WheelConvt | Once: "Another app already uses Ctrl+Alt+Space, so WheelConvt uses Ctrl+Alt+Shift+Space instead…"; Settings shows Ctrl+Alt+Shift+Space; it works; the message doesn't come back on the next start |
 | H15 | Open the wheel with the shortcut, then make another window come to the front without clicking (e.g. a notification you click) | The wheel closes within about half a second; it never stays on screen without the focus |
 
 ## D. Displays and accessibility

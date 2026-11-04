@@ -60,6 +60,24 @@ public sealed class GlobalHotkey : IDisposable
         return h;
     }
 
+    /// <summary>Registers the first of <paramref name="candidates"/> that no other app has. Returns the
+    /// registration of the last one tried (check its <see cref="Status"/>) and which shortcut it is.</summary>
+    public static (GlobalHotkey Hotkey, Hotkey Keys) RegisterFirstFree(IReadOnlyList<Hotkey> candidates, Action pressed)
+    {
+        ArgumentNullException.ThrowIfNull(candidates);
+        ArgumentOutOfRangeException.ThrowIfZero(candidates.Count);
+        for (var i = 0; ; i++)
+        {
+            var h = Register(candidates[i], pressed);
+            if (h.Status != HotkeyRegistration.Taken || i == candidates.Count - 1)
+            {
+                return (h, candidates[i]);
+            }
+
+            h.Dispose();
+        }
+    }
+
     /// <summary>Whether <paramref name="hotkey"/> could be registered now (registers and releases it).</summary>
     public static HotkeyRegistration Probe(Hotkey hotkey)
     {

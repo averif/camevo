@@ -214,3 +214,24 @@ public sealed class HotkeyTests : IDisposable
         Assert.Equal(ControllerAction.None, Key(c, Enter, false, 0).Action);
     }
 }
+
+/// <summary>Owner decision 2026-11-04 (option C): the default falls back to Ctrl+Alt+Shift+Space when
+/// another app has it; any other shortcut is never swapped.</summary>
+public class HotkeyFallbackTests
+{
+    [Fact]
+    public void The_fallback_is_ctrl_alt_shift_space_and_valid()
+    {
+        Assert.Equal("Ctrl+Alt+Shift+Space", Hotkey.Fallback.ToString());
+        Assert.Equal(HotkeyError.None, Hotkey.Fallback.Validate());
+    }
+
+    [Fact]
+    public void Only_the_default_has_a_fallback()
+    {
+        Assert.Equal([Hotkey.Default, Hotkey.Fallback], SelectionHotkeySetting.Default.Candidates);
+        var mine = new Hotkey(HotkeyModifiers.Ctrl | HotkeyModifiers.Shift, 'K');
+        Assert.Equal([mine], new SelectionHotkeySetting(true, mine).Candidates);
+        Assert.Empty((SelectionHotkeySetting.Default with { Enabled = false }).Candidates);
+    }
+}

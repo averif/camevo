@@ -234,6 +234,10 @@ starts after T8.
     and clicks (section H).
   - Known limit: if File Explorer hangs, each press leaves one waiting background thread behind
     until Explorer answers or WheelConvt exits.
+  - **Owner's manual test (H1–H3, 2026-11-04):** Ctrl+Alt+Space was already taken by another app
+    on the owner's PC. Owner decision (option C): the default stays, but when it is taken WheelConvt
+    falls back to Ctrl+Alt+Shift+Space, saves it as the setting and says so once. Only the default
+    falls back. Tests: `HotkeyFallbackTests` (Core), `HotkeyFallbackRegistrationTests` (Native).
   - The tray tooltip can't name the shortcut (Windows limits it to 63 characters, already used);
     the tray's Help text names it.
 

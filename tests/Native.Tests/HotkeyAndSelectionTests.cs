@@ -171,3 +171,45 @@ public class ExplorerSelectionTests
         return (0, null);
     }
 }
+
+/// <summary>Owner decision 2026-11-04 (option C): the first free shortcut of the candidates is used.</summary>
+[Collection("Hotkeys")]
+public class HotkeyFallbackRegistrationTests
+{
+    private static readonly Hotkey First = new(HotkeyModifiers.Ctrl | HotkeyModifiers.Alt | HotkeyModifiers.Shift, 0x86);  // F23
+    private static readonly Hotkey Second = new(HotkeyModifiers.Ctrl | HotkeyModifiers.Alt | HotkeyModifiers.Shift, 0x85); // F22
+
+    [Fact]
+    public void Uses_the_first_when_it_is_free()
+    {
+        var (h, used) = GlobalHotkey.RegisterFirstFree([First, Second], static () => { });
+        using (h)
+        {
+            Assert.Equal((HotkeyRegistration.Registered, First), (h.Status, used));
+            Assert.Equal(HotkeyRegistration.Registered, GlobalHotkey.Probe(Second)); // the second is left alone
+        }
+    }
+
+    [Fact]
+    public void Falls_back_when_another_app_has_the_first()
+    {
+        using var other = GlobalHotkey.Register(First, static () => { }); // "another app"
+        var (h, used) = GlobalHotkey.RegisterFirstFree([First, Second], static () => { });
+        using (h)
+        {
+            Assert.Equal((HotkeyRegistration.Registered, Second), (h.Status, used));
+        }
+    }
+
+    [Fact]
+    public void Reports_taken_when_every_candidate_is_taken()
+    {
+        using var a = GlobalHotkey.Register(First, static () => { });
+        using var b = GlobalHotkey.Register(Second, static () => { });
+        var (h, used) = GlobalHotkey.RegisterFirstFree([First, Second], static () => { });
+        using (h)
+        {
+            Assert.Equal((HotkeyRegistration.Taken, Second), (h.Status, used));
+        }
+    }
+}

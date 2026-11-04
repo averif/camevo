@@ -144,8 +144,9 @@ internal sealed class AppHost : IDisposable
         }
     }
 
-    /// <summary>(Re)registers the selection hotkey from the settings (T10). A combination another app
-    /// already uses is reported once, in the notification, at start.</summary>
+    /// <summary>(Re)registers the selection hotkey from the settings (T10). If another app has the
+    /// default, the fallback is used, saved as the setting, and announced once (option C); a shortcut
+    /// that can't be had at all is reported in the notification at start.</summary>
     private void RegisterHotkey(bool announceProblems)
     {
         _hotkey?.Dispose();
@@ -158,9 +159,17 @@ internal sealed class AppHost : IDisposable
             return;
         }
 
-        _hotkey = GlobalHotkey.Register(setting.Keys, () => _ui.BeginInvoke(DispatcherPriority.Input, () => _ = OnHotkeyAsync()));
-        _log.Info($"selection hotkey: {_hotkey.Status}");
-        if (_hotkey.Status == HotkeyRegistration.Taken && announceProblems)
+        var (hotkey, used) = GlobalHotkey.RegisterFirstFree(setting.Candidates, () => _ui.BeginInvoke(DispatcherPriority.Input, () => _ = OnHotkeyAsync()));
+        _hotkey = hotkey;
+        _log.Info($"selection hotkey: {hotkey.Status}{(used != setting.Keys ? " (fallback)" : string.Empty)}");
+        if (hotkey.Status == HotkeyRegistration.Registered && used != setting.Keys)
+        {
+            _settings = _settings with { SelectionHotkey = setting with { Keys = used } };
+            _hotkeySetting = _settings.SelectionHotkey;
+            _store.Save(_settings);
+            _conversions!.ShowMessage(Strings.Format(Strings.NotifyHotkeyFallback, setting.Keys.ToString(), used.ToString()));
+        }
+        else if (hotkey.Status == HotkeyRegistration.Taken && announceProblems)
         {
             _conversions!.ShowMessage(Strings.Format(Strings.NotifyHotkeyTaken, setting.Keys.ToString()));
         }
