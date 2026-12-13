@@ -20,6 +20,11 @@ public enum DetectionOutcome
 
 public readonly record struct DetectionResult(DetectionOutcome Outcome, ImageFormat? Format, string? UnsupportedName)
 {
+    public MediaHeader? Media { get; init; }
+
+    internal static DetectionResult UnsupportedMedia(MediaHeader media, string? name = null) =>
+        UnsupportedFormat(name ?? media.ToString()) with { Media = media };
+
     public static DetectionResult Empty { get; } = new(DetectionOutcome.Empty, null, null);
 
     public static DetectionResult Unrecognized { get; } = new(DetectionOutcome.Unrecognized, null, null);
@@ -94,9 +99,9 @@ public static class FormatDetector
             return bmff;
         }
 
-        if (header.StartsWith("GIF87a"u8) || header.StartsWith("GIF89a"u8))
+        if (MediaHeaderDetector.Detect(header) is { } media)
         {
-            return DetectionResult.UnsupportedFormat("GIF");
+            return DetectionResult.UnsupportedMedia(media, media == MediaHeader.Gif ? "GIF" : null);
         }
 
         if (header.StartsWith("%PDF-"u8))
@@ -163,9 +168,7 @@ public static class FormatDetector
         }
 
         // The major brand decides when it is specific; otherwise look at the compatible brands.
-        result = Classify([major]) ?? Classify(brands) ?? (IsVideoBrand(major)
-            ? DetectionResult.UnsupportedFormat("video")
-            : DetectionResult.Unrecognized);
+        result = Classify([major]) ?? Classify(brands) ?? ClassifyMedia(major);
         return true;
     }
 
@@ -184,8 +187,15 @@ public static class FormatDetector
         return null;
     }
 
-    private static bool IsVideoBrand(string brand) =>
-        brand is "isom" or "iso2" or "mp41" or "mp42" or "M4V " or "M4A " or "qt  " or "3gp4" or "3gp5";
+    private static DetectionResult ClassifyMedia(string major) => major switch
+    {
+        "M4A " => DetectionResult.UnsupportedMedia(MediaHeader.M4A),
+        "qt  " => DetectionResult.UnsupportedMedia(MediaHeader.QuickTime, "video"),
+        "isom" or "iso2" or "iso3" or "iso4" or "iso5" or "iso6" or "mp41" or "mp42" or "M4V " =>
+            DetectionResult.UnsupportedMedia(MediaHeader.Mp4, "video"),
+        "3gp4" or "3gp5" => DetectionResult.UnsupportedFormat("video"),
+        _ => DetectionResult.Unrecognized,
+    };
 
     private static string Brand(ReadOnlySpan<byte> b) => Encoding.Latin1.GetString(b);
 

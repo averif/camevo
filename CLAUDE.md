@@ -4,7 +4,7 @@ Read SPEC.md first, every session. SPEC.md says what we build; this file says ho
 Then read **docs/HANDOFF.md**, every session: what is done, known issues, decisions, commands and next steps. Keep it current when you finish a task.
 
 ## Current status
-- **Phase 2 (image tools and the File tools wheel) complete through T11.** Phases 0 and 1 are complete. Everything after Phase 2 in SPEC.md is a later phase. Do not implement, scaffold, or add dependencies for later phases. If I ask for something outside the current phase, remind me and ask for confirmation.
+- **Phase 3 (audio and video) started.** The owner approved Core header detection only, with a stop before adding FFmpeg or enabling conversions. Phases 0–2 are implemented. Everything after Phase 3 in SPEC.md is a later phase. Do not implement, scaffold, or add dependencies for later phases. If I ask for something outside the current phase, remind me and ask for confirmation.
 
 ## Stack
 C# on .NET 10 (LTS). WPF for UI. Core and Engines target `net10.0` (cross-platform); Native and App target `net10.0-windows`. Tests: xUnit; FlaUI for UI tests; golden-file/fixture tests for conversions. CI: GitHub Actions (`windows-latest` for the full build, plus a cross-platform job for Core/Engines).

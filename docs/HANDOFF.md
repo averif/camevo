@@ -4,7 +4,22 @@ Last updated 2026-12-13. Read after CLAUDE.md and SPEC.md.
 
 ## Current status
 
-Phase 2 implementation reaches T11. WheelConvt has 43 enabled image conversions (Shift),
+**Phase 3 started on 2026-12-13.** The owner approved the first slice only (SPEC §§2.2, 3, 6, 7).
+`FormatDetector.Detect` and `DetectAsync` expose a nullable `DetectionResult.Media` hint from
+the first 4 KiB. Selection inspection and both batch paths use the same detector. Media returns
+`Unsupported` with a null image format. No FFmpeg dependency or media conversion pairs were added.
+
+- WAV and AVI share RIFF with WebP. MP4, M4A and QuickTime share the existing brand parser
+  with HEIC and AVIF, which retain priority. Matroska and WebM use the EBML DocType.
+- Other hints include FLAC, AIFF/AIFC, Ogg, Ogg Opus, GIF and ASF (WMA/WMV). MP3 requires
+  compatible MPEG Layer III headers at two consecutive frame positions. A large ID3 tag can
+  leave only an ID3 hint. Free-format MP3, legacy MOV without ftyp and uncommon variants may
+  remain unidentified. Headers alone cannot establish stream contents or decodability.
+- `MediaHeaderTests` uses synthetic byte sequences, malformed sizes, truncated frames and a
+  misleading extension. The detector never seeks beyond the inspection window, launches a
+  worker or writes outputs. The EBML walk is iterative and checks remaining bytes before slicing.
+
+Phase 2 implementation reached T11. WheelConvt has 43 enabled image conversions (Shift),
 six File tools (Ctrl), presets and custom dialogs, a crop selector and an Explorer selection
 shortcut. Both wheels use the sandboxed worker and support Undo. The owner confirmed the
 [manual checks](PHASE2_MANUAL_CHECKS.md) on their PC. See the [T11 report](PHASE2_REPORT.md)
@@ -209,7 +224,10 @@ and it only runs on a PC that has the local files.
 - Platform validation (T-M13) remains open on clean Windows 10 and 11 installations, including
   ARM64. Use the [runbook](RUNBOOK.md) and the [manual checklist](PHASE2_MANUAL_CHECKS.md).
 - Keep the unresolved Phase 1 verification items above and the owner code review on the release checklist.
-- Phase 3 (audio and video) requires a separate go-ahead. Before release, resolve the HEVC
+- Stop after header detection. Before the next slice, agree on the FFmpeg build, license
+  and probe design. The current sandbox job limits processes to one. A separate sandboxed
+  probe would preserve that limit. Require stream verification before enabling any pairs.
+- Before release, resolve the HEVC
   decision, LGPL source offer, signing, installer, uninstaller and remote CI.
 
 ## Rules that are easy to forget
