@@ -36,4 +36,20 @@ jobs:
           global-json-file: global.json
       - run: dotnet test tests/Spike.Logic.Tests -c Release
       - run: dotnet test tests/Core.Tests -c Release
-      - run: dotnet test tests/Engines.Images.Tests -c Release
+      # Private HEIC samples are absent from a checkout. check.ps1 runs them when available.
+      - run: dotnet test tests/Engines.Images.Tests -c Release --filter 'Category!=LocalFixtures'
+
+  landing:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: landing
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: landing/package-lock.json
+      - run: npm ci
+      - run: npm run build
