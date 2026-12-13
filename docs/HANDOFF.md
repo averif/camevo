@@ -1,20 +1,14 @@
 # Handoff: where the project stands
 
-Read this first in every new session, after CLAUDE.md and SPEC.md. Last updated 2026-10-24.
+Last updated 2026-12-13. Read after CLAUDE.md and SPEC.md.
 
-## In one paragraph
+## Current status
 
-WheelConvt is an offline drag-to-convert image converter for Windows. You drag files, tap Shift,
-and a wheel of target formats appears under the cursor. Drop on a format and the files are
-converted next to the originals. **Phase 0 (interaction spike) and Phase 1 (image converter) are
-complete**: verified by the owner on their PC and on a second machine, Undo (K1) closed, on .NET 10.
-**Phase 2 is in progress** (image tools, the File tools wheel, the selection hotkey), following
-[PHASE2_PLAN.md](PHASE2_PLAN.md), approved 2026-10-22. Slices **T1–T8 are done**: all six tools run in the sandboxed worker, on real files with Undo,
-from the **File tools wheel** in the app (Ctrl by default; tap the other key to switch wheels; a
-preset ring per tool; Settings for the tools key, Compress default and Combine pages). The owner's
-manual list is [PHASE2_MANUAL_CHECKS.md](PHASE2_MANUAL_CHECKS.md). The next slice is **T9**
-(Custom dialogs and the crop selector). Report: [PHASE2_REPORT.md](PHASE2_REPORT.md). Stop for a full report after T5 and
-after T11. Nothing after Phase 2 in SPEC.md may be started.
+Phase 2 implementation reaches T11. WheelConvt has 43 enabled image conversions (Shift),
+six File tools (Ctrl), presets and custom dialogs, a crop selector and an Explorer selection
+shortcut. Both wheels use the sandboxed worker and support Undo. The owner confirmed the
+[manual checks](PHASE2_MANUAL_CHECKS.md) on their PC. See the [T11 report](PHASE2_REPORT.md)
+for package verification and remaining platform checks. Later phases need a separate request.
 
 ## What is done and committed
 
@@ -48,6 +42,7 @@ The repo is local only: there is no remote, so never push. The branch is `main`.
 | d6082de | Phase 2 T10: selection hotkey (default Ctrl+Alt+Space, on). Native: `GlobalHotkey` (RegisterHotKey with MOD_NOREPEAT on its own message-loop thread; "taken" reported; freed on dispose and by Windows on exit), `ExplorerSelectionReader` (ShellWindows → the window in front, Windows 11 active tab via its ShellTabWindowClass window, Desktop via FindWindowSW/SWC_DESKTOP → SelectedItems → file-system paths; STA thread, 1 s limit, at most 1,000 items). Core: `Hotkey` (rules of decision B), `SelectionHotkeySetting`, `HotkeyPlan` (selection → open the wheel or a notification message, decision C), `InteractionController` keyboard mode. App: the hotkey wheel takes focus (Q7) and is driven by mouse or keys, closes on a choice, Esc, focus lost or not being in front, gives Explorer the focus back after a choice or Esc; Settings shortcut box with "taken" check; Help text names the shortcut. Tests: Core, Native (register/taken/dispose/killed process/press), opt-in real Explorer test (`WHEELCONVT_EXPLORER_TESTS=1`), FlaUI (keys, switching, focus return, focus lost, folders, Settings) |
 | f4c44bd | Phase 2 T9: "Custom…" as the last choice of a tool's ring (Compress, Resize, Combine; Crop for one file), opening a dialog after the wheel has closed (never inside the OLE drop). Resize dialog (percent, longest side, width × height: Fit = keep aspect ratio, shrinks only, decision A; or exact), Compress dialog (level or target size; target greyed out with a note when a file is saved as PNG/TIFF, decision D), Combine dialog (page size, reorder; `KeepGivenOrder` in the pipeline), crop selector (preview from the worker as raw BGRA via new protocol frames `PreviewRequest`/`PreviewResult`, capped at 4 MB and checked exactly; drag, move, corner handles, shape lock, X/Y/W/H boxes where the typed value wins, arrows/Shift+arrows; rectangle in upright source pixels). Core: `ResizeMode.Fit`, `CropSelection`, `CustomInput`, `RecentToolValues` (%LOCALAPPDATA%, numbers only, decision B), `ImagePreview`; `CropOutsideImage` error for a page smaller than the rectangle (decision C). Tests: Core, engine (preview upright for 8 orientations × 3 formats, hostile, Fit, multi-page crop), sandbox (preview, hostile, offline, end-to-end custom values), FlaUI (every dialog, crop selector, Custom by keyboard and pointer), architecture (no decoder in the app, by metadata and at run time) |
 | 7822275 | Fix (owner's manual test, K7): only the choice in line with a tool could be reached by mouse. Design A (owner-approved): choices fan out centred on their tool (`ToolWheelLayout`, Core); the outer half of the tool band, the gap and the band keep the tool, switching only in the inner half; a faint backing disc so gaps no longer fire "drag left"; the highlight only follows a pointer that really moved. Tests: Core pointer paths, real-window pointer traces at the centre and every edge/corner (`ToolsWheelPointerUiTests`), every choice's output name and size through the sandbox (`ToolChoiceOutputTests`) |
+| T11 | Published worker self-test for Resize, native library check by architecture, package verification and Phase 2 report |
 
 What exists:
 
@@ -75,7 +70,7 @@ What exists:
   - low-level mouse and keyboard hooks on their own thread;
   - the OLE drop target (reads the drag data once, returns Copy only);
   - safe output files (a delete-pending temp file, then an atomic rename that never replaces);
-  - the sandbox launcher, monitors and DPI, and the Recycle Bin (unused).
+  - the sandbox launcher, monitors and DPI, and the Recycle Bin for Undo.
 - **App** (WPF): tray icon, wheel, notifications, settings, "How to use", `--self-test`,
   single instance, and Start with Windows.
 - **Packages:** `scripts/publish.ps1` builds self-contained win-x64 and win-arm64 folders into
@@ -93,7 +88,7 @@ What exists:
 | U2 | **Windows 10 never run**; no clean VM of any kind tested (x64 or ARM64, standard user, no admin) | Manual checks I1–I3, I5, I6 |
 | U3 | **Alt key** as the wheel key is untested, so it isn't offered (Shift is the default, Ctrl is optional) | Spike check list `docs/PHASE1_PENDING_MANUAL_CHECKS.md` |
 | U4 | Drags from **email clients** (virtual files: out of scope, must show "Save the file first") and from a **browser's downloads list** | Pending manual checks (P-list, M14) |
-| U5 | **Multi-monitor, mixed DPI, screen edges and corners**, high contrast, Narrator | Manual checks A1–A4 |
+| U5 | Multi-monitor, mixed DPI, screen edges and corners, high contrast and Narrator | Phase 2 section D passed on the owner's PC. Other hardware remains unverified. |
 | U6 | **Elevated windows** (documented limitation: no wheel; nothing must get stuck) | Manual check E1 |
 | U7 | Batch, cancel, settings and tray checks (M10–M17, S1–S9) and the real-world files R3–R9 (CMYK, transparency, multi-page TIFF, huge panorama, SVG, broken download) | Run by the owner, but no results were reported item by item. Treat them as **unconfirmed** unless the owner says otherwise |
 | U8 | CI never run; FlaUI tests on a GitHub runner need an interactive desktop | Needs a remote; ask the owner |
@@ -211,25 +206,11 @@ and it only runs on a PC that has the local files.
 
 ## Next steps
 
-1. **The owner runs section C of [PHASE2_MANUAL_CHECKS.md](PHASE2_MANUAL_CHECKS.md)** (T9: Custom
-   dialogs and the crop selector) with fresh packages, plus any W, K, D items not yet run. The K7
-   re-tests (W12–W15, W2/W3, D1/D2) passed on the owner's PC (reported 2026-10-31). Fix what C
-   turns up first.
-2. **The owner runs section H of [PHASE2_MANUAL_CHECKS.md](PHASE2_MANUAL_CHECKS.md)** (T10: the
-   selection hotkey) with fresh packages.
-3. **Phase 2, slice T11** (PHASE2_PLAN.md section 10), only when the owner says so: packaging, the
-   self-test extended with one tool job, and the full Phase 2 report.
-   - Measure R2 again on a PC with more free disk: 597 MB embedded was the largest job verified.
-   - Check in a later slice (unverified): auto-orienting orientation 7 leaves an ImageMagick page
-     offset (it broke Crop until reset). Phase 1 outputs may carry that offset in PNG/TIFF headers.
-   - Plan deviations in T3: no PNG "adaptive filter" setting (the installed Magick.NET has no such
-     value; ImageMagick's default filtering is used) and no TIFF predictor (its type isn't
-     documented); TIFF Compress is plain ZIP. Tools are not yet reachable from the app
-   (pipeline and worker come in T5 and T7; a Resize "skip" currently has no pipeline handling).
-2. The owner's Phase 1 manual checks still listed as outstanding above (U1 to U7) can run at any
-   time; fix what they turn up as its own slice.
-3. Before any release (Phase 7, not now): the HEVC patent decision, an LGPL source offer, code
-   signing, an installer and uninstaller, and CI on a real remote.
+- Platform validation (T-M13) remains open on clean Windows 10 and 11 installations, including
+  ARM64. Use the [runbook](RUNBOOK.md) and the [manual checklist](PHASE2_MANUAL_CHECKS.md).
+- Keep the unresolved Phase 1 verification items above and the owner code review on the release checklist.
+- Phase 3 (audio and video) requires a separate go-ahead. Before release, resolve the HEVC
+  decision, LGPL source offer, signing, installer, uninstaller and remote CI.
 
 ## Rules that are easy to forget
 

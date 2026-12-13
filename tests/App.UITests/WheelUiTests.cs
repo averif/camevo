@@ -391,7 +391,7 @@ public class ArchitectureTests
 public class SelfTestTests
 {
     [Fact]
-    public async Task Self_test_converts_through_the_real_sandbox()
+    public async Task Self_test_converts_and_resizes_through_the_real_sandbox()
     {
         var log = new WheelConvt.App.Logging.AppLog(Path.Combine(Path.GetTempPath(), "wcvt-selftest-logs", Guid.NewGuid().ToString("N")));
         Assert.True(await WheelConvt.App.SelfTest.RunAsync(log, Path.Combine(AppContext.BaseDirectory, "WheelConvt.Worker.exe"), CancellationToken.None));

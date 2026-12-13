@@ -4,7 +4,7 @@ Read SPEC.md first, every session. SPEC.md says what we build; this file says ho
 Then read **docs/HANDOFF.md**, every session: what is done, known issues, decisions, commands and next steps. Keep it current when you finish a task.
 
 ## Current status
-- **Phase 2 (image tools and the File tools wheel) only.** Phases 0 and 1 are complete. Everything after Phase 2 in SPEC.md is a later phase. Do not implement, scaffold, or add dependencies for later phases. If I ask for something outside the current phase, remind me and ask for confirmation.
+- **Phase 2 (image tools and the File tools wheel) complete through T11.** Phases 0 and 1 are complete. Everything after Phase 2 in SPEC.md is a later phase. Do not implement, scaffold, or add dependencies for later phases. If I ask for something outside the current phase, remind me and ask for confirmation.
 
 ## Stack
 C# on .NET 10 (LTS). WPF for UI. Core and Engines target `net10.0` (cross-platform); Native and App target `net10.0-windows`. Tests: xUnit; FlaUI for UI tests; golden-file/fixture tests for conversions. CI: GitHub Actions (`windows-latest` for the full build, plus a cross-platform job for Core/Engines).
@@ -92,3 +92,4 @@ The spike is throwaway. When done, give me a written result against every pass c
 - Manual test (owner, reported 2026-10-31): the wheel fix re-tests W12–W15, W2/W3, D1/D2 passed. **Known issue K7 is closed.**
 - T10 plan approved 2026-11-02 (owner), recommended answers: A the Explorer selection reader gets an opt-in test (WHEELCONVT_EXPLORER_TESTS=1, off in check.ps1) that opens a real Explorer window; tabs, Desktop and virtual folders stay manual (T-M7, T-M8); B the hotkey needs Ctrl and/or Alt (Shift optional, no Win) plus a letter, digit, F1–F24, Space or navigation key; Alt+Space, Alt+F4, Ctrl+Alt+Delete and similar are refused; C "Select files in File Explorer first" and the other no-selection messages use the existing notification window.
 - Hotkey default clash (owner, 2026-11-04, option C): Ctrl+Alt+Space was taken by another app on the owner's PC (H1–H3). The default stays Ctrl+Alt+Space, but when it is taken WheelConvt falls back to Ctrl+Alt+Shift+Space, saves that as the setting, and says so once in the notification. Only the default falls back; any other shortcut the user chose is never swapped.
+- Phase 2 T11 (2026-12-13): owner confirmed W/K/C/H/D on their PC including the shortcut fallback. Full check and published x64 self-test passed (JPEG, PDF and Resize). ARM64 built and architecture checked. Clean-machine testing and ARM64 execution remain open (T-M13). See docs/PHASE2_REPORT.md.

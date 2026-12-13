@@ -1,20 +1,35 @@
-# Phase 2 report: after slice T5 (engine and sandbox complete for five tools)
+# Phase 2 report — image tools and selection hotkey
 
-**Status (2026-10-24):** slices T1–T5 of [PHASE2_PLAN.md](PHASE2_PLAN.md) are built and committed.
-`./scripts/check.ps1` passes. Built and run on Windows 11 x64 only.
+**2026-12-13 · T1–T11.** The File tools wheel offers Compress, Resize, Crop, Rotate/Flip,
+Strip metadata and Combine to PDF. Shift opens Conversions and Ctrl opens File tools
+by default. Tap the other key to switch wheels. The selection shortcut opens the same
+wheels from Explorer. See the [plan](PHASE2_PLAN.md) and [generated matrix](CONVERSION_MATRIX.md).
 
-**What works today:** five of the six image tools run inside the sandboxed worker:
+## Acceptance and verification
 
-- Compress
-- Resize
-- Crop
-- Rotate/Flip
-- Strip metadata
+- **Interaction.** The owner confirmed all applicable [manual checks](PHASE2_MANUAL_CHECKS.md)
+  on their PC on 2026-12-13, including the custom dialogs and crop selector, shortcut fallback,
+  wheel switching, displays and accessibility. K7 (unreachable presets) remains closed.
+- **Files.** The tool pipeline supports batch processing, cancellation, numbered output names,
+  error summaries and Undo. Combine creates one PDF and reports omitted inputs. Test coverage
+  includes damaged images, oversized inputs, offline operation and the Phase 1 matrix snapshot.
+- **Packaging.** The publisher checks the architecture-specific native library and runs
+  the matching executable with `--self-test`. The app sends JPEG, PDF and Resize jobs through
+  the packaged sandbox. Resize must return a PNG with a 2×3 header from the 1×1 input.
+- **Review.** The new job reads only the embedded fixture. The app checks the returned length
+  before reading the header and rejects skips or incorrect dimensions. The sandbox handles
+  pixel decoding. The self-test exits before hook, overlay or tray startup and uses memory
+  streams for outputs. Publishing restricts the output selector to the two supported RIDs.
+- **Platform coverage.** Clean Windows 10 and 11 standard-user checks and native ARM64 execution
+  remain open (T-M13). The owner’s line-by-line code review is a separate release task.
+- **Known limits.** Combine sends its progress at completion and caps embedded data at 512 MiB.
+  A hung Explorer can leave a waiting reader thread per shortcut press until Explorer responds
+  or WheelConvt exits. See the handoff for signing and licensing issues.
 
-**What doesn't exist yet:** Combine, and anything you can click. The tools are **not yet reachable
-from the app**. The batch pipeline (T7), the File tools wheel (T8), dialogs (T9) and the hotkey (T10)
-come next. So **there is nothing for you to test by hand yet**; the manual list (plan section 11)
-starts after T8.
+## T5 checkpoint (historical)
+
+The following counts, acceptance table and open items describe the October T5 checkpoint.
+The T6–T11 results supersede its pending items.
 
 ## Slices
 
@@ -24,7 +39,7 @@ starts after T8.
 | T2 | df25811 | Rotate/Flip and Resize; the shared tool path (`ImageToolBase`); EXIF thumbnail removal; JPEG re-encoded at the source quality; reduced-scale JPEG decode; 1-gigapixel total cap for multi-page TIFF |
 | T3 | ecd0d37 | Crop (aspect presets, upright rectangle); Compress (per-format levels, target size, kept only if smaller) |
 | T4 | c5a23a5 | Strip metadata: lossless JPEG/PNG rewriter in Core, ImageMagick for the rest |
-| T5 | (this commit) | Worker protocol v2: tool jobs with one or more inputs, skip results, limits on both sides; hostile inputs and offline test through the sandbox for every tool |
+| T5 | 40b87f1 | Worker protocol v2: tool jobs with one or more inputs, skip results, limits on both sides; hostile inputs and offline test through the sandbox for every tool |
 
 ## Plan acceptance points covered so far
 
@@ -105,7 +120,7 @@ starts after T8.
 | K6 | Smart App Control blocked an unsigned build (turned off on your PC) | Customers would likely have unsigned builds blocked: code signing (Phase 7) is likely required |
 | — | HEVC patents (libde265), LGPL source offer, unsigned app | Unchanged, before release |
 
-## Added after the report
+## T6–T10 implementation and verification history
 
 - **T6, Combine (2026-10-24):**
   - Behaviour:
@@ -241,6 +256,38 @@ starts after T8.
   - The tray tooltip can't name the shortcut (Windows limits it to 63 characters, already used);
     the tray's Help text names it.
 
-## Next
+## T11 build and verification results
 
-Your manual checks, sections C and H, then T11 (packaging and the full Phase 2 report) when you say so.
+`scripts/check.ps1` passed on 2026-12-13 with .NET SDK 10.0.402. Release built with
+zero errors and warnings. Formatting, performance and the bundled-license check passed.
+
+| Suite | Passed |
+|---|---:|
+| Spike | 45 |
+| Core | 506 |
+| Native | 45 |
+| Image engine | 750 |
+| Integration | 45 |
+| UI | 61 |
+| Local HEIC (engine + sandbox) | 22 + 1 |
+| Performance | 1 |
+| **Total** | **1,476** |
+
+The count is the standard check script's reported total. The optional real Explorer test
+was previously run in T10. It was not enabled for this run.
+
+| Self-contained folder | Size | Package checks | Runtime |
+|---|---:|---|---|
+| win-x64 | 200 MiB | Passed, PE machine 0x8664 | Published self-test passed |
+| win-arm64 | 211 MiB | Passed, PE machine 0xAA64 | Requires ARM64 hardware |
+
+PE checks covered the app, worker and native ImageMagick DLL for each package.
+Both builds include license notices. These are unsigned local packages.
+
+### Combine measurement (R2)
+
+A separate opt-in run of `CombineSandboxMeasurement` used distinct 2000×1500 images in
+the real sandbox with the production 512 MiB embedded-data cap. The 25-page output was
+199 MiB (53 s) and the 50-page output was 398 MiB (95 s). The 75-page sample (roughly
+598 MiB of input) returned `TooLarge` after 119 s, as expected. The earlier 597 MiB
+experiment preceded this cap. The shipping limit stays at 512 MiB.

@@ -1,13 +1,15 @@
+using System.Buffers.Binary;
 using WheelConvt.App.Logging;
 using WheelConvt.Core.Conversion;
 using WheelConvt.Core.Formats;
+using WheelConvt.Core.Tools;
 using WheelConvt.Native.Sandbox;
 
 namespace WheelConvt.App;
 
 /// <summary>
 /// <c>WheelConvt.exe --self-test</c>: proves on a fresh install that the sandboxed worker starts and
-/// converts. Uses a built-in 1×1 PNG in memory only (no user files, no network); writes PASS/FAIL to the
+/// converts and resizes. Uses a built-in 1×1 PNG in memory only (no user files, no network); writes PASS/FAIL to the
 /// log and returns it as the exit code (0 = pass).
 /// </summary>
 internal static class SelfTest
@@ -29,7 +31,8 @@ internal static class SelfTest
             using var pool = new SandboxedWorkerPool(new WorkerPoolOptions { WorkerPath = workerPath, MaxWorkers = 1 });
             var jpg = await ConvertAsync(pool, ImageFormat.Jpeg, cancellationToken);
             var pdf = await ConvertAsync(pool, ImageFormat.Pdf, cancellationToken);
-            var ok = FormatDetector.Detect(jpg).Format == ImageFormat.Jpeg && pdf.AsSpan().StartsWith("%PDF-"u8);
+            var resized = await CheckResizeAsync(pool, cancellationToken);
+            var ok = resized && FormatDetector.Detect(jpg).Format == ImageFormat.Jpeg && pdf.AsSpan().StartsWith("%PDF-"u8);
             log.Info($"self-test: {(ok ? "PASS" : "FAIL (unexpected output)")}; {Environment.OSVersion.VersionString}; {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}");
             return ok;
         }
@@ -38,6 +41,22 @@ internal static class SelfTest
             log.Error("self-test: FAIL " + AppLog.Describe(ex));
             return false;
         }
+    }
+
+    private static async Task<bool> CheckResizeAsync(IToolRunner runner, CancellationToken ct)
+    {
+        using var input = new MemoryStream(TinyPng, writable: false);
+        using var output = new MemoryStream();
+        var job = new ToolJob(ResizeParameters.Exact(2, 3), [ImageFormat.Png], ConversionOptions.Default);
+        var result = await runner.RunAsync(job, [input], output, new Progress<ConversionProgress>(), ct);
+
+        // Check the PNG header only. Pixel decoding stays inside the sandbox.
+        var png = output.ToArray();
+        return result.Skipped is null && png.Length >= 33 &&
+            FormatDetector.Detect(png).Format == ImageFormat.Png &&
+            png.AsSpan(12, 4).SequenceEqual("IHDR"u8) &&
+            BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(16)) == 2 &&
+            BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(20)) == 3;
     }
 
     private static async Task<byte[]> ConvertAsync(IConversionRunner runner, ImageFormat to, CancellationToken ct)

@@ -10,7 +10,13 @@
 | Re-record the performance baseline (owner's PC only) | `$env:RECORD_PERF_BASELINE=1; dotnet test tests/Integration.Tests --filter Twelve_megapixel` |
 | Run the app from source | `dotnet run --project src/App -c Release` |
 | Self-contained packages | `./scripts/publish.ps1` (or `-Rid win-x64`) |
-| Check an installed copy | `WheelConvt.exe --self-test` (exit code 0 = pass) |
+| Check an installed copy from its folder | `(Start-Process .\WheelConvt.exe -ArgumentList '--self-test' -Wait -PassThru).ExitCode` (0 = pass) |
+
+Publishing checks both package folders and runs the self-test for the host architecture.
+Run the other build on matching hardware. The self-test starts the packaged worker without
+installing hooks or opening the tray. It converts an in-memory PNG to JPEG and PDF and
+checks that Resize changes the 1×1 sample into a 2×3 PNG. A failed check returns 1.
+The result goes to the local log. See [manual checks](PHASE2_MANUAL_CHECKS.md) for the wheels.
 
 `check.ps1` builds into `artifacts/check`, so a running copy of the app can't lock its files. The
 UI tests (FlaUI) need an interactive desktop; they open small test windows for a minute but never
@@ -21,6 +27,7 @@ send real keystrokes to other apps.
 | What | Where |
 |---|---|
 | Settings | `%APPDATA%\WheelConvt\settings.json` (a broken file is renamed `.broken` and defaults are used) |
+| Recent custom tool values | `%LOCALAPPDATA%\WheelConvt\recent-tools.json` (numbers only) |
 | Log (no file names unless debug logging is on) | `%LOCALAPPDATA%\WheelConvt\logs\wheelconvt.log` (rotates at 1 MB) |
 | Sandbox profile (AppContainer "WheelConvt.Worker") | `%LOCALAPPDATA%\Packages\wheelconvt.worker\` (its `AC\Temp` holds decoder temp files) |
 | Start with Windows | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value `WheelConvt` |

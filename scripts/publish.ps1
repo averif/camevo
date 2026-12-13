@@ -3,6 +3,7 @@
 #        ./scripts/publish.ps1 -Rid win-x64
 # Output: artifacts/publish/<rid>/  (run WheelConvt.exe; WheelConvt.exe --self-test checks the sandbox)
 param(
+    [ValidateSet('win-x64', 'win-arm64')]
     [string[]]$Rid = @('win-x64', 'win-arm64'),
     [string]$Configuration = 'Release'
 )
@@ -37,14 +38,25 @@ foreach ($r in $Rid) {
         if (-not (Test-Path (Join-Path $out $f))) { Write-Host "FAILED: $f missing in $r" -ForegroundColor Red; exit 1 }
     }
 
-    $native = Get-ChildItem $out -Recurse -Filter 'Magick.Native-*.dll'
-    if ($native.Count -lt 1) { Write-Host "FAILED: ImageMagick native library missing in $r" -ForegroundColor Red; exit 1 }
+    $architecture = $r.Substring(4)
+    $native = Get-Item -LiteralPath (Join-Path $out "Magick.Native-Q16-$architecture.dll")
 
     $forbidden = Get-ChildItem $out -Recurse -File | Where-Object { $_.Name -match '^(NetVips|libvips|UglyToad|PdfPig|FlaUI|xunit|Microsoft\.TestPlatform|testhost)' }
     if ($forbidden) {
         Write-Host "FAILED: test-only files in the $r package:" -ForegroundColor Red
         $forbidden | ForEach-Object { Write-Host "  $($_.Name)" -ForegroundColor Red }
         exit 1
+    }
+
+    # Exercise the published executable and its own worker on matching hardware.
+    if ($architecture -eq [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()) {
+        $app = Join-Path $out 'WheelConvt.exe'
+        $test = Start-Process -FilePath $app -ArgumentList '--self-test' -WindowStyle Hidden -Wait -PassThru
+        if ($test.ExitCode -ne 0) { throw "FAILED: $r self-test (exit $($test.ExitCode))" }
+        Write-Host "PASS: $r self-test (JPEG, PDF, Resize)" -ForegroundColor Green
+    }
+    else {
+        Write-Host "SKIPPED: run WheelConvt.exe --self-test on $architecture hardware" -ForegroundColor Yellow
     }
 
     $size = [math]::Round(((Get-ChildItem $out -Recurse -File | Measure-Object Length -Sum).Sum) / 1MB)

@@ -1,9 +1,10 @@
-# Phase 2 — manual checks after slices T8 and T9
+# Phase 2 — manual checks
 
-The File tools wheel is in the app (T8; the K7 re-tests W12–W15, W2/W3, D1/D2 passed, reported
-2026-10-31), and so are the Custom
-dialogs and the crop selector (T9; section C below). The selection hotkey comes in T10. Use the
-packages from `./scripts/publish.ps1` (rebuilt after T9), on your PC first.
+**Owner result, 2026-12-13.** All applicable checks in W, K, C, H and D passed on the
+owner's PC, including the shortcut fallback. For the separate clean-machine check
+(T-M13), use the matching folder from `./scripts/publish.ps1` on Windows 10 and 11
+as a standard user. Run the [self-test](RUNBOOK.md), then drag files from Explorer
+and the Desktop, tap Ctrl, hover a tool and drop on a preset. Record OS and CPU separately.
 
 **Before you start:**
 

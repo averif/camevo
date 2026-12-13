@@ -4,9 +4,13 @@ An offline drag-and-drop file converter for Windows. Drag files, tap Shift, and 
 format in the wheel. See [SPEC.md](SPEC.md) for what we're building and [CLAUDE.md](CLAUDE.md) for
 how we work.
 
-**Status:** Phase 1 (image converter) is built and waiting for the owner's manual test pass.
-Phase reports: [Phase 0](docs/PHASE0_REPORT.md), [Phase 1 plan](docs/PHASE1_PLAN.md),
-[Phase 1 report](docs/PHASE1_REPORT.md).
+**Phase 2** adds six image tools. Tap Ctrl during a drag to compress, resize, crop,
+rotate or flip, strip metadata, or combine images into one PDF. Select files in Explorer
+and press Ctrl+Alt+Space to open the wheel without dragging. If the default is taken,
+WheelConvt tries Ctrl+Alt+Shift+Space and remembers it when available.
+
+See the [supported formats and presets](docs/CONVERSION_MATRIX.md) and the reports for
+[Phase 0](docs/PHASE0_REPORT.md), [Phase 1](docs/PHASE1_REPORT.md) and [Phase 2](docs/PHASE2_REPORT.md).
 
 ## Build, test, run
 
@@ -19,7 +23,7 @@ dotnet run --project src/App -c Release           # run the app from source (tra
 ```
 
 A published folder runs on a PC without .NET and without admin rights. To check an install:
-`WheelConvt.exe --self-test` (exit code 0 = the sandboxed converter works; result in the log).
+`WheelConvt.exe --self-test` (exit code 0 means JPEG, PDF and Resize passed in the sandbox).
 
 More in [docs/RUNBOOK.md](docs/RUNBOOK.md).
 
