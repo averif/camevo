@@ -22,6 +22,36 @@ The result goes to the local log. See [manual checks](PHASE2_MANUAL_CHECKS.md) f
 UI tests (FlaUI) need an interactive desktop; they open small test windows for a minute but never
 send real keystrokes to other apps.
 
+## Phase 3 local media probe (Windows x64 only)
+
+The probe runs as a separate AppContainer process. It receives a memory prefix through
+stdin. The app and publishing script do not download or bundle FFmpeg. To reproduce the
+optional native test, use this dedicated directory under the ignored `artifacts` folder.
+Only the test binary belongs here because the probe receives read and execute permission
+on this directory. Use a clean folder on first setup.
+
+```powershell
+$probeUrl = 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-12-12-49/ffmpeg-n8.1.4-18-g22b33bc196-win64-lgpl-8.1.zip'
+$probeHash = '8b43d6bc05e0a33522d25bcb85c8ac850a4d488e129160f4db833c260fe99066'
+$probeFolder = 'artifacts/phase3-probe'
+New-Item -ItemType Directory -Path $probeFolder -ErrorAction Stop
+curl.exe --fail --location $probeUrl --output artifacts/ffprobe-lgpl.zip
+if ($LASTEXITCODE -ne 0 -or (Get-FileHash artifacts/ffprobe-lgpl.zip).Hash -ne $probeHash) {
+    throw 'Download failed or archive checksum mismatch'
+}
+tar.exe -xf artifacts/ffprobe-lgpl.zip -C $probeFolder --strip-components 2 ffmpeg-n8.1.4-18-g22b33bc196-win64-lgpl-8.1/bin/ffprobe.exe
+if ($LASTEXITCODE -ne 0) { throw 'Probe extraction failed' }
+```
+
+Run `./scripts/check.ps1` or use the focused command below. The native test verifies
+the extracted executable's SHA-256 before running it. The standard script prints a
+skip when the binary is absent. Parser and process-failure tests always run.
+
+```powershell
+$probePath = (Resolve-Path 'artifacts/phase3-probe').Path
+dotnet test tests/Native.Tests -c Release --filter FullyQualifiedName~MediaProbeTests -e "WHEELCONVT_PROBE_DIR=$probePath"
+```
+
 ## Where things live on a user's PC
 
 | What | Where |

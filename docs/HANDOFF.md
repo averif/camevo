@@ -4,7 +4,33 @@ Last updated 2026-12-13. Read after CLAUDE.md and SPEC.md.
 
 ## Current status
 
-**Phase 3 started on 2026-12-13.** The owner approved the first slice only (SPEC §§2.2, 3, 6, 7).
+**Phase 3 in progress (2026-12-13, SPEC §§2.2, 3, 6, 7).** The owner approved
+header detection followed by a local Windows x64 sandboxed probe. Media conversions,
+distribution of FFmpeg and wheel changes remain outside these slices.
+
+### Stream inspection
+
+`SandboxedMediaProbe.ProbeAsync` starts a fresh ffprobe in the zero-capability
+`WheelConvt.MediaProbe` AppContainer. Its only media input is a prefix of up to
+8 MiB sent to `pipe:0`. The process has 512 MiB memory, 10 seconds of CPU and
+20 seconds of wall time. The reader caps the report at 64 KiB and 32 streams.
+Timeout and cancellation kill the job to unblock both pipes. A successful exit and
+a valid report are both required. `MediaInfo` keeps stream indexes, codec identifiers,
+kinds and video dimensions, excluding cover art, subtitles, attachments and tags.
+
+The [runbook](RUNBOOK.md) describes the pinned test binary under `artifacts/phase3-probe`.
+Only tests currently call the probe. Generated WAV and GIF inputs exercise real ffprobe.
+Mixed stream and cover-art cases use synthetic JSON. A hostile playlist test checks
+a loopback listener. Test helpers exercise timeout, cancellation, excess output and a
+nonzero exit with plausible JSON. The test directory grants read/execute to the probe
+profile, so keep it dedicated to the binary.
+
+A pipe prefix cannot reliably inspect a file whose index is at the end. The result
+cannot establish full-file decodability. Large MP4/MOV, additional real codecs and
+ARM64 still need verification before use in the wheel.
+
+### Header detection
+
 `FormatDetector.Detect` and `DetectAsync` expose a nullable `DetectionResult.Media` hint from
 the first 4 KiB. Selection inspection and both batch paths use the same detector. Media returns
 `Unsupported` with a null image format. No FFmpeg dependency or media conversion pairs were added.
@@ -224,9 +250,9 @@ and it only runs on a PC that has the local files.
 - Platform validation (T-M13) remains open on clean Windows 10 and 11 installations, including
   ARM64. Use the [runbook](RUNBOOK.md) and the [manual checklist](PHASE2_MANUAL_CHECKS.md).
 - Keep the unresolved Phase 1 verification items above and the owner code review on the release checklist.
-- Stop after header detection. Before the next slice, agree on the FFmpeg build, license
-  and probe design. The current sandbox job limits processes to one. A separate sandboxed
-  probe would preserve that limit. Require stream verification before enabling any pairs.
+- Stop after the local probe. The next design decision is how to give sandboxed media
+  tools seekable input without exposing user paths, particularly for MP4/MOV. Approval
+  is needed for additional binaries, shipping dependencies or changes to the matrix.
 - Before release, resolve the HEVC
   decision, LGPL source offer, signing, installer, uninstaller and remote CI.
 

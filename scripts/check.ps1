@@ -34,6 +34,16 @@ else {
     Write-Host '==> local fixtures: SKIPPED (no files in fixtures-local/heic; see docs/LOCAL_FIXTURES.md)' -ForegroundColor Yellow
 }
 
+$probeDirectory = Join-Path $root 'artifacts/phase3-probe'
+if (Test-Path -LiteralPath (Join-Path $probeDirectory 'ffprobe.exe') -PathType Leaf) {
+    Step 'local media probe (sandboxed ffprobe)' {
+        dotnet test tests/Native.Tests --no-build -c Release --artifacts-path $artifacts --filter 'Category=LocalFixtures' -e "WHEELCONVT_PROBE_DIR=$probeDirectory"
+    }
+}
+else {
+    Write-Host '==> local media probe: SKIPPED (see docs/RUNBOOK.md)'
+}
+
 # Timing tests run alone afterwards: in the parallel run above they compete for CPU with the
 # sandbox and UI tests and measure contention instead of the conversion.
 Step 'performance' { dotnet test tests/Integration.Tests --no-build -c Release --artifacts-path $artifacts --filter 'Category=Performance' }

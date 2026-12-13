@@ -11,6 +11,16 @@ using WheelConvt.Native.TestHelper;
 //   hold-hotkey <Ctrl+Alt+F23>     register a global hotkey, print REGISTERED (or the status), hang until killed
 switch (args.FirstOrDefault())
 {
+    case "probe-hang":
+        Thread.Sleep(Timeout.Infinite);
+        return 0;
+    case "probe-flood":
+        Console.OpenStandardOutput().Write(new byte[WheelConvt.Core.Formats.MediaInfo.MaxReportBytes + 1]);
+        Thread.Sleep(Timeout.Infinite);
+        return 0;
+    case "probe-failure":
+        Console.WriteLine("""{"streams":[{"index":0,"codec_type":"audio","codec_name":"mp3"}]}""");
+        return 1;
     case "hold-hotkey" when args.Length == 2 && WheelConvt.Core.Interaction.Hotkey.TryParse(args[1], out var hotkey):
         var held = WheelConvt.Native.Shell.GlobalHotkey.Register(hotkey, static () => { });
         Console.WriteLine(held.Status == WheelConvt.Native.Shell.HotkeyRegistration.Registered ? "REGISTERED" : held.Status.ToString());
