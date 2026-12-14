@@ -36,12 +36,12 @@ else {
 
 $probeDirectory = Join-Path $root 'artifacts/phase3-probe'
 if (Test-Path -LiteralPath (Join-Path $probeDirectory 'ffprobe.exe') -PathType Leaf) {
-    Step 'local media probe (sandboxed ffprobe)' {
+    Step 'local media (sandboxed probe and optional audio engine)' {
         dotnet test tests/Native.Tests --no-build -c Release --artifacts-path $artifacts --filter 'Category=LocalFixtures' -e "WHEELCONVT_PROBE_DIR=$probeDirectory"
     }
 }
 else {
-    Write-Host '==> local media probe: SKIPPED (see docs/RUNBOOK.md)'
+    Write-Host '==> local media: SKIPPED (see docs/RUNBOOK.md)'
 }
 
 # Timing tests run alone afterwards: in the parallel run above they compete for CPU with the

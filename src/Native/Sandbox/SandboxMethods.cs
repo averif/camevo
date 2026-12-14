@@ -148,6 +148,17 @@ internal static unsafe partial class SandboxMethods
     public static partial bool SetHandleInformation(SafeHandle hObject, uint dwMask, uint dwFlags);
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
+    public static partial SafeFileHandle ReOpenFile(SafeFileHandle original, uint access, uint share, uint flags);
+
+    [LibraryImport("kernel32.dll")]
+    public static partial nint GetCurrentProcess();
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool DuplicateHandle(nint sourceProcess, SafeFileHandle source, nint targetProcess,
+        out SafeFileHandle target, uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint options);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool InitializeProcThreadAttributeList(nint lpAttributeList, int dwAttributeCount, int dwFlags, ref nint lpSize);
 

@@ -29,7 +29,7 @@ public enum SandboxExit
 /// <summary>
 /// A child process in an AppContainer with no capabilities, inside a job object that caps memory and
 /// CPU time, allows no child processes, blocks UI access and kills the child when this object (or our
-/// whole process) goes away. Talks only over the two inherited anonymous pipes; nothing else is
+/// whole process) goes away. Only standard input and output (pipes or restricted media handles) are
 /// inherited. Created suspended and resumed only after it is inside the job.
 /// </summary>
 public sealed unsafe class SandboxedProcess : IDisposable
@@ -66,8 +66,41 @@ public sealed unsafe class SandboxedProcess : IDisposable
     public static SandboxedProcess Start(AppContainerProfile container, string exePath, IReadOnlyList<string> arguments, SandboxLimits limits) =>
         Start(container, exePath, arguments, limits, failJobAssignmentForTest: false, onCreatedForTest: null);
 
+    internal static SandboxedProcess StartMedia(AppContainerProfile container, string exePath, IReadOnlyList<string> arguments,
+        SandboxLimits limits, FileStream source, SafeFileHandle? destination = null)
+    {
+        // The CRT needs synchronous descriptors. Reopen the locked file object with its own
+        // cursor, so seeking in the child never changes the caller's position.
+        const uint genericRead = 0x80000000;
+        using var input = ReOpenFile(source.SafeFileHandle, genericRead, (uint)FileShare.Read, 0);
+        if (input.IsInvalid || !SetHandleInformation(input, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT))
+        {
+            throw new Win32Exception(Marshal.GetLastPInvokeError());
+        }
+
+        if (destination is null)
+        {
+            return Start(container, exePath, arguments, limits, false, null, input);
+        }
+
+        // Keep DELETE and rename rights on the parent side of the pending output.
+        const uint genericWrite = 0x40000000;
+        const uint readAttributes = 0x80; // ffmpeg checks whether stdout is a regular file.
+        var current = GetCurrentProcess();
+        if (!DuplicateHandle(current, destination, current, out var output, genericWrite | readAttributes, true, 0))
+        {
+            throw new Win32Exception(Marshal.GetLastPInvokeError());
+        }
+
+        using (output)
+        {
+            return Start(container, exePath, arguments, limits, false, null, input, output);
+        }
+    }
+
     /// <summary>Test seam: optionally force the job assignment to fail and report the child's PID.</summary>
-    internal static SandboxedProcess Start(AppContainerProfile container, string exePath, IReadOnlyList<string> arguments, SandboxLimits limits, bool failJobAssignmentForTest, Action<uint>? onCreatedForTest)
+    internal static SandboxedProcess Start(AppContainerProfile container, string exePath, IReadOnlyList<string> arguments, SandboxLimits limits,
+        bool failJobAssignmentForTest, Action<uint>? onCreatedForTest, SafeFileHandle? mediaInput = null, SafeFileHandle? mediaOutput = null)
     {
         ArgumentNullException.ThrowIfNull(container);
         ArgumentException.ThrowIfNullOrEmpty(exePath);
@@ -103,8 +136,8 @@ public sealed unsafe class SandboxedProcess : IDisposable
             {
                 var caps = new SECURITY_CAPABILITIES { AppContainerSid = sidPtr, Capabilities = 0, CapabilityCount = 0 };
                 var handles = stackalloc nint[2];
-                handles[0] = childStdin.DangerousGetHandle();
-                handles[1] = childStdout.DangerousGetHandle();
+                handles[0] = (mediaInput ?? childStdin).DangerousGetHandle();
+                handles[1] = (mediaOutput ?? childStdout).DangerousGetHandle();
                 if (!UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES, &caps, sizeof(SECURITY_CAPABILITIES), 0, 0)
                     || !UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles, 2 * sizeof(nint), 0, 0))
                 {
@@ -312,7 +345,7 @@ public sealed unsafe class SandboxedProcess : IDisposable
         }
     }
 
-    public uint ExitCode => GetExitCodeProcess(_process.DangerousGetHandle(), out var code) ? code : 0;
+    public uint ExitCode => GetExitCodeProcess(_process.DangerousGetHandle(), out var code) ? code : uint.MaxValue;
 
     public void Dispose()
     {

@@ -62,8 +62,8 @@ versions), and keep `Magick.Native-*.dll` a separate, replaceable file.
 | `PdfPig` | Apache-2.0 | Engines.Images.Tests (independent PDF reader) |
 | `FlaUI.UIA3`, `FlaUI.Core` | MIT | App.UITests |
 | `Interop.UIAutomationClient` | MIT (dependency of FlaUI.UIA3) | App.UITests |
-| [FFmpeg-Builds ffprobe n8.1.4-18-g22b33bc196, win64 LGPL](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-12-12-49/ffmpeg-n8.1.4-18-g22b33bc196-win64-lgpl-8.1.zip) | LGPL-3.0-or-later as reported by `ffprobe -L` | Phase 3 local sandbox tests only |
+| [FFmpeg-Builds ffprobe and ffmpeg n8.1.4-18-g22b33bc196, win64 LGPL](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-12-12-49/ffmpeg-n8.1.4-18-g22b33bc196-win64-lgpl-8.1.zip) | LGPL-3.0-or-later as reported by `ffprobe -L` and `ffmpeg -L` | Phase 3 local sandbox tests only |
 
-The local probe build enables version 3 and disables libx264 and libx265. See the
-[runbook](RUNBOOK.md) for the pinned archive and binary check. Bundling FFmpeg or
+The local media build enables version 3 and disables libx264 and libx265. See the
+[runbook](RUNBOOK.md) for the pinned archive and binary checks. Bundling FFmpeg or
 its external libraries requires a separate review of that build and its notices.

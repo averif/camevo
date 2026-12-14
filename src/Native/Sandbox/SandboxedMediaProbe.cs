@@ -5,20 +5,22 @@ using WheelConvt.Core.Formats;
 
 namespace WheelConvt.Native.Sandbox;
 
-/// <summary>One ffprobe process per inspection. Only a bounded in-memory prefix crosses stdin.</summary>
+/// <summary>One ffprobe process per inspection, with either a bounded prefix or a read-only file descriptor.</summary>
 public sealed class SandboxedMediaProbe
 {
     public const int MaxInputBytes = 8 * 1024 * 1024;
 
-    private static readonly string[] Arguments =
+    internal const string Demuxers = "mp3,mov,mp4,m4a,3gp,3g2,mj2,wav,flac,ogg,aiff,asf,matroska,webm,gif,avi";
+
+    private static string[] Arguments(bool seekable) =>
     [
-        "-v", "quiet", "-protocol_whitelist", "pipe",
-        "-format_whitelist", "mp3,mov,mp4,m4a,3gp,3g2,mj2,wav,flac,ogg,aiff,asf,matroska,webm,gif,avi",
+        "-v", "quiet", "-protocol_whitelist", seekable ? "fd" : "pipe",
+        "-format_whitelist", Demuxers,
         "-max_streams", MediaInfo.MaxStreams.ToString(CultureInfo.InvariantCulture),
         "-probesize", MaxInputBytes.ToString(CultureInfo.InvariantCulture),
         "-analyzeduration", "5000000",
         "-show_entries", "stream=index,codec_type,codec_name,width,height:stream_disposition=attached_pic",
-        "-of", "json", "-i", "pipe:0",
+        "-of", "json", "-i", seekable ? "fd:" : "pipe:0",
     ];
 
     private static readonly SandboxLimits Limits = new() { CpuTime = TimeSpan.FromSeconds(10), MemoryBytes = 512UL * 1024 * 1024 };
@@ -47,11 +49,30 @@ public sealed class SandboxedMediaProbe
             throw new ConversionException(prefix.IsEmpty ? ConversionErrorCode.Corrupt : ConversionErrorCode.TooLarge);
         }
 
+        return RunAsync(null, prefix, cancellationToken);
+    }
+
+    public Task<MediaInfo> ProbeAsync(FileStream source, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!source.CanRead || !source.CanSeek || source.CanWrite)
+        {
+            throw new ConversionException(ConversionErrorCode.SourceUnreadable);
+        }
+
+        return RunAsync(source, default, cancellationToken);
+    }
+
+    private Task<MediaInfo> RunAsync(FileStream? source, ReadOnlyMemory<byte> prefix, CancellationToken cancellationToken)
+    {
         return Task.Run(async () =>
         {
             try
             {
-                using var process = SandboxedProcess.Start(_container, _executable, Arguments, Limits);
+                using var process = source is null
+                    ? SandboxedProcess.Start(_container, _executable, Arguments(false), Limits)
+                    : SandboxedProcess.StartMedia(_container, _executable, Arguments(true), Limits, source);
                 return await ExchangeAsync(process, prefix, TimeSpan.FromSeconds(20), cancellationToken).ConfigureAwait(false);
             }
             catch (Win32Exception)
@@ -68,7 +89,7 @@ public sealed class SandboxedMediaProbe
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, cancellationToken);
         // The inherited pipes are synchronous. Killing the process unblocks both ends on cancellation.
         using var registration = linked.Token.Register(process.Kill);
-        var write = Task.Run(() =>
+        var write = prefix.IsEmpty ? Task.CompletedTask : Task.Run(() =>
         {
             using var input = process.StandardInput;
             try

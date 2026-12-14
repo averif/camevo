@@ -27,18 +27,21 @@ public static class OutputNamer
         ArgumentException.ThrowIfNullOrEmpty(outputDirectory);
         ArgumentNullException.ThrowIfNull(suffix);
         ArgumentNullException.ThrowIfNull(avoid);
-        return Generate(inputPath, outputDirectory, target, suffix, avoid.Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase));
+        return Generate(inputPath, outputDirectory, target.Extension(), "image", suffix, avoid.Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase));
     }
 
-    private static IEnumerable<string> Generate(string inputPath, string outputDirectory, ImageFormat target, string suffix, HashSet<string> avoid)
+    public static IEnumerable<string> Candidates(string inputPath, string outputDirectory, AudioFormat target) =>
+        Generate(inputPath, outputDirectory, target.Extension(), "audio", string.Empty, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(inputPath) });
+
+    private static IEnumerable<string> Generate(string inputPath, string outputDirectory, string extension, string fallback, string suffix, HashSet<string> avoid)
     {
         var baseName = Path.GetFileNameWithoutExtension(inputPath);
         if (string.IsNullOrWhiteSpace(baseName))
         {
-            baseName = "image"; // e.g. a file named ".png"
+            baseName = fallback;
         }
 
-        var ext = "." + target.Extension();
+        var ext = "." + extension;
         for (var n = 0; n < MaxAttempts; n++)
         {
             var number = n == 0 ? string.Empty : $" ({n})";

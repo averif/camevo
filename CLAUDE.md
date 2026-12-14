@@ -4,7 +4,7 @@ Read SPEC.md first, every session. SPEC.md says what we build; this file says ho
 Then read **docs/HANDOFF.md**, every session: what is done, known issues, decisions, commands and next steps. Keep it current when you finish a task.
 
 ## Current status
-- **Phase 3 (audio and video) started.** The owner approved header detection and a sandboxed local ffprobe test on Windows x64. Stop before shipping media binaries or enabling conversions. Phases 0–2 are implemented. Everything after Phase 3 in SPEC.md is a later phase. Do not implement, scaffold, or add dependencies for later phases. If I ask for something outside the current phase, remind me and ask for confirmation.
+- **Phase 3 (audio and video) started.** The owner approved header detection, seekable probing and the local Windows x64 audio engine. Stop before shipping media binaries or enabling the media wheel. Phases 0–2 are implemented. Everything after Phase 3 in SPEC.md is a later phase. Do not implement, scaffold, or add dependencies for later phases. If I ask for something outside the current phase, remind me and ask for confirmation.
 
 ## Stack
 C# on .NET 10 (LTS). WPF for UI. Core and Engines target `net10.0` (cross-platform); Native and App target `net10.0-windows`. Tests: xUnit; FlaUI for UI tests; golden-file/fixture tests for conversions. CI: GitHub Actions (`windows-latest` for the full build, plus a cross-platform job for Core/Engines).
@@ -94,3 +94,4 @@ The spike is throwaway. When done, give me a written result against every pass c
 - Hotkey default clash (owner, 2026-11-04, option C): Ctrl+Alt+Space was taken by another app on the owner's PC (H1–H3). The default stays Ctrl+Alt+Space, but when it is taken WheelConvt falls back to Ctrl+Alt+Shift+Space, saves that as the setting, and says so once in the notification. Only the default falls back; any other shortcut the user chose is never swapped.
 - Phase 2 T11 (2026-12-13): owner confirmed W/K/C/H/D on their PC including the shortcut fallback. Full check and published x64 self-test passed (JPEG, PDF and Resize). ARM64 built and architecture checked. Clean-machine testing and ARM64 execution remain open (T-M13). See docs/PHASE2_REPORT.md.
 - Phase 3 (2026-12-13): owner approved FFmpeg-Builds Windows x64 LGPL ffprobe for local probing and tests only. The pinned binary reports LGPL-3.0-or-later. The capability matrix stays image-only.
+- Phase 3 (2026-12-14) The owner approved the matching LGPL-3.0-or-later ffmpeg.exe for local audio conversion and tests. Outputs are MP3, M4A, WAV, FLAC, Ogg Vorbis, Opus and AIFF. WMA is input-only. Video extraction targets MP3. Packaging and wheel activation remain separate.

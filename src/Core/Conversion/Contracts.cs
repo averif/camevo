@@ -17,17 +17,17 @@ public sealed record ConversionPair(ImageFormat From, ImageFormat To, PairStatus
 
 /// <summary>Every converter declares the pairs it supports as data; the wheel and the docs are
 /// generated from these declarations, never from hard-coded lists.</summary>
-public interface IConverter
+public interface IConverter<TPair, in TRequest>
 {
     string Id { get; }
 
-    IReadOnlyList<ConversionPair> Pairs { get; }
+    IReadOnlyList<TPair> Pairs { get; }
 
-    /// <summary>Reads <see cref="ConversionRequest.Input"/> and writes the result to
-    /// <see cref="ConversionRequest.Output"/>. Never touches file paths. Throws
-    /// <see cref="ConversionException"/> for every expected failure.</summary>
-    Task<ConversionOutcome> ConvertAsync(ConversionRequest request, IProgress<ConversionProgress> progress, CancellationToken cancellationToken);
+    /// <summary>Reads the input and writes an uncommitted output. Throws ConversionException for expected failures.</summary>
+    Task<ConversionOutcome> ConvertAsync(TRequest request, IProgress<ConversionProgress> progress, CancellationToken cancellationToken);
 }
+
+public interface IConverter : IConverter<ConversionPair, ConversionRequest>;
 
 public sealed record ConversionRequest(Stream Input, ImageFormat From, ImageFormat To, ConversionOptions Options, Stream Output);
 

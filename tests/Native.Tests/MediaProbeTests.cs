@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Text;
 using WheelConvt.Core.Conversion;
 using WheelConvt.Core.Formats;
+using WheelConvt.Core.Output;
 using WheelConvt.Native.Sandbox;
 
 namespace WheelConvt.Native.Tests;
@@ -36,7 +37,7 @@ public class MediaProbeTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task.WaitAsync(TimeSpan.FromSeconds(5)));
     }
 
-    private static byte[] Wave()
+    internal static byte[] Wave()
     {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
@@ -56,7 +57,7 @@ public class MediaProbeTests
         return stream.ToArray();
     }
 
-    private sealed class LocalProbeFactAttribute : FactAttribute
+    internal class LocalProbeFactAttribute : FactAttribute
     {
         public LocalProbeFactAttribute()
         {
@@ -98,6 +99,12 @@ public class MediaProbeTests
         var playlist = Encoding.ASCII.GetBytes($"#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\nhttp://127.0.0.1:{port}/a.ts\n#EXT-X-ENDLIST\n");
         var rejected = await Assert.ThrowsAsync<ConversionException>(() => probe.ProbeAsync(playlist, CancellationToken.None));
         Assert.Equal(ConversionErrorCode.Corrupt, rejected.Code);
+        using var folder = new TempDir();
+        var path = Path.Combine(folder.Path, "playlist.mp4");
+        File.WriteAllBytes(path, playlist);
+        using var source = SourceFile.OpenRead(path);
+        var seekable = await Assert.ThrowsAsync<ConversionException>(() => probe.ProbeAsync(source, CancellationToken.None));
+        Assert.Equal(ConversionErrorCode.Corrupt, seekable.Code);
         Assert.False(listener.Pending());
         await Assert.ThrowsAsync<ConversionException>(() => probe.ProbeAsync(gif.AsMemory(0, 6), CancellationToken.None));
         Assert.True((await probe.ProbeAsync(Wave(), CancellationToken.None)).HasAudio);

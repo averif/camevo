@@ -1,39 +1,46 @@
 # Handoff: where the project stands
 
-Last updated 2026-12-13. Read after CLAUDE.md and SPEC.md.
+Last updated 2026-12-14. Read after CLAUDE.md and SPEC.md.
 
 ## Current status
 
-**Phase 3 in progress (2026-12-13, SPEC §§2.2, 3, 6, 7).** The owner approved
-header detection followed by a local Windows x64 sandboxed probe. Media conversions,
-distribution of FFmpeg and wheel changes remain outside these slices.
+**Phase 3 in progress (2026-12-14, SPEC §§2.2, 3, 6, 7).** The owner approved
+seekable input and a local Windows x64 audio engine. See the [runbook](RUNBOOK.md)
+for pinned tools and tests. No media binaries ship. The wheel remains image-only.
 
 ### Stream inspection
 
-`SandboxedMediaProbe.ProbeAsync` starts a fresh ffprobe in the zero-capability
-`WheelConvt.MediaProbe` AppContainer. Its only media input is a prefix of up to
-8 MiB sent to `pipe:0`. The process has 512 MiB memory, 10 seconds of CPU and
-20 seconds of wall time. The reader caps the report at 64 KiB and 32 streams.
-Timeout and cancellation kill the job to unblock both pipes. A successful exit and
-a valid report are both required. `MediaInfo` keeps stream indexes, codec identifiers,
-kinds and video dimensions, excluding cover art, subtitles, attachments and tags.
+`SandboxedMediaProbe.ProbeAsync` can read an 8 MiB memory prefix or seek through a
+locked file. The latter uses a synchronous read-only handle reopened on the same
+file object with an independent cursor. The child receives no source path. Each
+probe runs in the zero-capability WheelConvt.MediaProbe AppContainer with 512 MiB
+memory, 10 seconds of CPU and 20 seconds of wall time. Reports are limited to
+64 KiB and 32 streams. A successful probe alone cannot guarantee decodability.
 
-The [runbook](RUNBOOK.md) describes the pinned test binary under `artifacts/phase3-probe`.
-Only tests currently call the probe. Generated WAV and GIF inputs exercise real ffprobe.
-Mixed stream and cover-art cases use synthetic JSON. A hostile playlist test checks
-a loopback listener. Test helpers exercise timeout, cancellation, excess output and a
-nonzero exit with plausible JSON. The test directory grants read/execute to the probe
-profile, so keep it dedicated to the binary.
+### Local audio engine
 
-A pipe prefix cannot reliably inspect a file whose index is at the end. The result
-cannot establish full-file decodability. Large MP4/MOV, additional real codecs and
-ARM64 still need verification before use in the wheel.
+`SandboxedAudioConverter` checks the header, probes the locked input and selects
+the first audio track. `AudioConversion.Pairs` covers 49 audio conversions between
+MP3, AAC/M4A, WAV, FLAC, Ogg Vorbis, Opus and AIFF, including WMA as input only.
+MP4, MOV, Matroska, WebM, AVI and ASF video with audio can target MP3.
+Cover art does not count as video. Encoding discards chapters and input metadata.
+
+A fresh WheelConvt.Audio job uses only fd input/output and allowlisted demuxers.
+The parent retains rename and delete rights. It checks exit status, size and header
+before committing a unique name. Cancellation kills the job and discards temporary
+output. Limits are five CPU minutes, ten wall minutes and output below 2 GiB.
+The size check polls during encoding, so temporary usage can exceed the limit.
+
+Local tests generate MP4/MOV with trailing indexes past 8 MiB, extract audio,
+round-trip all seven outputs, and exercise WMA, silent video, cancellation and
+concurrent naming. Real long recordings, additional video containers, disk-full
+conditions and ARM64 execution remain unverified.
 
 ### Header detection
 
 `FormatDetector.Detect` and `DetectAsync` expose a nullable `DetectionResult.Media` hint from
 the first 4 KiB. Selection inspection and both batch paths use the same detector. Media returns
-`Unsupported` with a null image format. No FFmpeg dependency or media conversion pairs were added.
+`Unsupported` with a null image format. The image registry still excludes media.
 
 - WAV and AVI share RIFF with WebP. MP4, M4A and QuickTime share the existing brand parser
   with HEIC and AVIF, which retain priority. Matroska and WebM use the EBML DocType.
@@ -250,9 +257,8 @@ and it only runs on a PC that has the local files.
 - Platform validation (T-M13) remains open on clean Windows 10 and 11 installations, including
   ARM64. Use the [runbook](RUNBOOK.md) and the [manual checklist](PHASE2_MANUAL_CHECKS.md).
 - Keep the unresolved Phase 1 verification items above and the owner code review on the release checklist.
-- Stop after the local probe. The next design decision is how to give sandboxed media
-  tools seekable input without exposing user paths, particularly for MP4/MOV. Approval
-  is needed for additional binaries, shipping dependencies or changes to the matrix.
+- Validate long recordings and real codec variants. Get approval before changing
+  the wheel, release packaging or adding more formats.
 - Before release, resolve the HEVC
   decision, LGPL source offer, signing, installer, uninstaller and remote CI.
 
