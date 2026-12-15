@@ -41,6 +41,7 @@ public enum WheelMessage
     NoSupportedFiles,
     NoCommonTarget,
     NoAudio,
+    NoVideoTools,
 }
 
 public sealed record WheelModel(IReadOnlyList<WheelItem> Items, WheelMessage Message, IReadOnlyList<SkippedFile> Unsupported)

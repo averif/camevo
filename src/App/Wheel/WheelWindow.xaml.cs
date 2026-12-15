@@ -190,7 +190,7 @@ internal sealed partial class WheelWindow : Window
         var ready = session.State is WheelSessionState.Ready or WheelSessionState.Applied;
         IReadOnlyList<ToolWheelItem> tools = ready ? session.Model?.Items ?? [] : [];
         var ring = session.HighlightedItem;
-        var key = $"{ready}|{string.Join(',', tools.Select(t => t.Tool))}|{ring?.Tool}";
+        var key = $"{ready}|{string.Join(',', tools.Select(t => t.Id))}|{ring?.Id}";
         if (!_toolsShown || key != _toolsKey)
         {
             _toolsShown = true;
@@ -214,9 +214,9 @@ internal sealed partial class WheelWindow : Window
         {
             WheelSessionState.Loading => Strings.WheelLoading,
             WheelSessionState.Applied => Strings.WheelWorking,
-            _ when session.HighlightedPresetValue is { } p => ToolLabels.For(p.Parameters),
+            _ when session.HighlightedItem is { } item && session.HighlightedPreset >= 0 && !item.IsCustom(session.HighlightedPreset) => item.PresetLabel(session.HighlightedPreset),
             _ when session.HighlightedItem is { } t && t.IsCustom(session.HighlightedPreset) => ToolLabels.Custom,
-            _ when session.HighlightedItem is { } t => ToolLabels.For(t.Tool),
+            _ when session.HighlightedItem is { } t => t.Label,
             _ when session.Model is { Message: not WheelMessage.None } m => UserMessages.For(m.Message),
             _ when session.Model is { Items.Count: > 0 } m => FileCount(m.Items.Max(i => i.FileIndexes.Count)),
             _ => string.Empty,
@@ -264,12 +264,12 @@ internal sealed partial class WheelWindow : Window
         _geometry = new WheelGeometry(tools.Count, InnerRadius, ToolOuterRadius);
 
         AddBacking();
-        AddRing(tools.Select(t => (ToolLabels.For(t.Tool), ToolLabels.For(t.Tool), "WheelTool_" + t.Tool)).ToList(), _geometry, InnerRadius + 4, ToolOuterRadius, _segments, 11);
+        AddRing(tools.Select(t => (t.Label, t.Label, "WheelTool_" + t.Id)).ToList(), _geometry, InnerRadius + 4, ToolOuterRadius, _segments, 11);
 
         // The highlighted tool's choices: a fan on the outer band centred on its slice (design A).
         if (ring is not null && ringTool >= 0)
         {
-            var toolName = ToolLabels.For(ring.Tool);
+            var toolName = ring.Label;
             var count = ring.ChoiceCount; // the presets, then "Custom…" when the tool has it
             var sweep = ToolWheelLayout.PresetSweep(count);
             for (var j = 0; j < count; j++)
@@ -280,8 +280,8 @@ internal sealed partial class WheelWindow : Window
                 var labelAt = OnCircle((PresetInnerRadius + OuterRadius) / 2, mid);
                 var maxWidth = Math.Max(30, Math.Min((OuterRadius - PresetInnerRadius) * 2.2, sweep * (PresetInnerRadius + OuterRadius) / 2 * 0.9));
                 var custom = ring.IsCustom(j);
-                var label = custom ? ToolLabels.Custom : ToolLabels.For(ring.Presets[j].Parameters);
-                var id = "WheelPreset_" + (custom ? "custom" : ring.Presets[j].Id);
+                var label = custom ? ToolLabels.Custom : ring.PresetLabel(j);
+                var id = "WheelPreset_" + (custom ? "custom" : ring.PresetId(j));
                 var segment = new WheelSegment(shape, _fill, _stroke, label, labelAt, _text, Strings.Format(Strings.WheelPresetItemName, toolName, label), id, 10, maxWidth);
                 _presetSegments.Add(segment);
                 Root.Children.Add(segment);

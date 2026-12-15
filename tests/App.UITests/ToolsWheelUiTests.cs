@@ -51,6 +51,23 @@ public class ToolsWheelUiTests
     }
 
     [Fact]
+    public void Video_tools_offer_named_presets_and_apply_trim_by_keyboard()
+    {
+        using var host = new Host("tools", "movie");
+        var wheel = Wheel(host);
+        Assert.Equal(["Compress", "Trim", "Crop", "Resize", "Mute", "Frame"], ToolNames(wheel));
+        host.Press(VirtualKeyShort.RIGHT);
+        host.Press(VirtualKeyShort.RIGHT);
+        Host.WaitFor(() => Hub(wheel) == "Trim" ? "ok" : null, "highlight Trim");
+        Assert.Equal(["Trim: First 5 s", "Trim: First 15 s", "Trim: First 30 s"], PresetNames(wheel));
+        host.Press(VirtualKeyShort.UP);
+        host.Press(VirtualKeyShort.RIGHT);
+        Host.WaitFor(() => Hub(wheel) == "First 15 s" ? "ok" : null, "select 15 seconds");
+        host.Press(VirtualKeyShort.RETURN);
+        Assert.Equal("APPLY-TOOL VideoTrim First15 1", host.WaitForStatus(s => s.StartsWith("APPLY", StringComparison.Ordinal), "apply"));
+    }
+
+    [Fact]
     public void Enter_on_a_tool_runs_its_default()
     {
         using var host = new Host("tools", "png");
@@ -203,6 +220,7 @@ public class ToolsWheelPointerUiTests
     // one PNG 5 tools + 19 presets + 3 Custom (Compress, Resize, Crop); two files add Combine (3 + Custom)
     // but Crop loses Custom (one file only); an SVG has Resize, Crop, Rotate/Flip: 3 + 16 + 2.
     [Theory]
+    [InlineData("movie", "center", 21)]
     [InlineData("png", "center", 27)]
     [InlineData("jpg,png", "center", 31)]
     [InlineData("jpg,png", "topleft", 31)]

@@ -72,6 +72,14 @@ internal sealed class ConversionService
     {
         ArgumentNullException.ThrowIfNull(choice);
         ArgumentNullException.ThrowIfNull(files);
+        if (choice.Edit is not null)
+        {
+            var media = _media ?? throw new InvalidOperationException("Media tools unavailable.");
+            return RunAsync(choice.Item.Id, files.Count,
+                (s, progress, ct) => Task.Run(() => media.EditAsync(choice, files, s.OutputLocation, s.OutputFolder, progress, ct)),
+                (window, summary) => window.ShowVideoToolSummary(summary, choice.Item.Label));
+        }
+
         if (custom is not null && custom.Tool != choice.Item.Tool)
         {
             throw new ArgumentException("Custom values are for another tool.", nameof(custom));
@@ -83,7 +91,7 @@ internal sealed class ConversionService
         }
 
         var paths = (order ?? choice.Item.FileIndexes).Where(i => i >= 0 && i < files.Count).Select(i => files[i].Path).ToList();
-        var tool = choice.Item.Tool;
+        var tool = choice.Item.Tool!.Value;
         return RunAsync(
             tool.ToString(),
             paths.Count,

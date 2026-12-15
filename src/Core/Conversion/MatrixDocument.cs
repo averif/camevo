@@ -103,6 +103,14 @@ public static class MatrixDocument
             sb.Append($"| {MediaName(group.Key, true)} | {string.Join(", ", targets)} |\n");
         }
 
+        sb.Append("\n### Video tools\n\n| Tool | Output | Presets (default first) |\n|---|---|---|\n");
+        foreach (var tool in VideoTools.All)
+        {
+            var presets = Enumerable.Range(0, tool.Presets.Count).Select(tool.PresetLabel);
+            var output = tool.Tool == VideoTool.ExtractFrame ? "PNG" : "MP4";
+            sb.Append($"| {tool.Label} | {output} | {string.Join(", ", presets)} |\n");
+        }
+
         return sb.ToString();
     }
 

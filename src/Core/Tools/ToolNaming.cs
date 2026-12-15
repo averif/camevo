@@ -37,6 +37,13 @@ public static class ToolNaming
             _ => throw new ArgumentOutOfRangeException(nameof(parameters)),
         };
 
+        return SafeSuffix(text);
+    }
+
+    public static string Suffix(VideoTool tool) => SafeSuffix(UserMessages.Text($"Suffix_{tool}"));
+
+    private static string SafeSuffix(string text)
+    {
         // A translation must never be able to produce an invalid or path-changing file name, or a
         // suffix so long that no room is left for the original name.
         var safe = new string([.. text.Select(c => Forbidden.Contains(c, StringComparison.Ordinal) || char.IsControl(c) ? '_' : c)]);

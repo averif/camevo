@@ -47,7 +47,7 @@ ffprobe, all real media tests skip. Parser and process-failure tests always run.
 
 ```powershell
 $probePath = (Resolve-Path 'artifacts/phase3-probe').Path
-dotnet test tests/Native.Tests -c Release --filter 'FullyQualifiedName~MediaProbeTests|FullyQualifiedName~AudioEngineTests|FullyQualifiedName~VideoEngineTests' -e "WHEELCONVT_PROBE_DIR=$probePath"
+dotnet test tests/Native.Tests -c Release --filter 'FullyQualifiedName~MediaProbeTests|FullyQualifiedName~AudioEngineTests|FullyQualifiedName~VideoEngineTests|FullyQualifiedName~VideoToolTests' -e "WHEELCONVT_PROBE_DIR=$probePath"
 ```
 
 For local use, pass the absolute tools directory and an allowance gate to
@@ -114,6 +114,25 @@ Manual checks on Windows x64
    An image and a movie together should report no shared format.
 5. Use a chosen4. Use a chosen output folder and cancel a long batch. Confirm completed files
    remain usable, unfinished files disappear and the wheel reopens normally.
+
+### Try the video tools
+
+Use the same opt-in launch above. During a drag, tap the configured File tools
+key (Ctrl by default). The inner ring applies the first preset. Move outward to
+choose another, or use the arrow keys and Enter. Esc cancels.
+
+1. Use a clip with sound longer than 15 seconds. Trim to the first 15 seconds and
+   play the MP4. Check playback sync and verify the source is unchanged.
+2. Try centered square Crop, 50% Resize and Mute. Confirm the first two keep
+   sound. Mute should disappear on a silent clip and skip silent clips in a batch.
+3. Choose Frame at 1 second and inspect the PNG. Request 5 seconds on a shorter
+   clip and confirm that no incomplete file appears.
+4. Compress a large clip. A saved file must be smaller. Try Undo and confirm the
+   source remains. Verify the chosen output folder, cancellation and name collisions.
+
+All edits re-encode the first video stream and keep at most the first audio stream.
+Compress limits the long edge to 1280 or 854 pixels. Trim keeps the beginning of
+the clip. Frame exports one still. See the [preset list](CONVERSION_MATRIX.md).
 
 ## Where things live on a user's PC
 

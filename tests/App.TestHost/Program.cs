@@ -159,7 +159,7 @@ internal static class Program
             new HeldButtonScreen(new Screen()),
             new AppLog(Path.Combine(Path.GetTempPath(), "wcvt-testhost-logs")),
             (item, files) => report($"APPLY {item.Label} {item.FileIndexes.Count}"),
-            (choice, files) => report($"APPLY-TOOL {choice.Item.Tool} {(choice.Custom ? "custom" : choice.Preset?.Id ?? "default")} {choice.Item.FileIndexes.Count}"),
+            (choice, files) => report($"APPLY-TOOL {choice.Item.Id} {(choice.Custom ? "custom" : choice.Edit?.Preset.ToString() ?? choice.Preset?.Id ?? "default")} {choice.Item.FileIndexes.Count}"),
             () => { if (scenario != "silent") { report("CLOSED"); } });
 
         var screenCenter = new PixelPoint((int)(SystemParameters.PrimaryScreenWidth / 2), (int)(SystemParameters.PrimaryScreenHeight / 2));
@@ -371,7 +371,7 @@ internal static class PointerTrace
                 total++;
                 var layout = total == 1 ? first : await Open();
                 var custom = items[t].IsCustom(p);
-                var name = $"{items[t].Tool}/{(p < 0 ? "tool" : custom ? "custom" : items[t].Presets[p].Id)}";
+                var name = $"{items[t].Id}/{(p < 0 ? "tool" : custom ? "custom" : items[t].PresetId(p))}";
                 var toolAngle = layout.ToolCenter(t);
                 var end = p < 0 ? 80.0 : 124.0;
                 var point = At(20, toolAngle);
@@ -405,7 +405,8 @@ internal static class PointerTrace
                 }
 
                 controller.OnDrop(payload, point.X, point.Y);
-                if (applied is { } c && c.Item.Tool == items[t].Tool && c.Custom == custom && c.Preset?.Id == (p < 0 || custom ? null : items[t].Presets[p].Id))
+                var expected = p < 0 ? items[t].Video?.Presets[0].ToString() : custom ? null : items[t].PresetId(p);
+                if (applied is { } c && c.Item.Id == items[t].Id && c.Custom == custom && (c.Edit?.Preset.ToString() ?? c.Preset?.Id) == expected)
                 {
                     passed++;
                 }
@@ -418,7 +419,7 @@ internal static class PointerTrace
 
         // Arrow keys during the drag: a still pointer (OLE keeps calling DragOver) keeps the key's choice.
         var keys = "n/a";
-        var multi = items.ToList().FindIndex(i => i.Presets.Count >= 2);
+        var multi = items.ToList().FindIndex(i => (i.Video?.Presets.Count ?? i.Presets.Count) >= 2);
         if (multi >= 0)
         {
             var layout = await Open();
@@ -438,7 +439,7 @@ internal static class PointerTrace
 
             var kept = controller.ToolSession.HighlightedPreset == 1;
             controller.ApplyHighlighted();
-            keys = kept && applied?.Preset?.Id == items[multi].Presets[1].Id ? "ok" : $"failed (preset {controller.ToolSession.HighlightedPreset})";
+            keys = kept && (applied?.Edit?.Preset.ToString() ?? applied?.Preset?.Id) == items[multi].PresetId(1) ? "ok" : $"failed (preset {controller.ToolSession.HighlightedPreset})";
             controller.Cancel();
         }
 

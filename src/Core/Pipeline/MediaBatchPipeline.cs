@@ -1,5 +1,7 @@
 using WheelConvt.Core.Conversion;
+using WheelConvt.Core.Formats;
 using WheelConvt.Core.Output;
+using WheelConvt.Core.Tools;
 using WheelConvt.Core.Wheel;
 
 namespace WheelConvt.Core.Pipeline;
@@ -16,13 +18,32 @@ public sealed class MediaBatchPipeline(IConverter<AudioPair, AudioRequest> audio
             throw new ArgumentException("Expected one media target.", nameof(item));
         }
 
+        return RunBatchAsync(item.FileIndexes, item.Skipped, files, location, outputFolder, progress, cancellationToken, item, null);
+    }
+
+    public Task<BatchSummary> EditAsync(ToolChoice choice, IReadOnlyList<SelectedFile> files, OutputLocation location,
+        string? outputFolder, IProgress<BatchProgress> progress, CancellationToken cancellationToken)
+    {
+        if (choice.Edit is not { } edit || choice.Item.Video?.Tool != edit.Tool || video is not IVideoEditor)
+        {
+            throw new ConversionException(ConversionErrorCode.InvalidToolSettings);
+        }
+
+        edit.Validate();
+        return RunBatchAsync(choice.Item.FileIndexes, choice.Item.Skipped, files, location, outputFolder, progress, cancellationToken, null, edit);
+    }
+
+    private Task<BatchSummary> RunBatchAsync(IReadOnlyList<int> indexes, IReadOnlyList<SkippedFile> exclusions,
+        IReadOnlyList<SelectedFile> files, OutputLocation location, string? outputFolder, IProgress<BatchProgress> progress,
+        CancellationToken cancellationToken, WheelItem? item, VideoEdit? edit)
+    {
         if (location == OutputLocation.ChosenFolder)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(outputFolder);
         }
 
-        var selected = item.FileIndexes.ToHashSet();
-        var skipped = item.Skipped.ToDictionary(s => s.Index, s => s.Reason);
+        var selected = indexes.ToHashSet();
+        var skipped = exclusions.ToDictionary(s => s.Index, s => s.Reason);
         return BatchPipeline.RunFilesAsync([.. files.Select(f => f.Path)], maxParallel, progress, cancellationToken, ConvertAsync);
 
         async Task<FileResult> ConvertAsync(int index, string path, CancellationToken ct)
@@ -39,7 +60,20 @@ public sealed class MediaBatchPipeline(IConverter<AudioPair, AudioRequest> audio
                 using var output = outputs.Create(folder);
                 var stages = new Progress<ConversionProgress>();
                 IEnumerable<string> candidates;
-                if (item.VideoTarget is { } movie)
+                if (edit is not null)
+                {
+                    var outcome = await ((IVideoEditor)video).EditAsync(input, output, edit, stages, ct).ConfigureAwait(false);
+                    if (outcome.Skipped is { } reason)
+                    {
+                        return new FileResult(index, FileOutcome.Skipped, ToolSkip: reason);
+                    }
+
+                    var suffix = ToolNaming.Suffix(edit.Tool);
+                    candidates = edit.IsFrame
+                        ? OutputNamer.Candidates(path, folder, ImageFormat.Png, suffix, [path])
+                        : OutputNamer.Candidates(path, folder, VideoFormat.Mp4, suffix);
+                }
+                else if (item!.VideoTarget is { } movie)
                 {
                     await video.ConvertAsync(new VideoRequest(input, movie, output), stages, ct).ConfigureAwait(false);
                     candidates = OutputNamer.Candidates(path, folder, movie);

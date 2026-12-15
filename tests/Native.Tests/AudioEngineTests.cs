@@ -116,7 +116,7 @@ public class AudioEngineTests
     }
 
     // Generate only from synthetic audio and a built-in colour source. No external paths reach ffmpeg.
-    internal static async Task<string> FixtureAsync(TempDir folder, string format, bool silent = false, bool wmv = false)
+    internal static async Task<string> FixtureAsync(TempDir folder, string format, bool silent = false, bool wmv = false, bool longClip = false)
     {
         var input = Path.Combine(folder.Path, "tone.wav");
         File.WriteAllBytes(input, Wave());
@@ -126,7 +126,7 @@ public class AudioEngineTests
         container.GrantReadExecute(DirectoryPath);
         string[] tracks = format == "asf" && !wmv
             ? ["-c:a", "wmav2", "-ar", "44100"]
-            : ["-f", "lavfi", "-i", "testsrc2=size=64x48:duration=1", "-c:v", wmv ? "wmv2" : "mpeg4",
+            : ["-f", "lavfi", "-i", longClip ? "testsrc2=size=160x120:duration=7" : "testsrc2=size=64x48:duration=1", "-c:v", wmv ? "wmv2" : "mpeg4",
                 .. (silent ? new[] { "-an" } : new[] { "-c:a", wmv ? "wmav2" : "aac", "-ar", "44100" })];
         string[] arguments = ["-nostdin", "-v", "quiet", "-i", "fd:", .. tracks, "-f", format, "fd:"];
         using var process = SandboxedProcess.StartMedia(container, Encoder, arguments, SandboxLimits.Default, source,

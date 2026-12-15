@@ -72,3 +72,14 @@ Outputs: JPG, PNG, WEBP, HEIC, TIFF, AVIF, PDF.
 | GIF | MP4, MOV, MKV, WEBM |
 | AVI | MP4, MOV, MKV, WEBM, GIF |
 | WMV | MP4, MOV, MKV, WEBM, GIF |
+
+### Video tools
+
+| Tool | Output | Presets (default first) |
+|---|---|---|
+| Compress | MP4 | Smaller, Smallest |
+| Trim | MP4 | First 5 s, First 15 s, First 30 s |
+| Crop | MP4 | 1:1, 16:9, 9:16 |
+| Resize | MP4 | 50%, 25%, 75% |
+| Mute | MP4 | Remove audio |
+| Frame | PNG | First frame, At 1 s, At 5 s |

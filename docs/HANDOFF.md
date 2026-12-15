@@ -8,6 +8,17 @@ Last updated 2026-12-15. Read after CLAUDE.md and SPEC.md.
 approved integrating the local video engine into the opt-in conversion wheel. See the [runbook](RUNBOOK.md) for setup
 and manual checks. No media binaries ship. Default launches remain image-only.
 
+### Local video tools (SPEC §2.3)
+
+The verified local tools also enable Compress, Trim, Crop, Resize, Mute and Frame
+on the File tools wheel. The [matrix](CONVERSION_MATRIX.md) lists the presets.
+ToolWheelSession routes a typed VideoEdit through MediaBatchPipeline to the same
+sandboxed encoder. Edits use an MP4 copy or a single PNG with a suffix. Temporary
+outputs are discarded if compression is ineffective or a requested frame is missing.
+The media job limits and stream selection rules below apply. Only the presets are
+available. Trim keeps a prefix, Crop is centered and Frame uses fixed timestamps.
+Manual Explorer checks remain in the [runbook](RUNBOOK.md).
+
 ### Local video engine
 
 `LocalAudioTools.Open(directory).CreateVideoConverter(gate)` uses the existing
@@ -289,8 +300,8 @@ and it only runs on a PC that has the local files.
 - Platform validation (T-M13) remains open on clean Windows 10 and 11 installations, including
   ARM64. Use the [runbook](RUNBOOK.md) and the [manual checklist](PHASE2_MANUAL_CHECKS.md).
 - Keep the unresolved Phase 1 verification items above and the owner code review on the release checklist.
-- Validate long recordings and real codec variants. Get approval before adding
-  editing tools, changing release packaging or adding more formats.
+- Validate long recordings and real codec variants. Next up is ordered video Merge,
+  followed by audio tools. Get approval for the next slice, packaging or new formats.
 - Before release, resolve the HEVC
   decision, LGPL source offer, signing, installer, uninstaller and remote CI.
 

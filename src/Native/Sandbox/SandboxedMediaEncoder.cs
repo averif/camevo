@@ -35,7 +35,7 @@ internal sealed class SandboxedMediaEncoder
 
     public SandboxedMediaProbe Probe => _probe;
 
-    public async Task<ConversionOutcome> EncodeAsync(FileStream source, ISafeOutputFile destination, MediaHeader expected,
+    public async Task<ConversionOutcome> EncodeAsync(FileStream source, ISafeOutputFile destination, MediaHeader? expected,
         Func<MediaHeader, MediaInfo, string[]> makeProfile, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -67,10 +67,20 @@ internal sealed class SandboxedMediaEncoder
             using var worker = SandboxedProcess.StartMedia(_container, _encoder, Arguments(profile),
                 Limits, source, output.SafeFileHandle);
             progress.Report(new ConversionProgress(ConversionStage.Encoding, 0.1));
-            await WaitForEncodeAsync(worker, output, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await WaitForEncodeAsync(worker, output, cancellationToken).ConfigureAwait(false);
+            }
+            catch (ConversionException ex) when (expected is null && ex.Code == ConversionErrorCode.Corrupt && output.Length == 0)
+            {
+                throw new ConversionException(ConversionErrorCode.FrameUnavailable);
+            }
+
             count = await RandomAccess.ReadAsync(output.SafeFileHandle, header, 0, cancellationToken).ConfigureAwait(false);
-            var actual = FormatDetector.Detect(header.AsSpan(0, count)).Media;
-            if (actual != expected && !(expected == MediaHeader.Mp3 && actual == MediaHeader.Id3))
+            var actual = FormatDetector.Detect(header.AsSpan(0, count));
+            // Frame extraction is the only image output of the media worker.
+            if (expected is null ? actual.Format != ImageFormat.Png :
+                actual.Media != expected && !(expected == MediaHeader.Mp3 && actual.Media == MediaHeader.Id3))
             {
                 throw new ConversionException(ConversionErrorCode.Corrupt);
             }

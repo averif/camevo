@@ -9,7 +9,7 @@
   <data name="Error_UnsupportedFormat" xml:space="preserve"><value>This kind of file can't be converted.</value></data>
   <data name="Error_Corrupt" xml:space="preserve"><value>This file looks damaged and couldn't be read.</value></data>
   <data name="Error_Truncated" xml:space="preserve"><value>This file is incomplete. It may not have finished downloading.</value></data>
-  <data name="Error_TooLarge" xml:space="preserve"><value>This image is too large to convert safely.</value></data>
+  <data name="Error_TooLarge" xml:space="preserve"><value>This file is too large to convert safely.</value></data>
   <data name="Error_TimedOut" xml:space="preserve"><value>Converting this file took too long and was stopped.</value></data>
   <data name="Error_OutOfMemory" xml:space="preserve"><value>Converting this file needed too much memory and was stopped.</value></data>
   <data name="Error_WorkerCrashed" xml:space="preserve"><value>Something went wrong while converting this file. No file was created.</value></data>
@@ -76,7 +76,8 @@
   <data name="Suffix_Flip" xml:space="preserve"><value>flipped</value></data>
   <data name="Suffix_StripMetadata" xml:space="preserve"><value>no metadata</value></data>
   <data name="Suffix_Combine" xml:space="preserve"><value>combined</value></data>
-  <data name="Error_InvalidToolSettings" xml:space="preserve"><value>These settings can't be used for this image.</value></data>
+  <data name="Error_FrameUnavailable" xml:space="preserve"><value>Couldn’t read a frame at that time. Try an earlier frame.</value></data>
+  <data name="Error_InvalidToolSettings" xml:space="preserve"><value>These settings can't be used for this file.</value></data>
   <data name="Error_CropOutsideImage" xml:space="preserve"><value>The selected area doesn't fit this image or one of its pages.</value></data>
   <data name="Note_OutputFormatChanged" xml:space="preserve"><value>Saved as JPG or PNG because the original format can't be written.</value></data>
   <data name="ToolSkip_AlreadySmallEnough" xml:space="preserve"><value>Already this size or smaller</value></data>
@@ -98,4 +99,27 @@
   <data name="HotkeyError_NeedsCtrlOrAlt" xml:space="preserve"><value>Use Ctrl or Alt (or both) in the shortcut.</value></data>
   <data name="HotkeyError_KeyNotAllowed" xml:space="preserve"><value>Use a letter, a digit, F1 to F24 (not F12), Space, or Insert, Delete, Home, End, Page Up or Page Down.</value></data>
   <data name="HotkeyError_Reserved" xml:space="preserve"><value>Windows already uses this shortcut. Choose another.</value></data>
+  <data name="Tool_Trim" xml:space="preserve"><value>Trim</value></data>
+  <data name="Tool_RemoveAudio" xml:space="preserve"><value>Mute</value></data>
+  <data name="Tool_ExtractFrame" xml:space="preserve"><value>Frame</value></data>
+  <data name="Video_Smaller" xml:space="preserve"><value>Smaller</value></data>
+  <data name="Video_Smallest" xml:space="preserve"><value>Smallest</value></data>
+  <data name="Video_First5" xml:space="preserve"><value>First 5 s</value></data>
+  <data name="Video_First15" xml:space="preserve"><value>First 15 s</value></data>
+  <data name="Video_First30" xml:space="preserve"><value>First 30 s</value></data>
+  <data name="Video_Square" xml:space="preserve"><value>1:1</value></data>
+  <data name="Video_Landscape" xml:space="preserve"><value>16:9</value></data>
+  <data name="Video_Portrait" xml:space="preserve"><value>9:16</value></data>
+  <data name="Video_Half" xml:space="preserve"><value>50%</value></data>
+  <data name="Video_Quarter" xml:space="preserve"><value>25%</value></data>
+  <data name="Video_ThreeQuarters" xml:space="preserve"><value>75%</value></data>
+  <data name="Video_Mute" xml:space="preserve"><value>Remove audio</value></data>
+  <data name="Video_Start" xml:space="preserve"><value>First frame</value></data>
+  <data name="Video_Second1" xml:space="preserve"><value>At 1 s</value></data>
+  <data name="Video_Second5" xml:space="preserve"><value>At 5 s</value></data>
+  <data name="Suffix_Trim" xml:space="preserve"><value>trimmed</value></data>
+  <data name="Suffix_RemoveAudio" xml:space="preserve"><value>muted</value></data>
+  <data name="Suffix_ExtractFrame" xml:space="preserve"><value>frame</value></data>
+  <data name="Suffix_Resize" xml:space="preserve"><value>resized</value></data>
+  <data name="Wheel_NoVideoTools" xml:space="preserve"><value>No audio tools yet.</value></data>
 </root>

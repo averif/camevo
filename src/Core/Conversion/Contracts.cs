@@ -113,6 +113,7 @@ public enum ConversionErrorCode
 
     /// <summary>A crop rectangle reaches outside the image or one of its pages (T9 decision C).</summary>
     CropOutsideImage,
+    FrameUnavailable,
 }
 
 /// <summary>Typed failure. The message is for developers only; users see the text mapped from

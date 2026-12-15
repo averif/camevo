@@ -77,6 +77,14 @@ internal sealed partial class NotificationWindow : Window
             _ => Strings.Format(Strings.NotifyToolDoneMany, ToolLabels.For(tool), summary.Succeeded),
         });
 
+    public void ShowVideoToolSummary(BatchSummary summary, string label) =>
+        ShowSummary(summary, summary.Succeeded switch
+        {
+            0 => Strings.NotifyNothingChanged,
+            1 => Strings.Format(Strings.NotifyToolDoneOne, label),
+            var n => Strings.Format(Strings.NotifyToolDoneMany, label, n),
+        });
+
     private void ShowSummary(BatchSummary summary, string headline)
     {
         _firstOutput = summary.Created.FirstOrDefault()?.OutputPath;
