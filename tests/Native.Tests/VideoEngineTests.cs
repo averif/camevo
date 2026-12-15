@@ -2,6 +2,8 @@ using WheelConvt.Core.Conversion;
 using WheelConvt.Core.Formats;
 using WheelConvt.Core.Output;
 using WheelConvt.Core.Pipeline;
+using WheelConvt.Core.Wheel;
+using WheelConvt.Native.Files;
 using WheelConvt.Native.Sandbox;
 using static WheelConvt.Native.Tests.AudioEngineTests;
 
@@ -43,6 +45,43 @@ public class VideoEngineTests
         Assert.Equal("sample (1).mp4", Path.GetFileName(input));
         Assert.Equal(bytes, File.ReadAllBytes(original));
         Assert.Equal(8, folder.AllFiles().Length);
+    }
+
+    [LocalAudioFact]
+    public async Task Wheel_batch_converts_silent_and_audible_movies_then_recognizes_the_output_gifs()
+    {
+        using var folder = new TempDir();
+        using var destination = new TempDir();
+        using var tools = LocalAudioTools.Open(DirectoryPath);
+        var movie = await FixtureAsync(folder, "mov");
+        var silent = await FixtureAsync(folder, "mp4", silent: true);
+        var broken = Path.Combine(folder.Path, "changed.jpg");
+        File.Copy(movie, broken);
+        var matrix = CapabilityMatrix.Build([]);
+        var files = await SelectionInspector.InspectAsync([movie, silent, broken], CancellationToken.None, tools.Converter.Probe.ProbeAsync);
+        var model = WheelModel.Build(files, matrix);
+        Assert.Equal([0, 2], Assert.Single(model.Items, i => i.AudioTarget == AudioFormat.Mp3).FileIndexes);
+        var gif = Assert.Single(model.Items, i => i.VideoTarget == VideoFormat.Gif);
+        Assert.Equal([0, 1, 2], gif.FileIndexes);
+        File.WriteAllText(broken, "changed");
+        var pipeline = new MediaBatchPipeline(tools.Converter, tools.CreateVideoConverter(AlwaysAllowGate.Instance), new SafeOutputFileFactory(), 2);
+        var result = await pipeline.RunAsync(gif, files, OutputLocation.ChosenFolder, destination.Path,
+            new Progress<BatchProgress>(), CancellationToken.None);
+        Assert.Equal(2, result.Succeeded);
+        Assert.Equal(ConversionErrorCode.UnsupportedFormat, result.Files[2].Error);
+        Assert.Equal(2, destination.AllFiles().Length);
+        Assert.All(result.Created, f =>
+        {
+            Assert.Equal(destination.Path, Path.GetDirectoryName(f.OutputPath));
+            Assert.Equal(new FileInfo(f.OutputPath!).Length, f.OutputLength);
+            Assert.Equal(File.GetLastWriteTimeUtc(f.OutputPath!), f.OutputWrittenUtc);
+        });
+
+        var gifs = await SelectionInspector.InspectAsync([.. result.Created.Select(f => f.OutputPath!)],
+            CancellationToken.None, tools.Converter.Probe.ProbeAsync);
+        var menu = WheelModel.Build(gifs, matrix);
+        Assert.Equal(4, menu.Items.Count);
+        Assert.All(menu.Items, i => Assert.True(i.VideoTarget is not null and not VideoFormat.Gif));
     }
 
     [LocalAudioFact]

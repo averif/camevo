@@ -72,9 +72,9 @@ var output = await video.ConvertFileAsync(path, VideoFormat.WebM,
 The [matrix](CONVERSION_MATRIX.md) lists the available pairs. The engine selects
 the first video track excluding cover art and the first audio track if present.
 GIF drops audio. Other formats pad odd dimensions to even sizes. The same output
-size and collision rules apply as for audio. Video targets are absent from the wheel.
+size and collision rules apply as for audio. The existing audio opt-in enables video too.
 
-### Try the local audio wheel
+### Try the local audio and video wheel
 
 Exit any running copy from the tray first. From the repository root in PowerShell,
 after preparing the two tools above, launch the app in a session with the opt-in set.
@@ -93,21 +93,26 @@ dotnet run --project src/App -c Release
 
 The app checks both SHA-256 hashes before opening the wheel and keeps the tools
 locked against writes. The directory must contain only those two executables.
-If setup fails, the app logs that audio is disabled and keeps the image wheel.
+If setup fails, the app logs that media is disabled and keeps the image wheel.
 To return to image-only mode, quit the app and clear the variable in that shell
-with `$env:WHEELCONVT_AUDIO_DIR = $null` before launching again.
+with `$env:WHEELCONVT_AUDIO_DIR = $null` in PowerShell or `set "WHEELCONVT_AUDIO_DIR="`
+in CMD before launching again.
 
 Manual checks on Windows x64
 
 1. Start dragging a WAV and tap the conversion key. Check six choices, including
    MP3 and excluding WAV. Drop on MP3 and play the result. Verify Undo removes
    only that output and preserves the original.
-2. Select an MP4 or MOV with sound in Explorer and use the configured selection
-   shortcut. Verify MP3 is the only choice. Use Right and Enter to extract it.
+2. Select an MP4 with sound in Explorer and use the configured selection shortcut.
+   Expect MP3, MOV, MKV, WEBM and GIF. Use Right and Enter to extract MP3.
    Repeat with Esc and check that no file appears.
-3. Try a silent movie, then an image and a WAV together. Expect a clear message
-   in each case. Try WAV and MP3 together and target MP3. Expect one skip.
-4. Use a chosen output folder and cancel a long batch. Confirm completed files
+3. Drag a silent MP4 and check the same video targets without MP3. Drop on MOV,
+   play the result and verify Undo. Try a GIF and check that it offers MP4, MOV,
+   MKV and WEBM. GIF output is always silent.
+4. Select a silent clip and one with sound. Choose MP3 and check that only the
+   audible file converts and the summary reports one skip for no audio track.
+   An image and a movie together should report no shared format.
+5. Use a chosen4. Use a chosen output folder and cancel a long batch. Confirm completed files
    remain usable, unfinished files disappear and the wheel reopens normally.
 
 ## Where things live on a user's PC

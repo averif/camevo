@@ -5,7 +5,7 @@ Last updated 2026-12-15. Read after CLAUDE.md and SPEC.md.
 ## Current status
 
 **Phase 3 in progress (2026-12-15, SPEC §§2.1–2.2, 3, 5.2, 6–7).** The owner
-approved the opt-in local audio wheel and the separate local video engine. See the [runbook](RUNBOOK.md) for setup
+approved integrating the local video engine into the opt-in conversion wheel. See the [runbook](RUNBOOK.md) for setup
 and manual checks. No media binaries ship. Default launches remain image-only.
 
 ### Local video engine
@@ -14,7 +14,7 @@ and manual checks. No media binaries ship. Default launches remain image-only.
 verified FFmpeg build. Keep the runtime alive during conversion as shown in the
 runbook. MP4, MOV and MKV use OpenH264 and optional AAC. WebM uses VP9 and
 optional Opus. GIF uses a per-frame palette without audio. The engine supports
-30 declared pairs, with AVI and WMV input-only. Wheel activation is still pending.
+30 declared pairs, with AVI and WMV input-only. All 30 pairs are available through the local wheel.
 
 Audio and video share `SandboxedMediaEncoder` for the locked file handles,
 probe, allowance, timeout, output checks and cancellation. Each encode runs in
@@ -30,11 +30,13 @@ Set `WHEELCONVT_AUDIO_DIR` to the dedicated local x64 folder. Startup verifies
 and locks both tools. Drag and Explorer hotkey selections share the same
 background inspector with at most two probes running per selection. The menu
 uses the [declared pairs](CONVERSION_MATRIX.md). Audio plus video with sound
-offers MP3. Convertible images and audio have no shared target. Files already
-in the selected format are skipped.
+offers MP3. Silent video and GIF offer video targets without MP3. For mixed
+selections the extraction option skips silent clips and reports the reason.
+Images and media have no shared target. Files already in the selected format
+are skipped.
 
-`AudioBatchPipeline` reopens each input through the locked source reader. The
-engine checks its streams again before writing. Audio shares bounded scheduling,
+`MediaBatchPipeline` reopens each input through the locked source reader. The
+engine checks its streams again before writing. Audio and video share bounded scheduling,
 folder preferences, progress, cancellation, notifications and Undo with images.
 The real Explorer gestures and playback checks in the runbook remain manual.
 
@@ -287,8 +289,8 @@ and it only runs on a PC that has the local files.
 - Platform validation (T-M13) remains open on clean Windows 10 and 11 installations, including
   ARM64. Use the [runbook](RUNBOOK.md) and the [manual checklist](PHASE2_MANUAL_CHECKS.md).
 - Keep the unresolved Phase 1 verification items above and the owner code review on the release checklist.
-- Validate long recordings and real codec variants. Get approval before connecting
-  video to the wheel, changing release packaging or adding more formats.
+- Validate long recordings and real codec variants. Get approval before adding
+  editing tools, changing release packaging or adding more formats.
 - Before release, resolve the HEVC
   decision, LGPL source offer, signing, installer, uninstaller and remote CI.
 

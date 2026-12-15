@@ -94,8 +94,8 @@ public static class MatrixDocument
     public static string RenderVideo()
     {
         var pairs = VideoConversion.Pairs;
-        var sb = new StringBuilder("\n## Local video engine (Windows x64)\n\n");
-        sb.Append($"{pairs.Count} video conversions are available through the engine only. GIF output is silent.\n\n");
+        var sb = new StringBuilder("\n## Local video wheel (Windows x64, opt-in)\n\n");
+        sb.Append($"{pairs.Count} video conversions require verified local tools. GIF output is silent.\n\n");
         sb.Append("| Input | Outputs |\n|---|---|\n");
         foreach (var group in pairs.GroupBy(p => p.From))
         {

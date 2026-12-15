@@ -59,9 +59,9 @@ Outputs: JPG, PNG, WEBP, HEIC, TIFF, AVIF, PDF.
 | AVI | MP3 |
 | WMV | MP3 |
 
-## Local video engine (Windows x64)
+## Local video wheel (Windows x64, opt-in)
 
-30 video conversions are available through the engine only. GIF output is silent.
+30 video conversions require verified local tools. GIF output is silent.
 
 | Input | Outputs |
 |---|---|

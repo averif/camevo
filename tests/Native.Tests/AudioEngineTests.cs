@@ -220,11 +220,12 @@ public class AudioEngineTests
         Assert.Equal([0, 1, 2], item.FileIndexes);
         Assert.True(files[3].AudioUnavailable);
         File.WriteAllText(removed, "changed");
-        var pipeline = new AudioBatchPipeline(tools.Converter, new SafeOutputFileFactory(), 2);
+        var pipeline = new MediaBatchPipeline(tools.Converter, tools.CreateVideoConverter(AlwaysAllowGate.Instance), new SafeOutputFileFactory(), 2);
         var summary = await pipeline.RunAsync(item, files, OutputLocation.ChosenFolder, destination.Path,
             new Progress<BatchProgress>(), CancellationToken.None);
         Assert.Equal(2, summary.Succeeded);
         Assert.Equal(1, summary.Skipped);
+        Assert.Equal(SkipReason.NoAudioTrack, summary.Files[3].MediaSkip);
         Assert.Equal(1, summary.Failed);
         Assert.Equal(ConversionErrorCode.UnsupportedFormat, summary.Files[2].Error);
         Assert.Equal(2, destination.AllFiles().Length);

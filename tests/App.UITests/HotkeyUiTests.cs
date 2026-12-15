@@ -54,6 +54,16 @@ public sealed class HotkeyUiTests : IDisposable
     }
 
     [Fact]
+    public void Silent_gif_opens_video_options_and_enter_applies_mp4()
+    {
+        var path = Path.Combine(_dir, "clip.bin");
+        System.IO.File.WriteAllBytes(path, Convert.FromBase64String("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="));
+        var log = Run(path, "Right,Enter", "CLOSED");
+        Assert.Contains("| APPLY MP4 1 |", log, StringComparison.Ordinal);
+        Assert.EndsWith("CLOSED fg=standin", log, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Esc_closes_without_running_anything_and_gives_focus_back()
     {
         var log = Run(File("a.png"), "Right,Esc", "CLOSED");

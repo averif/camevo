@@ -143,7 +143,7 @@ public class WheelUiTests
 
     [Theory]
     [InlineData("wav", 6)]
-    [InlineData("movie", 1)]
+    [InlineData("movie", 5)]
     public void Audio_targets_are_accessible_and_apply_from_the_keyboard(string scenario, int count)
     {
         using var host = new Host("wheel", scenario);
@@ -152,10 +152,25 @@ public class WheelUiTests
         Assert.Equal(count, names.Length);
         Assert.Contains("Convert to MP3", names);
         Assert.DoesNotContain("Convert to WAV", names);
+        if (scenario == "movie")
+        {
+            Assert.Equal(["Convert to MP3", "Convert to MP4", "Convert to MKV", "Convert to WEBM", "Convert to GIF"], names);
+        }
+
         host.Press(VirtualKeyShort.RIGHT);
         Host.WaitFor(() => Hub(wheel) == "MP3" ? "ok" : null, "highlight MP3");
         host.Press(VirtualKeyShort.RETURN);
         Assert.Equal("APPLY MP3 1", host.WaitForStatus(s => s.StartsWith("APPLY", StringComparison.Ordinal), "apply"));
+    }
+
+    [Fact]
+    public void Silent_mp4_offers_video_only_and_top_segment_drop_applies_mov()
+    {
+        using var host = new Host("wheel", "silent");
+        var wheel = Wheel(host);
+        Assert.Equal(["Convert to MOV", "Convert to MKV", "Convert to WEBM", "Convert to GIF"], ItemNames(wheel));
+        host.Click("Drop");
+        Assert.Equal("APPLY MOV 1", host.WaitForStatus(s => s.StartsWith("APPLY", StringComparison.Ordinal), "drop"));
     }
 
     [Fact]

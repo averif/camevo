@@ -49,7 +49,7 @@ public static class SelectionInspector
             await Parallel.ForEachAsync(Enumerable.Range(0, files.Length), options, async (i, ct) =>
             {
                 var file = files[i];
-                if (file.Detection.Media is not { } header || header == MediaHeader.Gif)
+                if (file.Detection.Media is not { } header)
                 {
                     return;
                 }
@@ -58,7 +58,14 @@ public static class SelectionInspector
                 {
                     await using var source = SourceFile.OpenRead(file.Path);
                     var info = await probe(source, ct).ConfigureAwait(false);
-                    files[i] = file with { Audio = AudioConversion.Resolve(header, info) };
+                    var video = info.HasVideo && VideoConversion.Pairs.Any(p => p.From == header);
+                    var canExtract = !info.HasVideo || AudioConversion.Pairs.Any(p => p.HasVideo && p.From == header);
+                    files[i] = file with
+                    {
+                        Video = video ? header : null,
+                        Audio = info.HasAudio && canExtract ? AudioConversion.Resolve(header, info) : null,
+                        AudioUnavailable = !info.HasAudio || !canExtract,
+                    };
                 }
                 catch (Exception ex) when (ex is ConversionException or IOException or UnauthorizedAccessException)
                 {

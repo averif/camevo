@@ -14,7 +14,7 @@ namespace WheelConvt.App.Notifications;
 internal sealed class ConversionService
 {
     private readonly Func<AppSettings> _settings;
-    private readonly AudioBatchPipeline? _audio;
+    private readonly MediaBatchPipeline? _media;
     private readonly BatchPipeline _pipeline;
     private readonly ToolBatchPipeline _tools;
     private readonly IRecycleBin _recycleBin;
@@ -22,10 +22,10 @@ internal sealed class ConversionService
     private readonly Lazy<NotificationWindow> _window;
     private CancellationTokenSource? _current;
 
-    public ConversionService(Func<AppSettings> settings, IConversionRunner runner, IToolRunner toolRunner, IOutputFileFactory outputs, CapabilityMatrix matrix, ToolCatalog tools, IRecycleBin recycleBin, AppLog log, int maxParallel, IConverter<AudioPair, AudioRequest>? audio = null)
+    public ConversionService(Func<AppSettings> settings, IConversionRunner runner, IToolRunner toolRunner, IOutputFileFactory outputs, CapabilityMatrix matrix, ToolCatalog tools, IRecycleBin recycleBin, AppLog log, int maxParallel, MediaBatchPipeline? media = null)
     {
         _settings = settings;
-        _audio = audio is null ? null : new AudioBatchPipeline(audio, outputs, maxParallel);
+        _media = media;
         _pipeline = new BatchPipeline(runner, outputs, AlwaysAllowGate.Instance, matrix, maxParallel);
         _tools = new ToolBatchPipeline(toolRunner, outputs, AlwaysAllowGate.Instance, tools, maxParallel);
         _recycleBin = recycleBin;
@@ -45,11 +45,11 @@ internal sealed class ConversionService
 
     public Task Start(WheelItem item, IReadOnlyList<SelectedFile> files)
     {
-        if (item.AudioTarget is not null)
+        if (item.AudioTarget is not null || item.VideoTarget is not null)
         {
-            var audio = _audio ?? throw new InvalidOperationException("Audio tools unavailable.");
+            var media = _media ?? throw new InvalidOperationException("Media tools unavailable.");
             return RunAsync(item.Label, files.Count,
-                (s, progress, ct) => Task.Run(() => audio.RunAsync(item, files, s.OutputLocation, s.OutputFolder, progress, ct)),
+                (s, progress, ct) => Task.Run(() => media.RunAsync(item, files, s.OutputLocation, s.OutputFolder, progress, ct)),
                 (window, summary) => window.ShowConversionSummary(summary, item.Label));
         }
 

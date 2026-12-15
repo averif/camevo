@@ -10,6 +10,7 @@ using WheelConvt.App.Tray;
 using WheelConvt.App.Wheel;
 using WheelConvt.Core.Conversion;
 using WheelConvt.Core.Interaction;
+using WheelConvt.Core.Pipeline;
 using WheelConvt.Core.Settings;
 using WheelConvt.Core.Tools;
 using WheelConvt.Core.Wheel;
@@ -47,7 +48,7 @@ internal sealed class AppHost : IDisposable
     private OleDropTarget? _dropTarget;
     private LowLevelInputHook? _hook;
     private TrayIcon? _tray;
-    private LocalAudioTools? _audio;
+    private LocalAudioTools? _media;
     private ConversionService? _conversions;
     private CustomToolFlow? _custom;
     private readonly IShellSelectionReader _selectionReader = new ExplorerSelectionReader();
@@ -73,24 +74,31 @@ internal sealed class AppHost : IDisposable
     {
         _pool = new SandboxedWorkerPool(new WorkerPoolOptions { WorkerPath = Path.Combine(AppContext.BaseDirectory, "WheelConvt.Worker.exe") });
         var directory = Environment.GetEnvironmentVariable("WHEELCONVT_AUDIO_DIR");
+        var parallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+        var outputs = new SafeOutputFileFactory();
+        MediaBatchPipeline? mediaPipeline = null;
         if (!string.IsNullOrWhiteSpace(directory))
         {
             try
             {
-                _audio = LocalAudioTools.Open(directory);
-                _log.Info("local audio wheel enabled");
+                _media = LocalAudioTools.Open(directory);
+                var video = _media.CreateVideoConverter(AlwaysAllowGate.Instance);
+                mediaPipeline = new MediaBatchPipeline(_media.Converter, video, outputs, parallelism);
+                _log.Info("local audio and video wheel enabled");
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                _log.Error("local audio wheel disabled: " + ex.GetType().Name);
+                _media?.Dispose();
+                _media = null;
+                _log.Error("local media wheel disabled: " + ex.GetType().Name);
             }
         }
 
-        _conversions = new ConversionService(() => _settings, _pool, _pool, new SafeOutputFileFactory(), _matrix, _toolCatalog, new RecycleBin(), _log, Math.Clamp(Environment.ProcessorCount / 2, 1, 4), _audio?.Converter);
+        _conversions = new ConversionService(() => _settings, _pool, _pool, outputs, _matrix, _toolCatalog, new RecycleBin(), _log, parallelism, mediaPipeline);
 
         _wheelWindow = new WheelWindow();
         _custom = new CustomToolFlow(() => _settings, _pool, new RecentToolValuesStore(RecentToolValuesStore.DefaultPath), _toolCatalog, (c, f, p, o) => _conversions.StartTool(c, f, p, o), _log);
-        _wheel = new WheelController(_wheelWindow, _matrix, _toolCatalog, _screen, _log, (item, files) => _ = _conversions.Start(item, files), OnToolChosen, OnWheelClosed, _audio?.Converter.Probe);
+        _wheel = new WheelController(_wheelWindow, _matrix, _toolCatalog, _screen, _log, (item, files) => _ = _conversions.Start(item, files), OnToolChosen, OnWheelClosed, _media is null ? null : _media.Converter.Probe.ProbeAsync);
         _dropTarget = new OleDropTarget(_wheel, _wheelWindow.Handle);
         _dropTarget.SinkFailed += (_, ex) => _log.Error("drop sink: " + AppLog.Describe(ex));
         _wheel.DropTarget = _dropTarget;
@@ -356,7 +364,7 @@ internal sealed class AppHost : IDisposable
         }
 
         _pool?.Dispose();          // 3. kill workers (kill-on-close would do it anyway)
-        _audio?.Dispose();
+        _media?.Dispose();
         _cts.Dispose();
         _log.Info("stopped");
     }

@@ -27,7 +27,7 @@
   <data name="Wheel_NoFilesInDrag" xml:space="preserve"><value>Save the file first, then drag it.</value></data>
   <data name="Wheel_FoldersNotSupported" xml:space="preserve"><value>Folders aren't supported yet.</value></data>
   <data name="Wheel_NoCommonTarget" xml:space="preserve"><value>No shared format.</value></data>
-  <data name="Wheel_NoAudio" xml:space="preserve"><value>No supported audio.</value></data>
+  <data name="Wheel_NoAudio" xml:space="preserve"><value>No supported media.</value></data>
   <data name="Wheel_NoSupportedFiles" xml:space="preserve"><value>No supported images.</value></data>
 
   <!-- Skip reasons (SkipReason) -->
@@ -35,6 +35,7 @@
   <data name="Skip_EmptyFile" xml:space="preserve"><value>Empty file</value></data>
   <data name="Skip_Unrecognized" xml:space="preserve"><value>Not a supported image</value></data>
   <data name="Skip_UnsupportedFormat" xml:space="preserve"><value>Format not supported</value></data>
+  <data name="Skip_NoAudioTrack" xml:space="preserve"><value>No audio track</value></data>
   <data name="Skip_AlreadyInTargetFormat" xml:space="preserve"><value>Already in this format</value></data>
   <!-- Phase 2: File tools (names on the wheel, preset ring labels, output name suffixes) -->
   <data name="Tool_Compress" xml:space="preserve"><value>Compress</value></data>

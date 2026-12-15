@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using WheelConvt.App.Logging;
 using WheelConvt.App.Wheel;
+using WheelConvt.Core.Formats;
 using WheelConvt.Core.Interaction;
 using WheelConvt.Native.Interaction;
 
@@ -64,7 +65,11 @@ internal static class HotkeyScenario
             {
                 keys.NotifyWheelClosed();
                 _ = Later(300, () => Add($"CLOSED fg={Front()}"));
-            });
+            },
+            // Stub only the sandbox response. Selection inspection still reads the real GIF signature.
+            (_, _) => Task.FromResult(MediaInfo.Parse("""
+                {"streams":[{"index":0,"codec_type":"video","codec_name":"gif","width":64,"height":48,"disposition":{"attached_pic":0}}]}
+                """u8.ToArray())));
 
         var paths = args.ElementAtOrDefault(1) is { Length: > 0 } list ? list.Split(',') : [];
         var steps = args.ElementAtOrDefault(2) is { Length: > 0 } s ? s.Split(',') : [];

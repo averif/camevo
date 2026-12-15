@@ -49,7 +49,8 @@ public sealed record FileResult(
     IReadOnlyList<ConversionNote>? Notes = null,
     long OutputLength = 0,
     DateTime OutputWrittenUtc = default,
-    ToolSkip? ToolSkip = null);
+    ToolSkip? ToolSkip = null,
+    Wheel.SkipReason? MediaSkip = null);
 
 public sealed record BatchSummary(IReadOnlyList<FileResult> Files)
 {

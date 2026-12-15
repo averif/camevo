@@ -105,6 +105,42 @@ public class WheelModelTests
     }
 
     [Fact]
+    public void Every_video_input_offers_exactly_its_declared_targets_and_only_audible_movies_offer_extraction()
+    {
+        foreach (var group in VideoConversion.Pairs.GroupBy(p => p.From))
+        {
+            var file = new SelectedFile("clip", false, DetectionResult.UnsupportedFormat("video"), Video: group.Key);
+            var silent = WheelModel.Build([file], ImageLike());
+            Assert.Equal(group.Select(p => p.To), silent.Items.Select(i => i.VideoTarget!.Value));
+            Assert.All(silent.Items, item => Assert.Equal([0], item.FileIndexes));
+            if (group.Key != MediaHeader.Gif)
+            {
+                var audible = file with { Audio = new AudioSource(group.Key, true, 1) };
+                var mixed = WheelModel.Build([audible, file], ImageLike());
+                var extraction = Assert.Single(mixed.Items, i => i.AudioTarget == AudioFormat.Mp3);
+                Assert.Equal([0], extraction.FileIndexes);
+                Assert.Equal(new SkippedFile(1, SkipReason.NoAudioTrack), Assert.Single(extraction.Skipped));
+                Assert.Equal(silent.Items.Count + 1, mixed.Items.Count);
+            }
+        }
+    }
+
+    [Fact]
+    public void Mixed_movies_skip_matching_containers_and_only_share_compatible_targets()
+    {
+        var mov = new SelectedFile("clip", false, DetectionResult.UnsupportedFormat("MOV"), Video: MediaHeader.QuickTime);
+        var mp4 = mov with { Video = MediaHeader.Mp4 };
+        var wave = mov with { Video = null, Audio = new AudioSource(MediaHeader.Wav, false, 0) };
+        var mixed = WheelModel.Build([mov, mp4], ImageLike());
+        var toMov = Assert.Single(mixed.Items, i => i.VideoTarget == VideoFormat.Mov);
+        Assert.Equal([1], toMov.FileIndexes);
+        Assert.Equal(new SkippedFile(0, SkipReason.AlreadyInTargetFormat), Assert.Single(toMov.Skipped));
+        Assert.Equal([0, 1], Assert.Single(mixed.Items, i => i.VideoTarget == VideoFormat.Gif).FileIndexes);
+        Assert.Equal(WheelMessage.NoCommonTarget, WheelModel.Build([mov, File(ImageFormat.Png)], ImageLike()).Message);
+        Assert.Equal(AudioFormat.Mp3, Assert.Single(WheelModel.Build([mov, wave], ImageLike()).Items).AudioTarget);
+    }
+
+    [Fact]
     public void Single_png_offers_all_enabled_targets_except_itself_in_canonical_order()
     {
         var w = WheelModel.Build([File(ImageFormat.Png)], ImageLike());

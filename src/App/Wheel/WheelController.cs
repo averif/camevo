@@ -3,11 +3,11 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using WheelConvt.App.Logging;
 using WheelConvt.Core.Conversion;
+using WheelConvt.Core.Formats;
 using WheelConvt.Core.Interaction;
 using WheelConvt.Core.Tools;
 using WheelConvt.Core.Wheel;
 using WheelConvt.Native.Interaction;
-using WheelConvt.Native.Sandbox;
 using WheelConvt.Native.Shell;
 
 namespace WheelConvt.App.Wheel;
@@ -30,7 +30,7 @@ internal sealed class WheelController : IDropSink
     private readonly ToolCatalog _tools;
     private readonly IScreen _screen;
     private readonly AppLog _log;
-    private readonly SandboxedMediaProbe? _probe;
+    private readonly Func<FileStream, CancellationToken, Task<MediaInfo>>? _probe;
     private readonly Action<WheelItem, IReadOnlyList<SelectedFile>> _startConversion;
     private readonly Action<ToolChoice, IReadOnlyList<SelectedFile>> _startTool;
     private readonly Action _wheelClosed;
@@ -61,7 +61,7 @@ internal sealed class WheelController : IDropSink
         Action<WheelItem, IReadOnlyList<SelectedFile>> startConversion,
         Action<ToolChoice, IReadOnlyList<SelectedFile>> startTool,
         Action wheelClosed,
-        SandboxedMediaProbe? probe = null)
+        Func<FileStream, CancellationToken, Task<MediaInfo>>? probe = null)
     {
         _probe = probe;
         _window = window;
@@ -392,7 +392,7 @@ internal sealed class WheelController : IDropSink
     {
         try
         {
-            var files = await Task.Run(() => SelectionInspector.InspectAsync(paths, ct, _probe is null ? null : _probe.ProbeAsync), ct);
+            var files = await Task.Run(() => SelectionInspector.InspectAsync(paths, ct, _probe), ct);
             if (ct.IsCancellationRequested || !ReferenceEquals(session, _session))
             {
                 return;

@@ -90,7 +90,12 @@ internal sealed partial class NotificationWindow : Window
             details.Add($"{Strings.Format(Strings.NotifySkipped, group.Count())}: {UserMessages.For(group.Key)}");
         }
 
-        var plainSkips = summary.Files.Count(f => f.Outcome == FileOutcome.Skipped && f.ToolSkip is null);
+        foreach (var group in summary.Files.Where(f => f.Outcome == FileOutcome.Skipped && f.MediaSkip is not null).GroupBy(f => f.MediaSkip!.Value))
+        {
+            details.Add($"{Strings.Format(Strings.NotifySkipped, group.Count())}: {UserMessages.For(group.Key)}");
+        }
+
+        var plainSkips = summary.Files.Count(f => f.Outcome == FileOutcome.Skipped && f.ToolSkip is null && f.MediaSkip is null);
         if (plainSkips > 0)
         {
             details.Add(Strings.Format(Strings.NotifySkipped, plainSkips));

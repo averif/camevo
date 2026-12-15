@@ -160,11 +160,26 @@ internal static class Program
             new AppLog(Path.Combine(Path.GetTempPath(), "wcvt-testhost-logs")),
             (item, files) => report($"APPLY {item.Label} {item.FileIndexes.Count}"),
             (choice, files) => report($"APPLY-TOOL {choice.Item.Tool} {(choice.Custom ? "custom" : choice.Preset?.Id ?? "default")} {choice.Item.FileIndexes.Count}"),
-            () => report("CLOSED"));
+            () => { if (scenario != "silent") { report("CLOSED"); } });
 
         var screenCenter = new PixelPoint((int)(SystemParameters.PrimaryScreenWidth / 2), (int)(SystemParameters.PrimaryScreenHeight / 2));
         controller.Open(screenCenter, System.Diagnostics.Stopwatch.GetTimestamp(), kind);
         controller.ShowSelection(Selection(scenario));
+
+        if (scenario == "silent")
+        {
+            var drop = new Button { Content = "Drop", Margin = new Thickness(2) };
+            AutomationProperties.SetAutomationId(drop, "Drop");
+            drop.Click += (_, _) =>
+            {
+                var payload = new DragPayload([.. Selection(scenario).Select(f => f.Path)], null);
+                var point = window.ScreenPointFor(0, -90);
+                controller.OnEnter(payload, point.X, point.Y);
+                controller.OnOver(point.X, point.Y);
+                controller.OnDrop(payload, point.X, point.Y);
+            };
+            panel.Children.Add(drop);
+        }
 
         if (withSwitch)
         {
@@ -261,7 +276,8 @@ internal static class Program
     internal static IReadOnlyList<SelectedFile> Selection(string scenario) => scenario switch
     {
         "wav" => [new SelectedFile(@"C:\x\a.wav", false, DetectionResult.UnsupportedFormat("WAV"), new AudioSource(MediaHeader.Wav, false, 0))],
-        "movie" => [new SelectedFile(@"C:\x\a.mov", false, DetectionResult.UnsupportedFormat("MOV"), new AudioSource(MediaHeader.QuickTime, true, 1))],
+        "movie" => [new SelectedFile(@"C:\x\a.mov", false, DetectionResult.UnsupportedFormat("MOV"), new AudioSource(MediaHeader.QuickTime, true, 1), Video: MediaHeader.QuickTime)],
+        "silent" => [new SelectedFile(@"C:\x\silent.mp4", false, DetectionResult.UnsupportedFormat("MP4"), Video: MediaHeader.Mp4)],
         "none" => [],
         "folder" => [new SelectedFile(@"C:\x\folder", true, DetectionResult.Unrecognized)],
         "gif" => [new SelectedFile(@"C:\x\a.gif", false, DetectionResult.UnsupportedFormat("GIF"))],
