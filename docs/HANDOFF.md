@@ -1,12 +1,26 @@
 # Handoff: where the project stands
 
-Last updated 2026-12-14. Read after CLAUDE.md and SPEC.md.
+Last updated 2026-12-15. Read after CLAUDE.md and SPEC.md.
 
 ## Current status
 
-**Phase 3 in progress (2026-12-14, SPEC §§2.2, 3, 6, 7).** The owner approved
-seekable input and a local Windows x64 audio engine. See the [runbook](RUNBOOK.md)
-for pinned tools and tests. No media binaries ship. The wheel remains image-only.
+**Phase 3 in progress (2026-12-15, SPEC §§2.1–2.2, 3, 5.2, 6–7).** The owner
+approved the opt-in local audio wheel. See the [runbook](RUNBOOK.md) for setup
+and manual checks. No media binaries ship. Default launches remain image-only.
+
+### Local conversion wheel
+
+Set `WHEELCONVT_AUDIO_DIR` to the dedicated local x64 folder. Startup verifies
+and locks both tools. Drag and Explorer hotkey selections share the same
+background inspector with at most two probes running per selection. The menu
+uses the [declared pairs](CONVERSION_MATRIX.md). Audio plus video with sound
+offers MP3. Convertible images and audio have no shared target. Files already
+in the selected format are skipped.
+
+`AudioBatchPipeline` reopens each input through the locked source reader. The
+engine checks its streams again before writing. Audio shares bounded scheduling,
+folder preferences, progress, cancellation, notifications and Undo with images.
+The real Explorer gestures and playback checks in the runbook remain manual.
 
 ### Stream inspection
 
@@ -258,7 +272,7 @@ and it only runs on a PC that has the local files.
   ARM64. Use the [runbook](RUNBOOK.md) and the [manual checklist](PHASE2_MANUAL_CHECKS.md).
 - Keep the unresolved Phase 1 verification items above and the owner code review on the release checklist.
 - Validate long recordings and real codec variants. Get approval before changing
-  the wheel, release packaging or adding more formats.
+  release packaging or adding more formats.
 - Before release, resolve the HEVC
   decision, LGPL source offer, signing, installer, uninstaller and remote CI.
 

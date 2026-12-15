@@ -37,3 +37,24 @@ Outputs: JPG, PNG, WEBP, HEIC, TIFF, AVIF, PDF.
 | **Rotate / Flip** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Same format; HEIC→JPG; SVG→PNG; BMP→PNG | 1+ | 90° right, 90° left, 180°, Flip horizontal, Flip vertical | — |
 | **Strip metadata** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |   |   | Same format; HEIC→JPG | 1+ | Strip metadata | — |
 | **Combine to PDF** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | PDF | 2–500 | Image size pages, A4 pages, Letter pages | Yes |
+
+## Local audio wheel (Windows x64, opt-in)
+
+49 audio conversions and 6 video extractions require verified local tools.
+
+| Input | Outputs |
+|---|---|
+| MP3 | M4A, WAV, FLAC, OGG, OPUS, AIFF |
+| M4A | MP3, WAV, FLAC, OGG, OPUS, AIFF |
+| WAV | MP3, M4A, FLAC, OGG, OPUS, AIFF |
+| FLAC | MP3, M4A, WAV, OGG, OPUS, AIFF |
+| OGG | MP3, M4A, WAV, FLAC, OPUS, AIFF |
+| OPUS | MP3, M4A, WAV, FLAC, OGG, AIFF |
+| AIFF | MP3, M4A, WAV, FLAC, OGG, OPUS |
+| WMA | MP3, M4A, WAV, FLAC, OGG, OPUS, AIFF |
+| MP4 | MP3 |
+| MOV | MP3 |
+| MKV | MP3 |
+| WEBM | MP3 |
+| AVI | MP3 |
+| WMV | MP3 |

@@ -56,6 +56,35 @@ to save beside the input. A collision adds a numbered suffix. Only files below 2
 can be committed as outputs. The 8 MiB prefix limit applies only to the in-memory
 probe overload. For seekable inspection, pass a stream from `SourceFile.OpenRead`.
 
+### Try the local audio wheel
+
+Exit any running copy from the tray first. From the repository root in PowerShell,
+after preparing the two tools above, launch the app in a session with the opt-in set.
+
+```powershell
+$env:WHEELCONVT_AUDIO_DIR = (Resolve-Path 'artifacts/phase3-probe').Path
+dotnet run --project src/App -c Release
+```
+
+The app checks both SHA-256 hashes before opening the wheel and keeps the tools
+locked against writes. The directory must contain only those two executables.
+If setup fails, the app logs that audio is disabled and keeps the image wheel.
+To return to image-only mode, quit the app and clear the variable in that shell
+with `$env:WHEELCONVT_AUDIO_DIR = $null` before launching again.
+
+Manual checks on Windows x64
+
+1. Start dragging a WAV and tap the conversion key. Check six choices, including
+   MP3 and excluding WAV. Drop on MP3 and play the result. Verify Undo removes
+   only that output and preserves the original.
+2. Select an MP4 or MOV with sound in Explorer and use the configured selection
+   shortcut. Verify MP3 is the only choice. Use Right and Enter to extract it.
+   Repeat with Esc and check that no file appears.
+3. Try a silent movie, then an image and a WAV together. Expect a clear message
+   in each case. Try WAV and MP3 together and target MP3. Expect one skip.
+4. Use a chosen output folder and cancel a long batch. Confirm completed files
+   remain usable, unfinished files disappear and the wheel reopens normally.
+
 ## Where things live on a user's PC
 
 | What | Where |

@@ -14,6 +14,7 @@ namespace WheelConvt.App.Notifications;
 internal sealed class ConversionService
 {
     private readonly Func<AppSettings> _settings;
+    private readonly AudioBatchPipeline? _audio;
     private readonly BatchPipeline _pipeline;
     private readonly ToolBatchPipeline _tools;
     private readonly IRecycleBin _recycleBin;
@@ -21,9 +22,10 @@ internal sealed class ConversionService
     private readonly Lazy<NotificationWindow> _window;
     private CancellationTokenSource? _current;
 
-    public ConversionService(Func<AppSettings> settings, IConversionRunner runner, IToolRunner toolRunner, IOutputFileFactory outputs, CapabilityMatrix matrix, ToolCatalog tools, IRecycleBin recycleBin, AppLog log, int maxParallel)
+    public ConversionService(Func<AppSettings> settings, IConversionRunner runner, IToolRunner toolRunner, IOutputFileFactory outputs, CapabilityMatrix matrix, ToolCatalog tools, IRecycleBin recycleBin, AppLog log, int maxParallel, IConverter<AudioPair, AudioRequest>? audio = null)
     {
         _settings = settings;
+        _audio = audio is null ? null : new AudioBatchPipeline(audio, outputs, maxParallel);
         _pipeline = new BatchPipeline(runner, outputs, AlwaysAllowGate.Instance, matrix, maxParallel);
         _tools = new ToolBatchPipeline(toolRunner, outputs, AlwaysAllowGate.Instance, tools, maxParallel);
         _recycleBin = recycleBin;
@@ -43,12 +45,21 @@ internal sealed class ConversionService
 
     public Task Start(WheelItem item, IReadOnlyList<SelectedFile> files)
     {
+        if (item.AudioTarget is not null)
+        {
+            var audio = _audio ?? throw new InvalidOperationException("Audio tools unavailable.");
+            return RunAsync(item.Label, files.Count,
+                (s, progress, ct) => Task.Run(() => audio.RunAsync(item, files, s.OutputLocation, s.OutputFolder, progress, ct)),
+                (window, summary) => window.ShowConversionSummary(summary, item.Label));
+        }
+
+        var target = item.Target!.Value;
         var paths = item.FileIndexes.Where(i => i >= 0 && i < files.Count).Select(i => files[i].Path).ToList();
         return RunAsync(
             item.Label,
             paths.Count,
-            (s, progress, ct) => _pipeline.RunAsync(new BatchRequest(paths, item.Target, s.Conversion, s.OutputLocation, s.OutputFolder), progress, ct),
-            (window, summary) => window.ShowSummary(summary, item.Target));
+            (s, progress, ct) => _pipeline.RunAsync(new BatchRequest(paths, target, s.Conversion, s.OutputLocation, s.OutputFolder), progress, ct),
+            (window, summary) => window.ShowSummary(summary, target));
     }
 
     /// <summary>Runs the tool chosen on the File tools wheel (the tool itself means its default).</summary>

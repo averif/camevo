@@ -75,6 +75,28 @@ public static class MatrixDocument
         return sb.ToString();
     }
 
+    public static string RenderAudio()
+    {
+        var pairs = AudioConversion.Pairs;
+        var sb = new StringBuilder("\n## Local audio wheel (Windows x64, opt-in)\n\n");
+        sb.Append($"{pairs.Count(p => !p.HasVideo)} audio conversions and {pairs.Count(p => p.HasVideo)} video extractions require verified local tools.\n\n");
+        sb.Append("| Input | Outputs |\n|---|---|\n");
+        foreach (var group in pairs.GroupBy(p => (p.From, p.HasVideo)))
+        {
+            var name = group.Key.From switch
+            {
+                MediaHeader.Asf => group.Key.HasVideo ? "WMV" : "WMA",
+                MediaHeader.QuickTime => "MOV",
+                MediaHeader.Matroska => "MKV",
+                _ => group.Key.From.ToString().ToUpperInvariant(),
+            };
+            var targets = group.Select(p => p.To.Extension().ToUpperInvariant());
+            sb.Append($"| {name} | {string.Join(", ", targets)} |\n");
+        }
+
+        return sb.ToString();
+    }
+
     // The File tools wheel's source data (PHASE2_PLAN.md section 1): tool × input format, output, file
     // count and presets, so the documented tools are always the declared ones.
     private static void RenderTools(StringBuilder sb, ToolCatalog tools)

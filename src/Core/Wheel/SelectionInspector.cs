@@ -1,4 +1,6 @@
+using WheelConvt.Core.Conversion;
 using WheelConvt.Core.Formats;
+using WheelConvt.Core.Output;
 
 namespace WheelConvt.Core.Wheel;
 
@@ -11,7 +13,8 @@ public static class SelectionInspector
     /// <summary>More files than this are inspected only up to the limit; the rest are skipped.</summary>
     public const int MaxFiles = 2_000;
 
-    public static async Task<IReadOnlyList<SelectedFile>> InspectAsync(IReadOnlyList<string> paths, CancellationToken cancellationToken)
+    public static async Task<IReadOnlyList<SelectedFile>> InspectAsync(IReadOnlyList<string> paths, CancellationToken cancellationToken,
+        Func<FileStream, CancellationToken, Task<MediaInfo>>? probe = null)
     {
         ArgumentNullException.ThrowIfNull(paths);
         var result = new List<SelectedFile>(Math.Min(paths.Count, MaxFiles));
@@ -37,6 +40,32 @@ public static class SelectionInspector
             }
 
             result.Add(new SelectedFile(path, IsDirectory: false, detection));
+        }
+
+        if (probe is not null)
+        {
+            var files = result.ToArray();
+            var options = new ParallelOptions { MaxDegreeOfParallelism = 2, CancellationToken = cancellationToken };
+            await Parallel.ForEachAsync(Enumerable.Range(0, files.Length), options, async (i, ct) =>
+            {
+                var file = files[i];
+                if (file.Detection.Media is not { } header || header == MediaHeader.Gif)
+                {
+                    return;
+                }
+
+                try
+                {
+                    await using var source = SourceFile.OpenRead(file.Path);
+                    var info = await probe(source, ct).ConfigureAwait(false);
+                    files[i] = file with { Audio = AudioConversion.Resolve(header, info) };
+                }
+                catch (Exception ex) when (ex is ConversionException or IOException or UnauthorizedAccessException)
+                {
+                    files[i] = file with { AudioUnavailable = true };
+                }
+            }).ConfigureAwait(false);
+            return files;
         }
 
         return result;

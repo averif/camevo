@@ -4,6 +4,7 @@ using WheelConvt.Core.Output;
 namespace WheelConvt.Core.Conversion;
 
 public sealed record AudioRequest(FileStream Input, AudioFormat Target, ISafeOutputFile Output);
+public sealed record AudioSource(MediaHeader Header, bool HasVideo, int StreamIndex);
 public sealed record AudioPair(MediaHeader From, AudioFormat To, bool HasVideo);
 
 /// <summary>Local engine capabilities. ASF can contain WMA audio alone or a video with audio.</summary>
@@ -29,7 +30,7 @@ public static class AudioConversion
     }
 
     /// <summary>Resolve ambiguous containers using the first audio stream, excluding attached pictures.</summary>
-    public static int SelectStream(MediaHeader header, MediaInfo info, AudioFormat target)
+    public static AudioSource Resolve(MediaHeader header, MediaInfo info)
     {
         var audio = info.Streams.FirstOrDefault(s => s.Kind == MediaStreamKind.Audio)
             ?? throw new ConversionException(ConversionErrorCode.UnsupportedFormat);
@@ -47,11 +48,22 @@ public static class AudioConversion
             };
         }
 
-        if (!Pairs.Contains(new AudioPair(header, target, info.HasVideo)))
+        if (!Pairs.Any(p => p.From == header && p.HasVideo == info.HasVideo))
         {
             throw new ConversionException(ConversionErrorCode.UnsupportedFormat);
         }
 
-        return audio.Index;
+        return new AudioSource(header, info.HasVideo, audio.Index);
+    }
+
+    public static int SelectStream(MediaHeader header, MediaInfo info, AudioFormat target)
+    {
+        var source = Resolve(header, info);
+        if (!Pairs.Contains(new AudioPair(source.Header, target, source.HasVideo)))
+        {
+            throw new ConversionException(ConversionErrorCode.UnsupportedFormat);
+        }
+
+        return source.StreamIndex;
     }
 }

@@ -7,6 +7,7 @@ using WheelConvt.Core.Interaction;
 using WheelConvt.Core.Tools;
 using WheelConvt.Core.Wheel;
 using WheelConvt.Native.Interaction;
+using WheelConvt.Native.Sandbox;
 using WheelConvt.Native.Shell;
 
 namespace WheelConvt.App.Wheel;
@@ -29,6 +30,7 @@ internal sealed class WheelController : IDropSink
     private readonly ToolCatalog _tools;
     private readonly IScreen _screen;
     private readonly AppLog _log;
+    private readonly SandboxedMediaProbe? _probe;
     private readonly Action<WheelItem, IReadOnlyList<SelectedFile>> _startConversion;
     private readonly Action<ToolChoice, IReadOnlyList<SelectedFile>> _startTool;
     private readonly Action _wheelClosed;
@@ -58,8 +60,10 @@ internal sealed class WheelController : IDropSink
         AppLog log,
         Action<WheelItem, IReadOnlyList<SelectedFile>> startConversion,
         Action<ToolChoice, IReadOnlyList<SelectedFile>> startTool,
-        Action wheelClosed)
+        Action wheelClosed,
+        SandboxedMediaProbe? probe = null)
     {
+        _probe = probe;
         _window = window;
         _matrix = matrix;
         _tools = tools;
@@ -388,7 +392,7 @@ internal sealed class WheelController : IDropSink
     {
         try
         {
-            var files = await Task.Run(() => SelectionInspector.InspectAsync(paths, ct), ct);
+            var files = await Task.Run(() => SelectionInspector.InspectAsync(paths, ct, _probe is null ? null : _probe.ProbeAsync), ct);
             if (ct.IsCancellationRequested || !ReferenceEquals(session, _session))
             {
                 return;

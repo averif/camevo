@@ -4,6 +4,7 @@ using WheelConvt.Core.Conversion;
 using WheelConvt.Core.Formats;
 using WheelConvt.Core.Output;
 using WheelConvt.Core.Pipeline;
+using WheelConvt.Core.Wheel;
 using WheelConvt.Native.Files;
 using WheelConvt.Native.Sandbox;
 using static WheelConvt.Native.Tests.MediaProbeTests;
@@ -178,6 +179,68 @@ public class AudioEngineTests
             var track = Assert.Single((await probe.ProbeAsync(extracted, CancellationToken.None)).Streams);
             Assert.Equal("mp3", track.Codec);
         }
+    }
+
+    [Fact]
+    public void Rejects_unverified_local_tools_before_launch()
+    {
+        using var folder = new TempDir();
+        File.WriteAllText(Path.Combine(folder.Path, "ffprobe.exe"), "fake");
+        File.WriteAllText(Path.Combine(folder.Path, "ffmpeg.exe"), "fake");
+        if (System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.X64)
+        {
+            Assert.Throws<InvalidDataException>(() => LocalAudioTools.Open(folder.Path));
+        }
+        else
+        {
+            Assert.Throws<NotSupportedException>(() => LocalAudioTools.Open(folder.Path));
+        }
+    }
+
+    [LocalAudioFact]
+    public async Task Wheel_inspection_and_batch_recheck_inputs_and_respect_the_output_folder()
+    {
+        using var folder = new TempDir();
+        using var destination = new TempDir();
+        using var tools = LocalAudioTools.Open(DirectoryPath);
+        var wave = Path.Combine(folder.Path, "song.jpg");
+        var movie = await FixtureAsync(folder, "mov");
+        var removed = Path.Combine(folder.Path, "removed.wav");
+        var silent = await FixtureAsync(folder, "mp4", silent: true);
+        File.WriteAllBytes(wave, Wave());
+        File.WriteAllBytes(removed, Wave());
+        string[] paths = [wave, movie, removed, silent];
+        var matrix = CapabilityMatrix.Build([]);
+        var disabled = await SelectionInspector.InspectAsync(paths, CancellationToken.None);
+        Assert.Empty(WheelModel.Build(disabled, matrix).Items);
+        var files = await SelectionInspector.InspectAsync(paths, CancellationToken.None, tools.Converter.Probe.ProbeAsync);
+        var item = Assert.Single(WheelModel.Build(files, matrix).Items);
+        Assert.Equal(AudioFormat.Mp3, item.AudioTarget);
+        Assert.Equal([0, 1, 2], item.FileIndexes);
+        Assert.True(files[3].AudioUnavailable);
+        File.WriteAllText(removed, "changed");
+        var pipeline = new AudioBatchPipeline(tools.Converter, new SafeOutputFileFactory(), 2);
+        var summary = await pipeline.RunAsync(item, files, OutputLocation.ChosenFolder, destination.Path,
+            new Progress<BatchProgress>(), CancellationToken.None);
+        Assert.Equal(2, summary.Succeeded);
+        Assert.Equal(1, summary.Skipped);
+        Assert.Equal(1, summary.Failed);
+        Assert.Equal(ConversionErrorCode.UnsupportedFormat, summary.Files[2].Error);
+        Assert.Equal(2, destination.AllFiles().Length);
+        Assert.All(summary.Created, result =>
+        {
+            Assert.Equal(destination.Path, Path.GetDirectoryName(result.OutputPath));
+            Assert.Equal(".mp3", Path.GetExtension(result.OutputPath));
+            Assert.Equal(new FileInfo(result.OutputPath!).Length, result.OutputLength);
+            Assert.Equal(File.GetLastWriteTimeUtc(result.OutputPath!), result.OutputWrittenUtc);
+        });
+
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+        var cancelled = await pipeline.RunAsync(item, files, OutputLocation.ChosenFolder, destination.Path,
+            new Progress<BatchProgress>(), cancel.Token);
+        Assert.Equal(files.Count, cancelled.Cancelled);
+        Assert.Equal(2, destination.AllFiles().Length);
     }
 
     private sealed class CancelOnEncode(CancellationTokenSource cancel) : IProgress<ConversionProgress>

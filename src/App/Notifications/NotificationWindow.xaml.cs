@@ -57,12 +57,14 @@ internal sealed partial class NotificationWindow : Window
     }
 
     /// <summary>A conversion batch: "Converted to PNG." / "3 converted to PNG."</summary>
-    public void ShowSummary(BatchSummary summary, ImageFormat target) =>
+    public void ShowSummary(BatchSummary summary, ImageFormat target) => ShowConversionSummary(summary, target.Label());
+
+    public void ShowConversionSummary(BatchSummary summary, string label) =>
         ShowSummary(summary, summary.Succeeded switch
         {
             0 => Strings.NotifyNothingConverted,
-            1 => Strings.Format(Strings.NotifyDoneOne, target.Label()),
-            var n => Strings.Format(Strings.NotifyDoneMany, n, target.Label()),
+            1 => Strings.Format(Strings.NotifyDoneOne, label),
+            var n => Strings.Format(Strings.NotifyDoneMany, n, label),
         });
 
     /// <summary>A tool batch: "Compress: 3 files done." / "Combined 4 images into a PDF."</summary>

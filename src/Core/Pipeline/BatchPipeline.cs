@@ -84,10 +84,18 @@ public sealed class BatchPipeline(IConversionRunner runner, IOutputFileFactory o
             throw new ArgumentException("An output folder is required.", nameof(request));
         }
 
-        var results = new FileResult[request.InputPaths.Count];
+        return await RunFilesAsync(request.InputPaths, maxParallel, progress, cancellationToken,
+            (index, path, ct) => ConvertOneAsync(index, path, request, ct)).ConfigureAwait(false);
+    }
+
+    internal static async Task<BatchSummary> RunFilesAsync(IReadOnlyList<string> paths, int parallelism,
+        IProgress<BatchProgress> progress, CancellationToken cancellationToken,
+        Func<int, string, CancellationToken, Task<FileResult>> convert)
+    {
+        var results = new FileResult[paths.Count];
         var completed = 0;
-        using var slots = new SemaphoreSlim(Math.Max(1, maxParallel));
-        var tasks = request.InputPaths.Select(async (path, index) =>
+        using var slots = new SemaphoreSlim(Math.Max(1, parallelism));
+        var tasks = paths.Select(async (path, index) =>
         {
             FileResult result;
             try
@@ -95,7 +103,7 @@ public sealed class BatchPipeline(IConversionRunner runner, IOutputFileFactory o
                 await slots.WaitAsync(cancellationToken).ConfigureAwait(false);
                 try
                 {
-                    result = await ConvertOneAsync(index, path, request, cancellationToken).ConfigureAwait(false);
+                    result = await convert(index, path, cancellationToken).ConfigureAwait(false);
                 }
                 finally
                 {

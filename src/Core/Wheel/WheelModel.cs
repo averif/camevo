@@ -5,7 +5,7 @@ namespace WheelConvt.Core.Wheel;
 
 /// <summary>One dragged item as seen by the wheel: whether it is a folder and what its content is.
 /// The path is carried for the conversion step only; Core never logs it.</summary>
-public sealed record SelectedFile(string Path, bool IsDirectory, DetectionResult Detection);
+public sealed record SelectedFile(string Path, bool IsDirectory, DetectionResult Detection, AudioSource? Audio = null, bool AudioUnavailable = false);
 
 public enum SkipReason
 {
@@ -20,9 +20,9 @@ public sealed record SkippedFile(int Index, SkipReason Reason);
 
 /// <summary>A wheel segment: converting to <see cref="Target"/> applies to <see cref="FileIndexes"/>;
 /// <see cref="Skipped"/> lists files that will be reported as skipped for this target.</summary>
-public sealed record WheelItem(ImageFormat Target, IReadOnlyList<int> FileIndexes, IReadOnlyList<SkippedFile> Skipped)
+public sealed record WheelItem(ImageFormat? Target, IReadOnlyList<int> FileIndexes, IReadOnlyList<SkippedFile> Skipped, AudioFormat? AudioTarget = null)
 {
-    public string Label => Target.Label();
+    public string Label => AudioTarget?.Extension().ToUpperInvariant() ?? Target!.Value.Label();
 }
 
 /// <summary>Why the wheel has no segments. Mapped to user text by the App.</summary>
@@ -38,6 +38,8 @@ public enum WheelMessage
 
     /// <summary>Files were dragged but none can be converted.</summary>
     NoSupportedFiles,
+    NoCommonTarget,
+    NoAudio,
 }
 
 public sealed record WheelModel(IReadOnlyList<WheelItem> Items, WheelMessage Message, IReadOnlyList<SkippedFile> Unsupported)
@@ -58,10 +60,17 @@ public sealed record WheelModel(IReadOnlyList<WheelItem> Items, WheelMessage Mes
         }
 
         var unsupported = new List<SkippedFile>();
+        var media = new List<(int Index, AudioSource Source)>();
         var convertible = new List<(int Index, ImageFormat Format)>();
         for (var i = 0; i < files.Count; i++)
         {
             var f = files[i];
+            if (!f.IsDirectory && f.Audio is { } source)
+            {
+                media.Add((i, source));
+                continue;
+            }
+
             var reason = Classify(f, matrix);
             if (reason is { } r)
             {
@@ -73,8 +82,37 @@ public sealed record WheelModel(IReadOnlyList<WheelItem> Items, WheelMessage Mes
             }
         }
 
+        if (media.Count > 0)
+        {
+            if (convertible.Count > 0)
+            {
+                return new WheelModel([], WheelMessage.NoCommonTarget, unsupported);
+            }
+
+            var audioItems = new List<WheelItem>();
+            foreach (var target in AudioConversion.Pairs.Select(p => p.To).Distinct().Order())
+            {
+                var eligible = media.Where(m => m.Source.Header != target.Header()).ToList();
+                if (eligible.Count == 0 || !eligible.All(m => AudioConversion.Pairs.Contains(new AudioPair(m.Source.Header, target, m.Source.HasVideo))))
+                {
+                    continue;
+                }
+
+                var already = media.Where(m => m.Source.Header == target.Header())
+                    .Select(m => new SkippedFile(m.Index, SkipReason.AlreadyInTargetFormat));
+                audioItems.Add(new WheelItem(null, [.. eligible.Select(m => m.Index)], [.. unsupported, .. already], target));
+            }
+
+            return new WheelModel(audioItems, audioItems.Count == 0 ? WheelMessage.NoCommonTarget : WheelMessage.None, unsupported);
+        }
+
         if (convertible.Count == 0)
         {
+            if (files.Any(f => f.AudioUnavailable))
+            {
+                return new WheelModel([], WheelMessage.NoAudio, unsupported);
+            }
+
             var message = unsupported.All(s => s.Reason == SkipReason.Folder)
                 ? WheelMessage.FoldersNotSupported
                 : WheelMessage.NoSupportedFiles;

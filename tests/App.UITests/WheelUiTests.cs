@@ -141,6 +141,23 @@ public class WheelUiTests
         Assert.Equal("1 file", Hub(wheel));
     }
 
+    [Theory]
+    [InlineData("wav", 6)]
+    [InlineData("movie", 1)]
+    public void Audio_targets_are_accessible_and_apply_from_the_keyboard(string scenario, int count)
+    {
+        using var host = new Host("wheel", scenario);
+        var wheel = Wheel(host);
+        var names = ItemNames(wheel);
+        Assert.Equal(count, names.Length);
+        Assert.Contains("Convert to MP3", names);
+        Assert.DoesNotContain("Convert to WAV", names);
+        host.Press(VirtualKeyShort.RIGHT);
+        Host.WaitFor(() => Hub(wheel) == "MP3" ? "ok" : null, "highlight MP3");
+        host.Press(VirtualKeyShort.RETURN);
+        Assert.Equal("APPLY MP3 1", host.WaitForStatus(s => s.StartsWith("APPLY", StringComparison.Ordinal), "apply"));
+    }
+
     [Fact]
     public void Mixed_jpg_and_png_offers_png_and_jpg_for_the_other_file()
     {

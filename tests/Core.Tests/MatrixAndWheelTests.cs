@@ -83,7 +83,26 @@ public class WheelModelTests
 
     private static SelectedFile File(ImageFormat f) => new($"C:\\x\\a.{f.Extension()}", false, DetectionResult.Of(f));
 
-    private static List<ImageFormat> Targets(WheelModel w) => [.. w.Items.Select(i => i.Target)];
+    private static List<ImageFormat> Targets(WheelModel w) => [.. w.Items.Select(i => i.Target!.Value)];
+
+    [Fact]
+    public void Audio_intersection_skips_identities_and_requires_a_shared_target()
+    {
+        var wav = new SelectedFile("a", false, DetectionResult.UnsupportedFormat("WAV"), new AudioSource(MediaHeader.Wav, false, 0));
+        var mp3 = wav with { Audio = new AudioSource(MediaHeader.Mp3, false, 0) };
+        var film = wav with { Audio = new AudioSource(MediaHeader.Mp4, true, 1) };
+        var silent = film with { Audio = null, AudioUnavailable = true };
+        var mixed = WheelModel.Build([wav, mp3, film, silent], ImageLike());
+        var target = Assert.Single(mixed.Items);
+        Assert.Equal(AudioFormat.Mp3, target.AudioTarget);
+        Assert.Equal([0, 2], target.FileIndexes);
+        Assert.Contains(new SkippedFile(1, SkipReason.AlreadyInTargetFormat), target.Skipped);
+        Assert.Contains(new SkippedFile(3, SkipReason.UnsupportedFormat), target.Skipped);
+        Assert.Equal(WheelMessage.NoCommonTarget, WheelModel.Build([wav, File(ImageFormat.Png)], ImageLike()).Message);
+        Assert.Equal(WheelMessage.NoAudio, WheelModel.Build([silent], ImageLike()).Message);
+        Assert.Equal(7, WheelModel.Build([wav, mp3], ImageLike()).Items.Count);
+        Assert.Empty(WheelModel.Build([wav with { Audio = null }], ImageLike()).Items);
+    }
 
     [Fact]
     public void Single_png_offers_all_enabled_targets_except_itself_in_canonical_order()

@@ -34,6 +34,8 @@ public sealed class SandboxedAudioConverter : IConverter<AudioPair, AudioRequest
         _container.GrantReadExecute(fullPath);
     }
 
+    public SandboxedMediaProbe Probe => _probe;
+
     public string Id => "audio";
 
     public IReadOnlyList<AudioPair> Pairs => AudioConversion.Pairs;
