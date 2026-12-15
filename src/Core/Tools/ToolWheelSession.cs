@@ -6,7 +6,11 @@ namespace WheelConvt.Core.Tools;
 /// <summary>What the user chose on the File tools wheel. <see cref="Preset"/> is null when they chose
 /// the tool itself, which means its default (<see cref="ToolDefaults.Resolve"/>). <paramref name="Custom"/>:
 /// "Custom…" was chosen; the app asks for the values in a dialog after the drop (T9).</summary>
-public sealed record ToolChoice(ToolWheelItem Item, ToolPreset? Preset, bool Custom = false, VideoEdit? Edit = null);
+public sealed record ToolChoice(ToolWheelItem Item, ToolPreset? Preset, bool Custom = false, VideoEdit? Edit = null, AudioEdit? Sound = null)
+{
+    public bool IsMerge => Edit?.Tool == VideoTool.Merge || Sound?.Tool == AudioTool.Merge;
+    public string? PresetId => Edit?.Preset.ToString() ?? Sound?.Preset.ToString() ?? Preset?.Id;
+}
 
 /// <summary>
 /// One opening of the File tools wheel (PHASE2_PLAN.md section 2, option A): tools on the inner ring,
@@ -32,7 +36,7 @@ public sealed class ToolWheelSession
     public ToolWheelItem? HighlightedItem => HighlightedTool >= 0 && HighlightedTool < ToolCount ? Model!.Items[HighlightedTool] : null;
 
     public ToolPreset? HighlightedPresetValue =>
-        HighlightedItem is { Video: null } item && HighlightedPreset >= 0 && HighlightedPreset < item.Presets.Count ? item.Presets[HighlightedPreset] : null;
+        HighlightedItem is { Video: null, Audio: null } item && HighlightedPreset >= 0 && HighlightedPreset < item.Presets.Count ? item.Presets[HighlightedPreset] : null;
 
     public bool AcceptsDrop => State == WheelSessionState.Ready && ToolCount > 0;
 
@@ -139,6 +143,11 @@ public sealed class ToolWheelSession
         }
 
         State = WheelSessionState.Applied;
+        if (item.Audio is { } audio)
+        {
+            return new ToolChoice(item, null, Sound: new AudioEdit(audio.Tool, audio.Presets[Math.Max(0, HighlightedPreset)]));
+        }
+
         if (item.Video is { } video)
         {
             return new ToolChoice(item, null, Edit: new VideoEdit(video.Tool, video.Presets[Math.Max(0, HighlightedPreset)]));

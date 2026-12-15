@@ -59,6 +59,17 @@ Outputs: JPG, PNG, WEBP, HEIC, TIFF, AVIF, PDF.
 | AVI | MP3 |
 | WMV | MP3 |
 
+### Audio tools
+
+Merge accepts 2–16 tracks and writes one FLAC in the chosen order.
+
+| Tool | Output | Presets (default first) |
+|---|---|---|
+| Trim | FLAC | First 15 s, First 30 s, First 60 s |
+| Compress | MP3 | 128 kbps, 96 kbps, 64 kbps |
+| Merge | FLAC | Order tracks… |
+| Normalize | FLAC | −16 LUFS, −14 LUFS, −23 LUFS |
+
 ## Local video wheel (Windows x64, opt-in)
 
 30 video conversions require verified local tools. GIF output is silent.

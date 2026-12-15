@@ -88,6 +88,15 @@ public static class MatrixDocument
             sb.Append($"| {name} | {string.Join(", ", targets)} |\n");
         }
 
+        sb.Append($"\n### Audio tools\n\nMerge accepts 2–{VideoTools.MaxMergeClips} tracks and writes one FLAC in the chosen order.\n\n");
+        sb.Append("| Tool | Output | Presets (default first) |\n|---|---|---|\n");
+        foreach (var tool in AudioTools.All)
+        {
+            var presets = Enumerable.Range(0, tool.Presets.Count).Select(tool.PresetLabel);
+            var output = new AudioEdit(tool.Tool, tool.Presets[0]).Output.Extension().ToUpperInvariant();
+            sb.Append($"| {tool.Label} | {output} | {string.Join(", ", presets)} |\n");
+        }
+
         return sb.ToString();
     }
 

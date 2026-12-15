@@ -159,17 +159,22 @@ public sealed class CustomToolUiTests : IDisposable
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Video_order_dialog_reorders_or_cancels_without_pdf_controls(bool confirm)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public void Media_order_dialog_reorders_or_cancels_without_pdf_controls(bool confirm, bool audio)
     {
-        using var host = new Host("custom", "merge", "clip 10.mp4,clip 2.mov,clip 1.mp4");
+        using var host = new Host("custom", audio ? "audio-merge" : "merge",
+            audio ? "clip 10.wav,clip 2.mp3,clip 1.wav" : "clip 10.mp4,clip 2.mov,clip 1.mp4");
         host.Click("Start");
         var dialog = Dialog(host, "MergeDialog");
         Assert.Null(dialog.FindFirstDescendant(cf => cf.ByAutomationId("CombinePageSize")));
         var list = El(dialog, "CombineOrder");
         var items = list.FindAllChildren(cf => cf.ByControlType(ControlType.ListItem));
-        Assert.Equal(["1. clip 1.mp4", "2. clip 2.mov", "3. clip 10.mp4"], items.Select(i => i.Name));
+        Assert.Equal(audio ? "Track order" : "Clip order", list.Name);
+        string[] expected = audio ? ["1. clip 1.wav", "2. clip 2.mp3", "3. clip 10.wav"] : ["1. clip 1.mp4", "2. clip 2.mov", "3. clip 10.mp4"];
+        Assert.Equal(expected, items.Select(i => i.Name));
         items[2].AsListBoxItem().Select();
         El(dialog, "CombineMoveUp").AsButton().Invoke();
         Ok(dialog, confirm ? "CustomOk" : "CustomCancel");

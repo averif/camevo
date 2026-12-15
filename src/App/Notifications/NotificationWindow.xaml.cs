@@ -81,10 +81,10 @@ internal sealed partial class NotificationWindow : Window
             _ => Strings.Format(Strings.NotifyToolDoneMany, ToolLabels.For(tool), summary.Succeeded),
         });
 
-    public void ShowMergeSummary(BatchSummary summary) =>
-        ShowSummary(summary, summary.Created.Any() ? Strings.Format(Strings.NotifyMerged, summary.Succeeded) : Strings.NotifyNothingChanged);
+    public void ShowMergeSummary(BatchSummary summary, bool audio) =>
+        ShowSummary(summary, summary.Created.Any() ? Strings.Format(audio ? Strings.NotifyAudioMerged : Strings.NotifyMerged, summary.Succeeded) : Strings.NotifyNothingChanged);
 
-    public void ShowVideoToolSummary(BatchSummary summary, string label) =>
+    public void ShowMediaToolSummary(BatchSummary summary, string label) =>
         ShowSummary(summary, summary.Succeeded switch
         {
             0 => Strings.NotifyNothingChanged,

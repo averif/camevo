@@ -40,6 +40,8 @@ public static class ToolNaming
         return SafeSuffix(text);
     }
 
+    public static string Suffix(AudioTool tool) => SafeSuffix(UserMessages.Text($"Suffix_{tool}"));
+
     public static string Suffix(VideoTool tool) => SafeSuffix(UserMessages.Text($"Suffix_{tool}"));
 
     private static string SafeSuffix(string text)

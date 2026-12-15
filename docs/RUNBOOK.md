@@ -47,7 +47,7 @@ ffprobe, all real media tests skip. Parser and process-failure tests always run.
 
 ```powershell
 $probePath = (Resolve-Path 'artifacts/phase3-probe').Path
-dotnet test tests/Native.Tests -c Release --filter 'FullyQualifiedName~MediaProbeTests|FullyQualifiedName~AudioEngineTests|FullyQualifiedName~VideoEngineTests|FullyQualifiedName~VideoToolTests|FullyQualifiedName~VideoMergeTests' -e "WHEELCONVT_PROBE_DIR=$probePath"
+dotnet test tests/Native.Tests -c Release --filter 'FullyQualifiedName~MediaProbeTests|FullyQualifiedName~AudioEngineTests|FullyQualifiedName~VideoEngineTests|FullyQualifiedName~VideoToolTests|FullyQualifiedName~VideoMergeTests|FullyQualifiedName~AudioToolTests' -e "WHEELCONVT_PROBE_DIR=$probePath"
 ```
 
 For local use, pass the absolute tools directory and an allowance gate to
@@ -114,6 +114,24 @@ Manual checks on Windows x64
    An image and a movie together should report no shared format.
 5. Use a chosen output folder and cancel a long batch. Confirm completed files
    remain usable, unfinished files disappear and the wheel reopens normally.
+
+### Try the audio tools
+
+With the same local launch, drag audio in Explorer and tap the File tools key
+(Ctrl by default). Drop on a tool for its first preset or move outward to choose.
+
+1. Trim a recording longer than a minute. Check that the FLAC starts at the
+   beginning and ends after 15, 30 or 60 seconds. Shorter tracks end naturally.
+2. Compress a WAV to MP3 at 128, 96 or 64 kbps. Try 128 on the 64 kbps result.
+   A copy as large as the original or larger should be skipped.
+3. Normalize a quiet track and compare playback at the same player volume.
+   The single-pass loudness targets are −16, −14 and −23 LUFS. The resulting
+   48 kHz FLAC may differ from the target, especially for very short recordings.
+4. Drag 2–16 tracks. Choose Merge, reorder with Ctrl+Up or Ctrl+Down and confirm.
+   Listen across joins and check the first track determines the output name.
+   Expect one 48 kHz stereo FLAC. Undo should recycle only that output.
+5. Cancel the order dialog and separately cancel a long encode. Verify the
+   originals are intact and no partial output remains.
 
 ### Try the video tools
 

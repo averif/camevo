@@ -12,16 +12,17 @@ public sealed record ToolWheelItem(
     IReadOnlyList<ToolPreset> Presets,
     string DefaultPresetId,
     bool CustomAvailable,
-    VideoToolDeclaration? Video = null)
+    VideoToolDeclaration? Video = null,
+    AudioToolDeclaration? Audio = null)
 {
     /// <summary>Choices on the ring: the presets, then "Custom…" (index <see cref="Presets"/>.Count) when
     /// available.</summary>
-    public int ChoiceCount => Video?.Presets.Count ?? Presets.Count + (CustomAvailable ? 1 : 0);
+    public int ChoiceCount => Video?.Presets.Count ?? Audio?.Presets.Count ?? Presets.Count + (CustomAvailable ? 1 : 0);
 
-    public string Id => Video is { } video ? $"Video{video.Tool}" : Tool!.Value.ToString();
-    public string Label => Video?.Label ?? ToolLabels.For(Tool!.Value);
-    public string PresetLabel(int index) => Video?.PresetLabel(index) ?? ToolLabels.For(Presets[index].Parameters);
-    public string PresetId(int index) => Video?.Presets[index].ToString() ?? Presets[index].Id;
+    public string Id => Audio is { } audio ? $"Audio{audio.Tool}" : Video is { } video ? $"Video{video.Tool}" : Tool!.Value.ToString();
+    public string Label => Audio?.Label ?? Video?.Label ?? ToolLabels.For(Tool!.Value);
+    public string PresetLabel(int index) => Audio?.PresetLabel(index) ?? Video?.PresetLabel(index) ?? ToolLabels.For(Presets[index].Parameters);
+    public string PresetId(int index) => Audio?.Presets[index].ToString() ?? Video?.Presets[index].ToString() ?? Presets[index].Id;
 
     public bool IsCustom(int choice) => CustomAvailable && choice == Presets.Count;
 }
@@ -31,8 +32,8 @@ public sealed record ToolWheelModel(IReadOnlyList<ToolWheelItem> Items, WheelMes
     /// <summary>
     /// Builds the File tools wheel for a selection, with the same rules as the Conversions wheel: a
     /// tool is offered if every eligible file is one of its inputs and the file count fits; folders
-    /// and unsupported files are skipped and reported. Nothing is hard-coded: it all comes from
-    /// <paramref name="catalog"/>.
+    /// and unsupported files are skipped and reported. Image tools come from the catalog.
+    /// Audio and video tools use the corresponding media declarations.
     /// </summary>
     public static ToolWheelModel Build(IReadOnlyList<SelectedFile> files, ToolCatalog catalog)
     {
@@ -94,9 +95,21 @@ public sealed record ToolWheelModel(IReadOnlyList<ToolWheelItem> Items, WheelMes
             return new ToolWheelModel(edits, WheelMessage.None, others);
         }
 
-        if (eligible.Count == 0 && files.Any(f => f.Audio is not null))
+        var tracks = unsupported.Where(s => !files[s.Index].IsDirectory && files[s.Index].Audio is { HasVideo: false })
+            .Select(s => s.Index).ToList();
+        if (tracks.Count > 0)
         {
-            return new ToolWheelModel([], WheelMessage.NoVideoTools, unsupported);
+            if (eligible.Count > 0)
+            {
+                return new ToolWheelModel([], WheelMessage.NoCommonTarget, []);
+            }
+
+            var others = unsupported.Where(s => files[s.Index].IsDirectory || files[s.Index].Audio is not { HasVideo: false }).ToList();
+            var edits = AudioTools.All
+                .Where(d => d.Tool != AudioTool.Merge || tracks.Count is >= 2 and <= VideoTools.MaxMergeClips)
+                .Select(d => new ToolWheelItem(null, tracks, others, [], d.Presets[0].ToString(), false, Audio: d))
+                .ToList();
+            return new ToolWheelModel(edits, WheelMessage.None, others);
         }
 
         if (eligible.Count == 0)

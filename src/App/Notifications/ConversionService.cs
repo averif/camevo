@@ -72,20 +72,20 @@ internal sealed class ConversionService
     {
         ArgumentNullException.ThrowIfNull(choice);
         ArgumentNullException.ThrowIfNull(files);
-        if (choice.Edit is not null)
+        if (choice.Edit is not null || choice.Sound is not null)
         {
             var media = _media ?? throw new InvalidOperationException("Media tools unavailable.");
-            if (choice.Edit.Tool == VideoTool.Merge)
+            if (choice.IsMerge)
             {
                 ArgumentNullException.ThrowIfNull(order);
                 return RunAsync(choice.Item.Id, order.Count + 1,
                     (s, progress, ct) => Task.Run(() => media.MergeAsync(choice, files, order, s.OutputLocation, s.OutputFolder, progress, ct)),
-                    (window, summary) => window.ShowMergeSummary(summary), merging: true);
+                    (window, summary) => window.ShowMergeSummary(summary, choice.Sound is not null), merging: true);
             }
 
             return RunAsync(choice.Item.Id, files.Count,
                 (s, progress, ct) => Task.Run(() => media.EditAsync(choice, files, s.OutputLocation, s.OutputFolder, progress, ct)),
-                (window, summary) => window.ShowVideoToolSummary(summary, choice.Item.Label));
+                (window, summary) => window.ShowMediaToolSummary(summary, choice.Item.Label));
         }
 
         if (custom is not null && custom.Tool != choice.Item.Tool)

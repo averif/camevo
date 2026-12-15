@@ -61,7 +61,7 @@ public static class VideoTools
     ];
 }
 
-public interface IVideoMerger
+public interface IMediaMerger
 {
     Task MergeAsync(IReadOnlyList<FileStream> sources, ISafeOutputFile destination, IProgress<int> inspected,
         CancellationToken cancellationToken);

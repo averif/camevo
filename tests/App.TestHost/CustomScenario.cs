@@ -24,14 +24,14 @@ internal static class CustomScenario
 {
     public static void Add(string[] args, StackPanel panel, Action<string> report)
     {
-        if (args[1] == "merge")
+        if (args[1] is "merge" or "audio-merge")
         {
             var clips = args[2].Split(',').Select(path => new SelectedFile(path, false, DetectionResult.UnsupportedFormat("video"), Video: MediaHeader.Mp4)).ToList();
             var button = new Button { Content = "Start" };
             AutomationProperties.SetAutomationId(button, "Start");
             button.Click += (_, _) =>
             {
-                var dialog = CombineDialog.ForVideos([.. Enumerable.Range(0, clips.Count)], clips);
+                var dialog = CombineDialog.ForMedia([.. Enumerable.Range(0, clips.Count)], clips, args[1] == "audio-merge");
                 report(dialog.ShowDialog() == true ? $"CUSTOM Merge order={string.Join(",", dialog.Order)}" : "CUSTOM-CANCELLED");
             };
             panel.Children.Add(button);

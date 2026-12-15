@@ -8,6 +8,15 @@ Last updated 2026-12-15. Read after CLAUDE.md and SPEC.md.
 approved integrating the local video engine into the opt-in conversion wheel. See the [runbook](RUNBOOK.md) for setup
 and manual checks. No media binaries ship. Default launches remain image-only.
 
+### Local audio tools (SPEC §§2.3, 3, 6–7)
+
+The opt-in File tools wheel offers Trim, Compress, Merge and Normalize for
+audio-only selections. See the [presets](CONVERSION_MATRIX.md#audio-tools).
+Compress creates MP3 only when smaller. The other tools create FLAC. Normalize
+uses single-pass loudnorm. Merge shares the video order dialog and inherited
+handle path for 2–16 inputs, converting to 48 kHz stereo before concatenation.
+Check real playback, Explorer gestures and Undo manually using the runbook.
+
 ### Merge Videos (SPEC §§2.3, 3, 6–7)
 
 Merge accepts 2–16 videos and opens the order dialog after the wheel closes.
@@ -316,7 +325,7 @@ and it only runs on a PC that has the local files.
 - Platform validation (T-M13) remains open on clean Windows 10 and 11 installations, including
   ARM64. Use the [runbook](RUNBOOK.md) and the [manual checklist](PHASE2_MANUAL_CHECKS.md).
 - Keep the unresolved Phase 1 verification items above and the owner code review on the release checklist.
-- Validate long recordings and real codec variants. Next up is audio editing. Get approval for the next slice, packaging or new formats.
+- Validate long recordings and real codec variants. Get approval for the next slice, packaging or new formats.
 - Before release, resolve the HEVC
   decision, LGPL source offer, signing, installer, uninstaller and remote CI.
 

@@ -121,7 +121,18 @@
   <data name="Suffix_RemoveAudio" xml:space="preserve"><value>muted</value></data>
   <data name="Suffix_ExtractFrame" xml:space="preserve"><value>frame</value></data>
   <data name="Suffix_Resize" xml:space="preserve"><value>resized</value></data>
-  <data name="Wheel_NoVideoTools" xml:space="preserve"><value>No audio tools yet.</value></data>
+  <data name="Tool_Normalize" xml:space="preserve"><value>Normalize</value></data>
+  <data name="Suffix_Normalize" xml:space="preserve"><value>normalized</value></data>
+  <data name="Audio_First15" xml:space="preserve"><value>First 15 s</value></data>
+  <data name="Audio_First30" xml:space="preserve"><value>First 30 s</value></data>
+  <data name="Audio_First60" xml:space="preserve"><value>First 60 s</value></data>
+  <data name="Audio_Kbps128" xml:space="preserve"><value>128 kbps</value></data>
+  <data name="Audio_Kbps96" xml:space="preserve"><value>96 kbps</value></data>
+  <data name="Audio_Kbps64" xml:space="preserve"><value>64 kbps</value></data>
+  <data name="Audio_Order" xml:space="preserve"><value>Order tracks…</value></data>
+  <data name="Audio_Lufs16" xml:space="preserve"><value>−16 LUFS</value></data>
+  <data name="Audio_Lufs14" xml:space="preserve"><value>−14 LUFS</value></data>
+  <data name="Audio_Lufs23" xml:space="preserve"><value>−23 LUFS</value></data>
   <data name="Tool_Merge" xml:space="preserve"><value>Merge</value></data>
   <data name="Video_Order" xml:space="preserve"><value>Order clips…</value></data>
   <data name="Suffix_Merge" xml:space="preserve"><value>merged</value></data>

@@ -159,7 +159,7 @@ internal static class Program
             new HeldButtonScreen(new Screen()),
             new AppLog(Path.Combine(Path.GetTempPath(), "wcvt-testhost-logs")),
             (item, files) => report($"APPLY {item.Label} {item.FileIndexes.Count}"),
-            (choice, files) => report($"APPLY-TOOL {choice.Item.Id} {(choice.Custom ? "custom" : choice.Edit?.Preset.ToString() ?? choice.Preset?.Id ?? "default")} {choice.Item.FileIndexes.Count}"),
+            (choice, files) => report($"APPLY-TOOL {choice.Item.Id} {(choice.Custom ? "custom" : choice.PresetId ?? "default")} {choice.Item.FileIndexes.Count}"),
             () => { if (scenario != "silent") { report("CLOSED"); } });
 
         var screenCenter = new PixelPoint((int)(SystemParameters.PrimaryScreenWidth / 2), (int)(SystemParameters.PrimaryScreenHeight / 2));
@@ -276,6 +276,7 @@ internal static class Program
     internal static IReadOnlyList<SelectedFile> Selection(string scenario) => scenario switch
     {
         "wav" => [new SelectedFile(@"C:\x\a.wav", false, DetectionResult.UnsupportedFormat("WAV"), new AudioSource(MediaHeader.Wav, false, 0))],
+        "tracks" => [.. Selection("wav"), .. Selection("wav")],
         "movies" => [.. Selection("movie"), .. Selection("silent")],
         "movie" => [new SelectedFile(@"C:\x\a.mov", false, DetectionResult.UnsupportedFormat("MOV"), new AudioSource(MediaHeader.QuickTime, true, 1), Video: MediaHeader.QuickTime)],
         "silent" => [new SelectedFile(@"C:\x\silent.mp4", false, DetectionResult.UnsupportedFormat("MP4"), Video: MediaHeader.Mp4)],
@@ -406,8 +407,8 @@ internal static class PointerTrace
                 }
 
                 controller.OnDrop(payload, point.X, point.Y);
-                var expected = p < 0 ? items[t].Video?.Presets[0].ToString() : custom ? null : items[t].PresetId(p);
-                if (applied is { } c && c.Item.Id == items[t].Id && c.Custom == custom && (c.Edit?.Preset.ToString() ?? c.Preset?.Id) == expected)
+                var expected = p < 0 ? items[t].Video?.Presets[0].ToString() ?? items[t].Audio?.Presets[0].ToString() : custom ? null : items[t].PresetId(p);
+                if (applied is { } c && c.Item.Id == items[t].Id && c.Custom == custom && c.PresetId == expected)
                 {
                     passed++;
                 }
@@ -420,7 +421,7 @@ internal static class PointerTrace
 
         // Arrow keys during the drag: a still pointer (OLE keeps calling DragOver) keeps the key's choice.
         var keys = "n/a";
-        var multi = items.ToList().FindIndex(i => (i.Video?.Presets.Count ?? i.Presets.Count) >= 2);
+        var multi = items.ToList().FindIndex(i => (i.Video?.Presets.Count ?? i.Audio?.Presets.Count ?? i.Presets.Count) >= 2);
         if (multi >= 0)
         {
             var layout = await Open();
@@ -440,7 +441,7 @@ internal static class PointerTrace
 
             var kept = controller.ToolSession.HighlightedPreset == 1;
             controller.ApplyHighlighted();
-            keys = kept && (applied?.Edit?.Preset.ToString() ?? applied?.Preset?.Id) == items[multi].PresetId(1) ? "ok" : $"failed (preset {controller.ToolSession.HighlightedPreset})";
+            keys = kept && applied?.PresetId == items[multi].PresetId(1) ? "ok" : $"failed (preset {controller.ToolSession.HighlightedPreset})";
             controller.Cancel();
         }
 

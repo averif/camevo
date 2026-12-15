@@ -24,6 +24,17 @@ public sealed class MediaBatchPipeline(IConverter<AudioPair, AudioRequest> audio
     public Task<BatchSummary> EditAsync(ToolChoice choice, IReadOnlyList<SelectedFile> files, OutputLocation location,
         string? outputFolder, IProgress<BatchProgress> progress, CancellationToken cancellationToken)
     {
+        if (choice.Sound is { } sound)
+        {
+            if (choice.Edit is not null || sound.Tool == AudioTool.Merge || choice.Item.Audio?.Tool != sound.Tool || audio is not IAudioEditor)
+            {
+                throw new ConversionException(ConversionErrorCode.InvalidToolSettings);
+            }
+
+            sound.Validate();
+            return RunBatchAsync(choice.Item.FileIndexes, choice.Item.Skipped, files, location, outputFolder, progress, cancellationToken, null, null, sound);
+        }
+
         if (choice.Edit is not { } edit || edit.Tool == VideoTool.Merge || choice.Item.Video?.Tool != edit.Tool || video is not IVideoEditor)
         {
             throw new ConversionException(ConversionErrorCode.InvalidToolSettings);
@@ -36,10 +47,12 @@ public sealed class MediaBatchPipeline(IConverter<AudioPair, AudioRequest> audio
     public async Task<BatchSummary> MergeAsync(ToolChoice choice, IReadOnlyList<SelectedFile> files, IReadOnlyList<int> order,
         OutputLocation location, string? outputFolder, IProgress<BatchProgress> progress, CancellationToken cancellationToken)
     {
-        if (video is not IVideoMerger merger || choice.Edit is not { Tool: VideoTool.Merge, Preset: VideoPreset.Order }
-            || choice.Item.Video?.Tool != VideoTool.Merge || order.Count is < 2 or > VideoTools.MaxMergeClips
+        var audioMerge = choice.Edit is null && choice.Sound is { Tool: AudioTool.Merge, Preset: AudioPreset.Order } && choice.Item.Audio?.Tool == AudioTool.Merge;
+        var videoMerge = choice.Sound is null && choice.Edit is { Tool: VideoTool.Merge, Preset: VideoPreset.Order } && choice.Item.Video?.Tool == VideoTool.Merge;
+        var merger = audioMerge ? audio as IMediaMerger : video as IMediaMerger;
+        if (merger is null || audioMerge == videoMerge || order.Count is < 2 or > VideoTools.MaxMergeClips
             || order.Distinct().Count() != order.Count || !order.Order().SequenceEqual(choice.Item.FileIndexes.Order())
-            || order.Any(i => i < 0 || i >= files.Count || files[i].Video is null))
+            || order.Any(i => i < 0 || i >= files.Count || (audioMerge ? files[i].Audio is not { HasVideo: false } : files[i].Video is null)))
         {
             throw new ConversionException(ConversionErrorCode.InvalidToolSettings);
         }
@@ -65,7 +78,9 @@ public sealed class MediaBatchPipeline(IConverter<AudioPair, AudioRequest> audio
             await merger.MergeAsync(sources, output, new MergeProgress(progress, order.Count), cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             var length = output.Stream.Length;
-            var created = output.Commit(OutputNamer.Candidates(first, folder, VideoFormat.Mp4, ToolNaming.Suffix(VideoTool.Merge)));
+            var created = output.Commit(audioMerge
+                ? OutputNamer.Candidates(first, folder, AudioFormat.Flac, ToolNaming.Suffix(AudioTool.Merge))
+                : OutputNamer.Candidates(first, folder, VideoFormat.Mp4, ToolNaming.Suffix(VideoTool.Merge)));
             results.Add(new FileResult(order[0], FileOutcome.Succeeded, created, OutputLength: length, OutputWrittenUtc: File.GetLastWriteTimeUtc(created)));
             results.AddRange(order.Skip(1).Select(i => new FileResult(i, FileOutcome.Succeeded)));
             progress.Report(new BatchProgress(order.Count + 1, order.Count + 1));
@@ -100,7 +115,7 @@ public sealed class MediaBatchPipeline(IConverter<AudioPair, AudioRequest> audio
 
     private Task<BatchSummary> RunBatchAsync(IReadOnlyList<int> indexes, IReadOnlyList<SkippedFile> exclusions,
         IReadOnlyList<SelectedFile> files, OutputLocation location, string? outputFolder, IProgress<BatchProgress> progress,
-        CancellationToken cancellationToken, WheelItem? item, VideoEdit? edit)
+        CancellationToken cancellationToken, WheelItem? item, VideoEdit? edit, AudioEdit? audioEdit = null)
     {
         if (location == OutputLocation.ChosenFolder)
         {
@@ -125,7 +140,17 @@ public sealed class MediaBatchPipeline(IConverter<AudioPair, AudioRequest> audio
                 using var output = outputs.Create(folder);
                 var stages = new Progress<ConversionProgress>();
                 IEnumerable<string> candidates;
-                if (edit is not null)
+                if (audioEdit is not null)
+                {
+                    var outcome = await ((IAudioEditor)audio).EditAsync(input, output, audioEdit, stages, ct).ConfigureAwait(false);
+                    if (outcome.Skipped is { } reason)
+                    {
+                        return new FileResult(index, FileOutcome.Skipped, ToolSkip: reason);
+                    }
+
+                    candidates = OutputNamer.Candidates(path, folder, audioEdit.Output, ToolNaming.Suffix(audioEdit.Tool));
+                }
+                else if (edit is not null)
                 {
                     var outcome = await ((IVideoEditor)video).EditAsync(input, output, edit, stages, ct).ConfigureAwait(false);
                     if (outcome.Skipped is { } reason)

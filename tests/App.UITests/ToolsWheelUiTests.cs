@@ -68,6 +68,21 @@ public class ToolsWheelUiTests
     }
 
     [Fact]
+    public void Audio_tools_allow_keyboard_selection_of_loudness()
+    {
+        using var host = new Host("tools", "tracks");
+        var wheel = Wheel(host);
+        Assert.Equal(["Trim", "Compress", "Merge", "Normalize"], ToolNames(wheel));
+        host.Press(VirtualKeyShort.LEFT);
+        Host.WaitFor(() => Hub(wheel) == "Normalize" ? "ok" : null, "highlight Normalize");
+        host.Press(VirtualKeyShort.UP);
+        host.Press(VirtualKeyShort.RIGHT);
+        Host.WaitFor(() => Hub(wheel) == "−14 LUFS" ? "ok" : null, "select loudness");
+        host.Press(VirtualKeyShort.RETURN);
+        Assert.Equal("APPLY-TOOL AudioNormalize Lufs14 2", host.WaitForStatus(s => s.StartsWith("APPLY", StringComparison.Ordinal), "apply"));
+    }
+
+    [Fact]
     public void Enter_on_a_tool_runs_its_default()
     {
         using var host = new Host("tools", "png");
@@ -220,6 +235,7 @@ public class ToolsWheelPointerUiTests
     // one PNG 5 tools + 19 presets + 3 Custom (Compress, Resize, Crop); two files add Combine (3 + Custom)
     // but Crop loses Custom (one file only); an SVG has Resize, Crop, Rotate/Flip: 3 + 16 + 2.
     [Theory]
+    [InlineData("tracks", "center", 14)]
     [InlineData("movies", "center", 23)]
     [InlineData("movie", "center", 21)]
     [InlineData("png", "center", 27)]

@@ -31,8 +31,8 @@ public static class OutputNamer
         return Generate(inputPath, outputDirectory, target.Extension(), "image", suffix, avoid.Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase));
     }
 
-    public static IEnumerable<string> Candidates(string inputPath, string outputDirectory, AudioFormat target) =>
-        Generate(inputPath, outputDirectory, target.Extension(), "audio", string.Empty, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(inputPath) });
+    public static IEnumerable<string> Candidates(string inputPath, string outputDirectory, AudioFormat target, string suffix = "") =>
+        Generate(inputPath, outputDirectory, target.Extension(), "audio", suffix, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(inputPath) });
 
     public static IEnumerable<string> Candidates(string inputPath, string outputDirectory, VideoFormat target, string suffix = "") =>
         Generate(inputPath, outputDirectory, target.ToString().ToLowerInvariant(), "video", suffix, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(inputPath) });

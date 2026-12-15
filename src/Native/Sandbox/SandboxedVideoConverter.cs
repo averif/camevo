@@ -9,7 +9,7 @@ using WheelConvt.Native.Files;
 namespace WheelConvt.Native.Sandbox;
 
 /// <summary>Local video conversions using the same locked input and pending output as audio.</summary>
-public sealed class SandboxedVideoConverter : IConverter<VideoPair, VideoRequest>, IVideoEditor, IVideoMerger
+public sealed class SandboxedVideoConverter : IConverter<VideoPair, VideoRequest>, IVideoEditor, IMediaMerger
 {
     private readonly SandboxedMediaEncoder _encoder;
 

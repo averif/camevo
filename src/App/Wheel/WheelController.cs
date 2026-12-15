@@ -418,7 +418,7 @@ internal sealed class WheelController : IDropSink
     private void StartTool(ToolChoice choice)
     {
         var files = _files;
-        _log.Info($"tool {choice.Item.Id} ({(choice.Custom ? "custom" : choice.Preset?.Id ?? "default")}) on {choice.Item.FileIndexes.Count} file(s); {choice.Item.Skipped.Count} skipped");
+        _log.Info($"tool {choice.Item.Id} ({(choice.Custom ? "custom" : choice.PresetId ?? "default")}) on {choice.Item.FileIndexes.Count} file(s); {choice.Item.Skipped.Count} skipped");
         _startTool(choice, files);
     }
 

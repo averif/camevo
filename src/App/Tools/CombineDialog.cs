@@ -9,19 +9,19 @@ using WheelConvt.Core.Wheel;
 
 namespace WheelConvt.App.Tools;
 
-/// <summary>Reorder images or videos. Only PDF jobs offer a page size.</summary>
+/// <summary>Reorder images, audio or videos. Only PDF jobs offer a page size.</summary>
 internal sealed class CombineDialog : CustomDialog
 {
     private readonly ComboBox _pageSize = new() { Margin = new Thickness(0, 2, 0, 8) };
     private readonly ListBox _pages = new() { Height = 220, MinWidth = 340 };
     private readonly List<(int FileIndex, string Name)> _order;
 
-    public static CombineDialog ForVideos(IReadOnlyList<int> indexes, IReadOnlyList<SelectedFile> files)
+    public static CombineDialog ForMedia(IReadOnlyList<int> indexes, IReadOnlyList<SelectedFile> files, bool audio)
     {
         var names = indexes.OrderBy(i => System.IO.Path.GetFileName(files[i].Path), NaturalStringComparer.Instance)
             .ThenBy(i => files[i].Path, NaturalStringComparer.Instance)
             .Select(i => (i, System.IO.Path.GetFileName(files[i].Path))).ToList();
-        return new CombineDialog(null, names, true);
+        return new CombineDialog(null, names, true, audio);
     }
 
     public CombineDialog(PdfPageSize? recentPageSize, IReadOnlyList<(int FileIndex, string Name)> files)
@@ -29,14 +29,14 @@ internal sealed class CombineDialog : CustomDialog
     {
     }
 
-    private CombineDialog(PdfPageSize? recentPageSize, IReadOnlyList<(int FileIndex, string Name)> files, bool video)
-        : base(video ? Strings.MergeTitle : Strings.CombineTitle, video ? "MergeDialog" : "CombineDialog")
+    private CombineDialog(PdfPageSize? recentPageSize, IReadOnlyList<(int FileIndex, string Name)> files, bool media, bool audio = false)
+        : base(audio ? Strings.AudioMergeTitle : media ? Strings.MergeTitle : Strings.CombineTitle, media ? "MergeDialog" : "CombineDialog")
     {
         _order = [.. files];
         AutomationProperties.SetAutomationId(_pageSize, "CombinePageSize");
         AutomationProperties.SetName(_pageSize, Strings.CombinePageSize);
         AutomationProperties.SetAutomationId(_pages, "CombineOrder");
-        AutomationProperties.SetName(_pages, video ? Strings.MergeOrder : Strings.CombineOrder);
+        AutomationProperties.SetName(_pages, audio ? Strings.AudioMergeOrder : media ? Strings.MergeOrder : Strings.CombineOrder);
         foreach (var size in Enum.GetValues<PdfPageSize>())
         {
             _pageSize.Items.Add(new ComboBoxItem { Content = ToolLabels.For(new CombineParameters(size)), Tag = size });
@@ -59,20 +59,20 @@ internal sealed class CombineDialog : CustomDialog
             }
         };
 
-        if (!video)
+        if (!media)
         {
             Body.Children.Add(Label(Strings.CombinePageSize));
             Body.Children.Add(_pageSize);
         }
 
-        Body.Children.Add(Label(video ? Strings.MergeOrder : Strings.CombineOrder));
+        Body.Children.Add(Label(audio ? Strings.AudioMergeOrder : media ? Strings.MergeOrder : Strings.CombineOrder));
         var list = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
         var buttons = new StackPanel { Margin = new Thickness(8, 0, 0, 0), Children = { up, down } };
         DockPanel.SetDock(buttons, Dock.Right);
         list.Children.Add(buttons);
         list.Children.Add(_pages);
         Body.Children.Add(list);
-        Body.Children.Add(Note(video ? Strings.MergeHelp : Strings.CombineOrderHelp));
+        Body.Children.Add(Note(audio ? Strings.AudioMergeHelp : media ? Strings.MergeHelp : Strings.CombineOrderHelp));
         Refill(0);
         Loaded += (_, _) => _pages.Focus();
     }
