@@ -73,7 +73,7 @@ public sealed class SandboxedVideoConverter : IConverter<VideoPair, VideoRequest
             throw new ConversionException(ConversionErrorCode.UnsupportedFormat);
         }
 
-        var first = sources[0].Info.Streams.First(s => s.Kind == MediaStreamKind.Video);
+        var first = sources[0].Info.Streams.First(s => s.Kind == MediaStreamKind.Video).DisplaySize;
         var ratio = Math.Min(1, 1920.0 / Math.Max(first.Width, first.Height));
         var width = Math.Max(2, (int)(first.Width * ratio) / 2 * 2);
         var height = Math.Max(2, (int)(first.Height * ratio) / 2 * 2);

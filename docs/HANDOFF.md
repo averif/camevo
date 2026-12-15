@@ -8,6 +8,19 @@ Last updated 2026-12-15. Read after CLAUDE.md and SPEC.md.
 approved integrating the local video engine into the opt-in conversion wheel. See the [runbook](RUNBOOK.md) for setup
 and manual checks. No media binaries ship. Default launches remain image-only.
 
+### Media validation (SPEC §§5.2, 5.4, 6–7)
+
+The first clip's displayed orientation determines the merge canvas. A MOV
+with a 90-degree display rotation previously produced a landscape merge.
+The probe reads numeric rotation side data. Core preserves the encoded size
+and swaps the canvas axes for quarter turns. FFmpeg still rotates the pixels.
+
+Local x64 tests cover a rotated MOV followed by VP9/Opus WebM, 30 minutes
+of FLAC to WAV, three minutes of low-resolution MOV to MP4, and both mergers
+with 16 handles and rejection of 17. These generated inputs exercise the
+worker pipeline. They do not establish playback sync, HDR fidelity or
+performance at phone camera resolutions.
+
 ### Local audio tools (SPEC §§2.3, 3, 6–7)
 
 The opt-in File tools wheel offers Trim, Compress, Merge and Normalize for
@@ -325,7 +338,7 @@ and it only runs on a PC that has the local files.
 - Platform validation (T-M13) remains open on clean Windows 10 and 11 installations, including
   ARM64. Use the [runbook](RUNBOOK.md) and the [manual checklist](PHASE2_MANUAL_CHECKS.md).
 - Keep the unresolved Phase 1 verification items above and the owner code review on the release checklist.
-- Validate long recordings and real codec variants. Get approval for the next slice, packaging or new formats.
+- Validate real phone recordings, playback sync and high-resolution performance using the runbook. Get approval for the next slice, packaging or new formats.
 - Before release, resolve the HEVC
   decision, LGPL source offer, signing, installer, uninstaller and remote CI.
 

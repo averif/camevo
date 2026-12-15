@@ -47,7 +47,7 @@ ffprobe, all real media tests skip. Parser and process-failure tests always run.
 
 ```powershell
 $probePath = (Resolve-Path 'artifacts/phase3-probe').Path
-dotnet test tests/Native.Tests -c Release --filter 'FullyQualifiedName~MediaProbeTests|FullyQualifiedName~AudioEngineTests|FullyQualifiedName~VideoEngineTests|FullyQualifiedName~VideoToolTests|FullyQualifiedName~VideoMergeTests|FullyQualifiedName~AudioToolTests' -e "WHEELCONVT_PROBE_DIR=$probePath"
+dotnet test tests/Native.Tests -c Release --filter 'FullyQualifiedName~MediaProbeTests|FullyQualifiedName~AudioEngineTests|FullyQualifiedName~VideoEngineTests|FullyQualifiedName~VideoToolTests|FullyQualifiedName~VideoMergeTests|FullyQualifiedName~MediaValidationTests|FullyQualifiedName~AudioToolTests' -e "WHEELCONVT_PROBE_DIR=$probePath"
 ```
 
 For local use, pass the absolute tools directory and an allowance gate to
@@ -167,6 +167,15 @@ the clip. Frame exports one still. See the [preset list](CONVERSION_MATRIX.md).
 4. Cancel the ordering dialog, then try cancelling during encoding. Confirm
    neither operation leaves a partial file. A missing or unreadable selected
    clip should fail the merge without affecting any source.
+5. Start with a portrait phone MOV that uses a 90-degree display rotation.
+   Follow it with a landscape video. Verify the merged MP4 is portrait, the
+   first clip is upright and the second is padded. Reverse the order and check
+   that both clips stay upright on a landscape canvas. Listen for sync at the
+   join and check the original files are unchanged.
+
+The local MediaValidationTests use generated clips, including low-resolution
+video. Check real high-resolution recordings separately. A job can still reach
+the 2 GiB output cap, five CPU minutes or ten minutes of elapsed time.
 
 ## Where things live on a user's PC
 

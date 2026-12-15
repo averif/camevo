@@ -19,7 +19,7 @@ public sealed class SandboxedMediaProbe
         "-max_streams", MediaInfo.MaxStreams.ToString(CultureInfo.InvariantCulture),
         "-probesize", MaxInputBytes.ToString(CultureInfo.InvariantCulture),
         "-analyzeduration", "5000000",
-        "-show_entries", "stream=index,codec_type,codec_name,width,height:stream_disposition=attached_pic:format=duration",
+        "-show_entries", "stream=index,codec_type,codec_name,width,height:stream_disposition=attached_pic:stream_side_data=rotation:format=duration",
         "-of", "json", "-i", seekable ? "fd:" : "pipe:0",
     ];
 

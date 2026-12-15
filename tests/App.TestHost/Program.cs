@@ -94,7 +94,11 @@ internal static class Program
                     CustomScenario.Add(args, panel, Report);
                     break;
                 case "hotkey":
-                    HotkeyScenario.Run(args, statusWindow, Report);
+                    // Wait until the driver has observed READY before the wheel can report OPEN.
+                    var hotkeyStart = new Button { Content = "Start", Margin = new Thickness(2) };
+                    AutomationProperties.SetAutomationId(hotkeyStart, "Start");
+                    hotkeyStart.Click += (_, _) => HotkeyScenario.Run(args, statusWindow, Report);
+                    panel.Children.Add(hotkeyStart);
                     break;
                 case "settings":
                     // "settings taken": every shortcut but the default counts as used by another app.

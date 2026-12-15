@@ -120,15 +120,20 @@ public class AudioEngineTests
     {
         var input = Path.Combine(folder.Path, "tone.wav");
         File.WriteAllBytes(input, Wave());
-        using var source = SourceFile.OpenRead(input);
-        using var output = SafeOutputFile.Create(folder.Path);
-        var container = AppContainerProfile.CreateOrOpen("WheelConvt.MediaProbe");
-        container.GrantReadExecute(DirectoryPath);
         string[] tracks = format == "asf" && !wmv
             ? ["-c:a", "wmav2", "-ar", "44100"]
             : ["-f", "lavfi", "-i", longClip ? "testsrc2=size=160x120:duration=7" : "testsrc2=size=64x48:duration=1", "-c:v", wmv ? "wmv2" : "mpeg4",
                 .. (silent ? new[] { "-an" } : new[] { "-c:a", wmv ? "wmav2" : "aac", "-ar", "44100" })];
-        string[] arguments = ["-nostdin", "-v", "quiet", "-i", "fd:", .. tracks, "-f", format, "fd:"];
+        return await GenerateAsync(folder, input, "sample." + format, ["-i", "fd:", .. tracks, "-f", format]);
+    }
+
+    internal static async Task<string> GenerateAsync(TempDir folder, string input, string name, string[] options)
+    {
+        using var source = SourceFile.OpenRead(input);
+        using var output = SafeOutputFile.Create(folder.Path);
+        var container = AppContainerProfile.CreateOrOpen("WheelConvt.MediaProbe");
+        container.GrantReadExecute(DirectoryPath);
+        string[] arguments = ["-nostdin", "-v", "quiet", .. options, "fd:"];
         using var process = SandboxedProcess.StartMedia(container, Encoder, arguments, SandboxLimits.Default, source,
             ((FileStream)output.Stream).SafeFileHandle);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -138,7 +143,7 @@ public class AudioEngineTests
         }
 
         Assert.Equal(0u, process.ExitCode);
-        return output.Commit([Path.Combine(folder.Path, "sample." + format)]);
+        return output.Commit([Path.Combine(folder.Path, name)]);
     }
 
     [LocalAudioFact]

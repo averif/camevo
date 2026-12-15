@@ -39,6 +39,7 @@ public sealed class HotkeyUiTests : IDisposable
     private static string Run(string files, string steps, string until)
     {
         using var host = new Host("hotkey", files, steps);
+        host.Click("Start");
         return host.WaitForStatus(s => s.Contains(until, StringComparison.Ordinal), until);
     }
 
@@ -116,8 +117,10 @@ public sealed class HotkeyUiTests : IDisposable
     {
         using var host = new Host("settings");
         var settings = Settings(host);
-        Assert.Equal("Ctrl+Alt+Space", Host.Find(settings, cf => cf.ByAutomationId("HotkeyBox"), "shortcut box").AsTextBox().Text);
-        Host.Find(settings, cf => cf.ByAutomationId("HotkeyBox"), "shortcut box").AsTextBox().Text = typed;
+        var box = Host.Find(settings, cf => cf.ByAutomationId("HotkeyBox"), "shortcut box").AsTextBox();
+        Assert.Equal("Ctrl+Alt+Space", box.Text);
+        box.Text = typed;
+        Host.WaitFor(() => box.Text == typed ? typed : null, "shortcut text before saving");
         Save(settings);
         Assert.Equal(message, Validation(settings));
         Assert.Equal("READY", host.StatusText); // not saved

@@ -9,7 +9,12 @@ public enum MediaStreamKind
     Video,
 }
 
-public sealed record MediaStreamInfo(int Index, MediaStreamKind Kind, string Codec, int Width, int Height);
+public sealed record MediaStreamInfo(int Index, MediaStreamKind Kind, string Codec, int Width, int Height)
+{
+    public bool SwapsAxes { get; init; }
+
+    public (int Width, int Height) DisplaySize => SwapsAxes ? (Height, Width) : (Width, Height);
+}
 
 /// <summary>Stream facts from a probe. Container tags and filenames never cross this boundary.</summary>
 public sealed class MediaInfo
@@ -26,6 +31,23 @@ public sealed class MediaInfo
     public bool HasAudio => Streams.Any(s => s.Kind == MediaStreamKind.Audio);
 
     public bool HasVideo => Streams.Any(s => s.Kind == MediaStreamKind.Video);
+
+    // A quarter turn changes the canvas shape. FFmpeg handles the actual pixel rotation.
+    private static bool SwapsAxes(JsonElement stream)
+    {
+        if (stream.TryGetProperty("side_data_list", out var data))
+        {
+            foreach (var item in data.EnumerateArray())
+            {
+                if (item.TryGetProperty("rotation", out var rotation))
+                {
+                    return rotation.GetInt32() % 180 is 90 or -90;
+                }
+            }
+        }
+
+        return false;
+    }
 
     public static MediaInfo Parse(ReadOnlyMemory<byte> report)
     {
@@ -103,7 +125,7 @@ public sealed class MediaInfo
                     throw new ConversionException(ConversionErrorCode.TooLarge);
                 }
 
-                streams.Add(new(index, MediaStreamKind.Video, codec, width, height));
+                streams.Add(new(index, MediaStreamKind.Video, codec, width, height) { SwapsAxes = SwapsAxes(entry) });
             }
 
             if (streams.Count == 0)

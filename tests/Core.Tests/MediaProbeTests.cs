@@ -12,6 +12,30 @@ public class MediaProbeTests
     private static MediaInfo Parse(string streams) =>
         MediaInfo.Parse(Encoding.UTF8.GetBytes($$"""{"streams":[{{streams}}]}"""));
 
+    [Theory]
+    [InlineData(90, 360, 640)]
+    [InlineData(-90, 360, 640)]
+    [InlineData(270, 360, 640)]
+    [InlineData(180, 640, 360)]
+    [InlineData(0, 640, 360)]
+    public void Display_size_accounts_for_rotation_without_changing_encoded_size(int angle, int width, int height)
+    {
+        var stream = Video[..^1] + ",\"side_data_list\":[{},{\"rotation\":" + angle.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}]}";
+        var frame = Assert.Single(Parse(stream).Streams);
+        Assert.Equal((640, 360), (frame.Width, frame.Height));
+        Assert.Equal((width, height), frame.DisplaySize);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("[{\"rotation\":\"90\"}]")]
+    [InlineData("[{\"rotation\":4294967296}]")]
+    public void Malformed_rotation_is_a_typed_error(string data)
+    {
+        var stream = Video[..^1] + ",\"side_data_list\":" + data + "}";
+        Assert.Equal(ConversionErrorCode.Corrupt, Assert.Throws<ConversionException>(() => Parse(stream)).Code);
+    }
+
     [Fact]
     public void Audio_plus_cover_art_is_audio_only()
     {
