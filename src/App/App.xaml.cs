@@ -20,7 +20,8 @@ public sealed partial class App : Application
         if (e.Args.Contains("--self-test"))
         {
             // Install check: no hooks, no tray, no single-instance lock; just the sandboxed converter.
-            var ok = await SelfTest.RunAsync(_log, Path.Combine(AppContext.BaseDirectory, "WheelConvt.Worker.exe"), CancellationToken.None);
+            var ok = await SelfTest.RunAsync(_log, Path.Combine(AppContext.BaseDirectory, "WheelConvt.Worker.exe"),
+                e.Args.Contains("--require-media"), CancellationToken.None);
             Shutdown(ok ? 0 : 1);
             return;
         }

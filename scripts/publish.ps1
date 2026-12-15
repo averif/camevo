@@ -1,11 +1,13 @@
 # Builds self-contained, no-install folders for Windows (no .NET needed on the target PC, no admin).
 # Usage: ./scripts/publish.ps1                 # win-x64 and win-arm64
 #        ./scripts/publish.ps1 -Rid win-x64
+#        ./scripts/publish.ps1 -MediaPreview   # local x64 only, outside artifacts/publish
 # Output: artifacts/publish/<rid>/  (run WheelConvt.exe; WheelConvt.exe --self-test checks the sandbox)
 param(
     [ValidateSet('win-x64', 'win-arm64')]
     [string[]]$Rid = @('win-x64', 'win-arm64'),
-    [string]$Configuration = 'Release'
+    [string]$Configuration = 'Release',
+    [switch]$MediaPreview
 )
 
 $ErrorActionPreference = 'Stop'
@@ -14,14 +16,52 @@ Set-Location $root
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_NOLOGO = '1'
 
+if ($MediaPreview) {
+    if (-not $PSBoundParameters.ContainsKey('Rid')) { $Rid = @('win-x64') }
+    if ($Rid.Count -ne 1 -or $Rid[0] -ne 'win-x64' -or [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() -ne 'X64') {
+        throw 'The local media preview requires a Windows x64 host and win-x64 target.'
+    }
+}
+
+function Add-PreviewMedia([string]$outputFolder, [string]$licenseFolder) {
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive = [IO.File]::OpenRead((Join-Path $root 'artifacts/ffprobe-lgpl.zip'))
+    try {
+        $hash = (Get-FileHash -InputStream $archive -Algorithm SHA256).Hash
+        if ($hash -ne '8B43D6BC05E0A33522D25BCB85C8AC850A4D488E129160F4DB833C260FE99066') {
+            throw 'Unexpected FFmpeg archive checksum. See docs/RUNBOOK.md.'
+        }
+        $archive.Position = 0
+        $zip = [IO.Compression.ZipArchive]::new($archive, [IO.Compression.ZipArchiveMode]::Read)
+        try {
+            $prefix = 'ffmpeg-n8.1.4-18-g22b33bc196-win64-lgpl-8.1'
+            $media = Join-Path $outputFolder 'media'
+            New-Item -ItemType Directory -Path $media | Out-Null
+            foreach ($name in 'ffprobe.exe', 'ffmpeg.exe') {
+                [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry("$prefix/bin/$name"), (Join-Path $media $name))
+            }
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry("$prefix/LICENSE.txt"), (Join-Path $licenseFolder 'FFmpeg-LGPL-3.0.txt'))
+        } finally { $zip.Dispose() }
+    } finally { $archive.Dispose() }
+    Copy-Item -LiteralPath (Join-Path $root 'docs/FFMPEG_PREVIEW.md') -Destination $licenseFolder
+}
+
 foreach ($r in $Rid) {
-    $out = Join-Path $root "artifacts/publish/$r"
-    if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+    if ($MediaPreview) {
+        # Never put media binaries in the CI upload tree. Keep previous previews untouched.
+        $out = Join-Path $root ("artifacts/phase3-preview/" + (Get-Date -Format 'yyyyMMdd-HHmmss') + "-$r")
+        New-Item -ItemType Directory -Path $out | Out-Null
+    }
+    else {
+        $out = Join-Path $root "artifacts/publish/$r"
+        if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+    }
     Write-Host "==> publish $r" -ForegroundColor Cyan
 
     # App and worker go into the same folder; both self-contained for the same runtime identifier.
     foreach ($proj in 'src/App/App.csproj', 'src/Worker/Worker.csproj') {
-        dotnet publish $proj -c $Configuration -r $r --self-contained true -o $out -p:PublishReadyToRun=false -p:DebugType=none
+        dotnet publish $proj -c $Configuration -r $r --self-contained true -o $out -p:PublishReadyToRun=false -p:DebugType=none "-p:MediaPreview=$($MediaPreview.IsPresent)"
         if ($LASTEXITCODE -ne 0) { Write-Host "FAILED: publish $proj ($r)" -ForegroundColor Red; exit 1 }
     }
 
@@ -31,6 +71,13 @@ foreach ($r in $Rid) {
     Copy-Item (Join-Path $root 'docs/THIRD_PARTY_LICENSES.md') $licenses
     $magick = Get-ChildItem (Join-Path $env:USERPROFILE '.nuget/packages/magick.net-q16-anycpu') -Directory | Sort-Object Name | Select-Object -Last 1
     Copy-Item (Join-Path $magick.FullName 'Notice.txt') (Join-Path $licenses 'Magick.NET-Notice.txt')
+
+    if ($MediaPreview) {
+        Add-PreviewMedia $out $licenses
+    }
+    elseif (Get-ChildItem -LiteralPath $out -File -Recurse | Where-Object { $_.Name -in 'ffmpeg.exe', 'ffprobe.exe' }) {
+        throw 'Media tools found in a standard package.'
+    }
 
     # Verify the folder: required files present, nothing test-only shipped.
     $required = 'WheelConvt.exe', 'WheelConvt.Worker.exe', 'WheelConvt.Engines.Images.dll', 'Magick.NET-Q16-AnyCPU.dll', 'PdfSharp.dll'
@@ -51,8 +98,10 @@ foreach ($r in $Rid) {
     # Exercise the published executable and its own worker on matching hardware.
     if ($architecture -eq [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()) {
         $app = Join-Path $out 'WheelConvt.exe'
-        $test = Start-Process -FilePath $app -ArgumentList '--self-test' -WindowStyle Hidden -Wait -PassThru
+        $testArgs = if ($MediaPreview) { '--self-test --require-media' } else { '--self-test' }
+        $test = Start-Process -FilePath $app -ArgumentList $testArgs -WindowStyle Hidden -Wait -PassThru
         if ($test.ExitCode -ne 0) { throw "FAILED: $r self-test (exit $($test.ExitCode))" }
+        if ($MediaPreview) { Write-Host "PASS: verified local FFmpeg, WAV to FLAC, GIF to MP4" -ForegroundColor Green }
         Write-Host "PASS: $r self-test (JPEG, PDF, Resize)" -ForegroundColor Green
     }
     else {

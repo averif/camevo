@@ -17,6 +17,10 @@
     <NoWarn>$(NoWarn);WFAC010;WFO0003</NoWarn>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(MediaPreview)' == 'true' and '$(RuntimeIdentifier)' == 'win-x64'">
+    <DefineConstants>$(DefineConstants);MEDIA_PREVIEW</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />

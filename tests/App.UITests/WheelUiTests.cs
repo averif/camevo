@@ -426,6 +426,16 @@ public class SelfTestTests
     public async Task Self_test_converts_and_resizes_through_the_real_sandbox()
     {
         var log = new WheelConvt.App.Logging.AppLog(Path.Combine(Path.GetTempPath(), "wcvt-selftest-logs", Guid.NewGuid().ToString("N")));
-        Assert.True(await WheelConvt.App.SelfTest.RunAsync(log, Path.Combine(AppContext.BaseDirectory, "WheelConvt.Worker.exe"), CancellationToken.None));
+        var worker = Path.Combine(AppContext.BaseDirectory, "WheelConvt.Worker.exe");
+        Assert.True(await WheelConvt.App.SelfTest.RunAsync(log, worker, requireMedia: false, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Standard_build_cannot_pass_a_required_packaged_media_check()
+    {
+        var log = new WheelConvt.App.Logging.AppLog(Path.Combine(Path.GetTempPath(), "wcvt-selftest-logs", Guid.NewGuid().ToString("N")));
+        var worker = Path.Combine(AppContext.BaseDirectory, "WheelConvt.Worker.exe");
+        Assert.Null(WheelConvt.App.AppHost.PackagedMediaDirectory);
+        Assert.False(await WheelConvt.App.SelfTest.RunAsync(log, worker, requireMedia: true, CancellationToken.None));
     }
 }

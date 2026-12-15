@@ -70,10 +70,18 @@ internal sealed class AppHost : IDisposable
         _log.Info($"starting; settings {result}; {Environment.OSVersion.VersionString}; {(Environment.Is64BitProcess ? "64" : "32")}-bit");
     }
 
+    // Preview packages never fall back to a developer override or a PATH lookup.
+    internal static string? PackagedMediaDirectory =>
+#if MEDIA_PREVIEW
+        Path.Combine(AppContext.BaseDirectory, "media");
+#else
+        null;
+#endif
+
     public void Start()
     {
         _pool = new SandboxedWorkerPool(new WorkerPoolOptions { WorkerPath = Path.Combine(AppContext.BaseDirectory, "WheelConvt.Worker.exe") });
-        var directory = Environment.GetEnvironmentVariable("WHEELCONVT_AUDIO_DIR");
+        var directory = PackagedMediaDirectory ?? Environment.GetEnvironmentVariable("WHEELCONVT_AUDIO_DIR");
         var parallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
         var outputs = new SafeOutputFileFactory();
         MediaBatchPipeline? mediaPipeline = null;

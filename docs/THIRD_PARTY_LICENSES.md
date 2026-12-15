@@ -62,9 +62,11 @@ versions), and keep `Magick.Native-*.dll` a separate, replaceable file.
 | `PdfPig` | Apache-2.0 | Engines.Images.Tests (independent PDF reader) |
 | `FlaUI.UIA3`, `FlaUI.Core` | MIT | App.UITests |
 | `Interop.UIAutomationClient` | MIT (dependency of FlaUI.UIA3) | App.UITests |
-| [FFmpeg-Builds ffprobe and ffmpeg n8.1.4-18-g22b33bc196, win64 LGPL](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-12-12-49/ffmpeg-n8.1.4-18-g22b33bc196-win64-lgpl-8.1.zip) | LGPL-3.0-or-later as reported by `ffprobe -L` and `ffmpeg -L` | Phase 3 local probing, audio and video engines and tests only |
+| [FFmpeg-Builds ffprobe and ffmpeg n8.1.4-18-g22b33bc196, win64 LGPL](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-12-12-49/ffmpeg-n8.1.4-18-g22b33bc196-win64-lgpl-8.1.zip) | LGPL-3.0-or-later as reported by `ffprobe -L` and `ffmpeg -L` | Local development, tests and the private Windows x64 preview only |
 
 The local media build enables version 3 and disables libx264 and libx265. The video
 engine uses the existing build’s libopenh264, libvpx-vp9 and GIF encoders. See the
-[runbook](RUNBOOK.md) for the pinned archive and binary checks. Bundling FFmpeg or
-its external libraries requires a separate review of that build and its notices.
+[runbook](RUNBOOK.md) for the pinned archive and binary checks. The private preview includes the two executables, the upstream LGPL text and
+[preview notice](FFMPEG_PREVIEW.md). No media tools are included in the standard
+packages. Public distribution still requires review of the exact build, external
+libraries, notices and corresponding source.

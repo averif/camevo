@@ -6,7 +6,16 @@ Last updated 2026-12-15. Read after CLAUDE.md and SPEC.md.
 
 **Phase 3 in progress (2026-12-15, SPEC §§2.1–2.2, 3, 5.2, 6–7).** The owner
 approved integrating the local video engine into the opt-in conversion wheel. See the [runbook](RUNBOOK.md) for setup
-and manual checks. No media binaries ship. Default launches remain image-only.
+and manual checks. Default launches remain image-only.
+
+### Private Windows x64 media preview (SPEC §§5.4, 6–7)
+
+Use `scripts/publish.ps1 -MediaPreview` with the verified local archive. The
+preview resolves its own media folder, ignores the developer override and
+requires both pinned hashes. Its packaged self-test verifies FLAC and H.264
+outputs. The normal x64 and ARM64 packages and CI uploads exclude both tools.
+See [the runbook](RUNBOOK.md) for usage and [the notice](FFMPEG_PREVIEW.md)
+for public release blockers. No distribution has been approved.
 
 ### Media validation (SPEC §§5.2, 5.4, 6–7)
 

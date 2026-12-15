@@ -22,11 +22,39 @@ The result goes to the local log. See [manual checks](PHASE2_MANUAL_CHECKS.md) f
 UI tests (FlaUI) need an interactive desktop; they open small test windows for a minute but never
 send real keystrokes to other apps.
 
+## Phase 3 private preview (Windows x64 only)
+
+Use the pinned ZIP from the next section. The preview does not need a separate
+tools directory, a PATH entry or WHEELCONVT_AUDIO_DIR. From the repo root in CMD run
+
+```cmd
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/publish.ps1 -MediaPreview
+```
+
+Use the folder printed on the final OK line under `artifacts/phase3-preview`.
+Quit any running tray copy and launch WheelConvt.exe from there. Keep the whole
+folder together. Each build uses a new folder outside the standard CI upload.
+Only use a build that passed the self-test. Do not distribute the preview.
+
+The preview checks the pinned archive, extracts only the two tools and the LGPL
+text, and copies [the local notice](FFMPEG_PREVIEW.md). On startup the app uses
+only its own `media` folder and verifies and locks both binaries. A missing,
+modified or unexpected file disables media without disabling image conversions.
+An installed FFmpeg or environment override cannot replace these binaries.
+
+Run `WheelConvt.exe --self-test --require-media` from the preview folder to
+repeat the checks. This runs the image checks and converts synthetic WAV to
+FLAC and GIF to H.264 MP4, then probes the outputs. Exit code 0 means success.
+The standard build fails a required media check. Test playback, Explorer drag,
+hotkey and Undo using the steps below. No preview is available for ARM64.
+
 ## Phase 3 local media tests (Windows x64 only)
 
 The probe and encoder run in separate AppContainers. Both profiles receive read and
 execute access to the directory below. Keep only the two verified tools there.
-The app and publishing script do not download or bundle FFmpeg.
+The app and publishing script never download FFmpeg. Only the explicit
+private preview uses the local ZIP. For that build the ZIP alone is enough,
+so skip the extraction step if you do not need the development tools.
 
 ```powershell
 $probeUrl = 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-12-12-49/ffmpeg-n8.1.4-18-g22b33bc196-win64-lgpl-8.1.zip'

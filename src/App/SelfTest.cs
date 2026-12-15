@@ -2,6 +2,8 @@ using System.Buffers.Binary;
 using WheelConvt.App.Logging;
 using WheelConvt.Core.Conversion;
 using WheelConvt.Core.Formats;
+using WheelConvt.Core.Output;
+using WheelConvt.Core.Pipeline;
 using WheelConvt.Core.Tools;
 using WheelConvt.Native.Sandbox;
 
@@ -9,7 +11,7 @@ namespace WheelConvt.App;
 
 /// <summary>
 /// <c>WheelConvt.exe --self-test</c>: proves on a fresh install that the sandboxed worker starts and
-/// converts and resizes. Uses a built-in 1×1 PNG in memory only (no user files, no network); writes PASS/FAIL to the
+/// converts and resizes. Media previews also transcode synthetic audio and video in a temporary folder. Writes PASS/FAIL to the
 /// log and returns it as the exit code (0 = pass).
 /// </summary>
 internal static class SelfTest
@@ -24,7 +26,7 @@ internal static class SelfTest
         0x44, 0xAE, 0x42, 0x60, 0x82,
     ];
 
-    public static async Task<bool> RunAsync(AppLog log, string workerPath, CancellationToken cancellationToken)
+    public static async Task<bool> RunAsync(AppLog log, string workerPath, bool requireMedia, CancellationToken cancellationToken)
     {
         try
         {
@@ -33,6 +35,15 @@ internal static class SelfTest
             var pdf = await ConvertAsync(pool, ImageFormat.Pdf, cancellationToken);
             var resized = await CheckResizeAsync(pool, cancellationToken);
             var ok = resized && FormatDetector.Detect(jpg).Format == ImageFormat.Jpeg && pdf.AsSpan().StartsWith("%PDF-"u8);
+            if (AppHost.PackagedMediaDirectory is { } directory)
+            {
+                ok = ok && await CheckMediaAsync(directory, cancellationToken);
+            }
+            else if (requireMedia)
+            {
+                ok = false;
+            }
+
             log.Info($"self-test: {(ok ? "PASS" : "FAIL (unexpected output)")}; {Environment.OSVersion.VersionString}; {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}");
             return ok;
         }
@@ -40,6 +51,65 @@ internal static class SelfTest
         {
             log.Error("self-test: FAIL " + AppLog.Describe(ex));
             return false;
+        }
+    }
+
+    private static async Task<bool> CheckMediaAsync(string directory, CancellationToken ct)
+    {
+        using var tools = LocalAudioTools.Open(directory);
+        var video = tools.CreateVideoConverter(AlwaysAllowGate.Instance);
+        var progress = new Progress<ConversionProgress>();
+        var temp = Directory.CreateTempSubdirectory("WheelConvt-test-");
+        var wave = Path.Combine(temp.FullName, "sample.wav");
+        var gif = Path.Combine(temp.FullName, "frame.gif");
+        var created = new List<string>();
+        try
+        {
+            // One second of unsigned 8-bit mono PCM at 8 kHz.
+            using (var writer = new BinaryWriter(File.Open(wave, FileMode.CreateNew, FileAccess.Write)))
+            {
+                created.Add(wave);
+                writer.Write("RIFF"u8);
+                writer.Write(8036);
+                writer.Write("WAVEfmt "u8);
+                writer.Write(16);
+                writer.Write((short)1);
+                writer.Write((short)1);
+                writer.Write(8000);
+                writer.Write(8000);
+                writer.Write((short)1);
+                writer.Write((short)8);
+                writer.Write("data"u8);
+                writer.Write(8000);
+                writer.Write(new byte[8000]);
+            }
+
+            // A single pixel on a 64×48 GIF canvas.
+            using (var file = File.Open(gif, FileMode.CreateNew, FileAccess.Write))
+            {
+                created.Add(gif);
+                file.Write(Convert.FromHexString("47494638396140003000800000000000ffffff2c00000000010001000002024401003b"));
+            }
+
+            var flac = await tools.Converter.ConvertFileAsync(wave, AudioFormat.Flac, progress, ct);
+            created.Add(flac);
+            var mp4 = await video.ConvertFileAsync(gif, VideoFormat.Mp4, progress, ct);
+            created.Add(mp4);
+            using var audio = SourceFile.OpenRead(flac);
+            using var movie = SourceFile.OpenRead(mp4);
+            var sound = await tools.Converter.Probe.ProbeAsync(audio, ct);
+            var picture = await tools.Converter.Probe.ProbeAsync(movie, ct);
+            return sound.Streams is [{ Kind: MediaStreamKind.Audio, Codec: "flac" }] &&
+                picture.Streams is [{ Kind: MediaStreamKind.Video, Codec: "h264", Width: 64, Height: 48 }];
+        }
+        finally
+        {
+            foreach (var path in created)
+            {
+                File.Delete(path);
+            }
+
+            temp.Delete();
         }
     }
 
