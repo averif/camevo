@@ -24,13 +24,78 @@ public sealed class MediaBatchPipeline(IConverter<AudioPair, AudioRequest> audio
     public Task<BatchSummary> EditAsync(ToolChoice choice, IReadOnlyList<SelectedFile> files, OutputLocation location,
         string? outputFolder, IProgress<BatchProgress> progress, CancellationToken cancellationToken)
     {
-        if (choice.Edit is not { } edit || choice.Item.Video?.Tool != edit.Tool || video is not IVideoEditor)
+        if (choice.Edit is not { } edit || edit.Tool == VideoTool.Merge || choice.Item.Video?.Tool != edit.Tool || video is not IVideoEditor)
         {
             throw new ConversionException(ConversionErrorCode.InvalidToolSettings);
         }
 
         edit.Validate();
         return RunBatchAsync(choice.Item.FileIndexes, choice.Item.Skipped, files, location, outputFolder, progress, cancellationToken, null, edit);
+    }
+
+    public async Task<BatchSummary> MergeAsync(ToolChoice choice, IReadOnlyList<SelectedFile> files, IReadOnlyList<int> order,
+        OutputLocation location, string? outputFolder, IProgress<BatchProgress> progress, CancellationToken cancellationToken)
+    {
+        if (video is not IVideoMerger merger || choice.Edit is not { Tool: VideoTool.Merge, Preset: VideoPreset.Order }
+            || choice.Item.Video?.Tool != VideoTool.Merge || order.Count is < 2 or > VideoTools.MaxMergeClips
+            || order.Distinct().Count() != order.Count || !order.Order().SequenceEqual(choice.Item.FileIndexes.Order())
+            || order.Any(i => i < 0 || i >= files.Count || files[i].Video is null))
+        {
+            throw new ConversionException(ConversionErrorCode.InvalidToolSettings);
+        }
+
+        if (location == OutputLocation.ChosenFolder)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(outputFolder);
+        }
+
+        var sources = new List<FileStream>();
+        var results = choice.Item.Skipped.Select(s => new FileResult(s.Index, FileOutcome.Skipped, MediaSkip: s.Reason)).ToList();
+        try
+        {
+            foreach (var i in order)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                sources.Add(SourceFile.OpenRead(files[i].Path));
+            }
+
+            var first = files[order[0]].Path;
+            var folder = location == OutputLocation.ChosenFolder ? outputFolder! : Path.GetDirectoryName(Path.GetFullPath(first))!;
+            using var output = outputs.Create(folder);
+            await merger.MergeAsync(sources, output, new MergeProgress(progress, order.Count), cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            var length = output.Stream.Length;
+            var created = output.Commit(OutputNamer.Candidates(first, folder, VideoFormat.Mp4, ToolNaming.Suffix(VideoTool.Merge)));
+            results.Add(new FileResult(order[0], FileOutcome.Succeeded, created, OutputLength: length, OutputWrittenUtc: File.GetLastWriteTimeUtc(created)));
+            results.AddRange(order.Skip(1).Select(i => new FileResult(i, FileOutcome.Succeeded)));
+            progress.Report(new BatchProgress(order.Count + 1, order.Count + 1));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            results.AddRange(order.Select(i => new FileResult(i, FileOutcome.Cancelled)));
+        }
+        catch (ConversionException ex)
+        {
+            results.AddRange(order.Select(i => new FileResult(i, FileOutcome.Failed, Error: ex.Code)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            results.AddRange(order.Select(i => new FileResult(i, FileOutcome.Failed, Error: ConversionErrorCode.CannotWriteOutput)));
+        }
+        finally
+        {
+            foreach (var source in sources)
+            {
+                await source.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+
+        return new BatchSummary([.. results.OrderBy(r => r.Index)]);
+    }
+
+    private sealed class MergeProgress(IProgress<BatchProgress> progress, int count) : IProgress<int>
+    {
+        public void Report(int value) => progress.Report(new BatchProgress(value, count + 1));
     }
 
     private Task<BatchSummary> RunBatchAsync(IReadOnlyList<int> indexes, IReadOnlyList<SkippedFile> exclusions,

@@ -146,4 +146,10 @@ Privacy: WheelConvt works completely offline. Images are converted in an isolate
   <data name="SettingsHotkeyUnreadable" xml:space="preserve"><value>Press a shortcut such as Ctrl+Alt+Space in the box.</value></data>
   <data name="NotifyHotkeyTaken" xml:space="preserve"><value>Another app already uses the shortcut {0}. Choose another one in Settings.</value></data>
   <data name="NotifyHotkeyFallback" xml:space="preserve"><value>Another app already uses {0}, so WheelConvt uses {1} instead. You can change it in Settings.</value></data>
+  <data name="MergeTitle" xml:space="preserve"><value>Merge videos into MP4</value></data>
+  <data name="MergeOrder" xml:space="preserve"><value>Clip order</value></data>
+  <data name="MergeHelp" xml:space="preserve"><value>Select a clip and use Ctrl+Up or Ctrl+Down to move it. The first clip sets the output name and shape. Other clips are padded to fit.</value></data>
+  <data name="NotifyMerged" xml:space="preserve"><value>Merged {0} clips into one MP4.</value></data>
+  <data name="NotifyCheckingClips" xml:space="preserve"><value>Checking clip {0} of {1}…</value></data>
+  <data name="NotifyMerging" xml:space="preserve"><value>Merging {0} clips into MP4…</value></data>
 </root>

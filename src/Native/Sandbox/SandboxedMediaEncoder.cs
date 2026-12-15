@@ -4,6 +4,7 @@ using WheelConvt.Core.Conversion;
 using WheelConvt.Core.Formats;
 using WheelConvt.Core.Output;
 using WheelConvt.Core.Pipeline;
+using WheelConvt.Core.Tools;
 using WheelConvt.Native.Files;
 
 namespace WheelConvt.Native.Sandbox;
@@ -35,8 +36,13 @@ internal sealed class SandboxedMediaEncoder
 
     public SandboxedMediaProbe Probe => _probe;
 
-    public async Task<ConversionOutcome> EncodeAsync(FileStream source, ISafeOutputFile destination, MediaHeader? expected,
-        Func<MediaHeader, MediaInfo, string[]> makeProfile, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
+    public Task<ConversionOutcome> EncodeAsync(FileStream source, ISafeOutputFile destination, MediaHeader? expected,
+        Func<MediaHeader, MediaInfo, string[]> makeProfile, IProgress<ConversionProgress> progress, CancellationToken cancellationToken) =>
+        EncodeManyAsync([source], destination, expected, inputs => makeProfile(inputs[0].Header, inputs[0].Info), progress, null, cancellationToken);
+
+    public async Task<ConversionOutcome> EncodeManyAsync(IReadOnlyList<FileStream> sources, ISafeOutputFile destination, MediaHeader? expected,
+        Func<IReadOnlyList<(MediaHeader Header, MediaInfo Info)>, string[]> makeProfile, IProgress<ConversionProgress> progress,
+        IProgress<int>? inspected, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (destination is not SafeOutputFile || destination.Stream is not FileStream output || output.Length != 0)
@@ -44,18 +50,30 @@ internal sealed class SandboxedMediaEncoder
             throw new ConversionException(ConversionErrorCode.CannotWriteOutput);
         }
 
-        if (source.CanWrite || !source.CanSeek || !source.CanRead)
+        if (sources.Count is 0 or > VideoTools.MaxMergeClips)
         {
-            throw new ConversionException(ConversionErrorCode.SourceUnreadable);
+            throw new ConversionException(ConversionErrorCode.InvalidToolSettings);
         }
 
         progress.Report(new ConversionProgress(ConversionStage.Reading, 0));
         var header = new byte[FormatDetector.HeaderLength];
-        var count = await RandomAccess.ReadAsync(source.SafeFileHandle, header, 0, cancellationToken).ConfigureAwait(false);
-        var from = FormatDetector.Detect(header.AsSpan(0, count)).Media
-            ?? throw new ConversionException(ConversionErrorCode.UnsupportedFormat);
-        var info = await _probe.ProbeAsync(source, cancellationToken).ConfigureAwait(false);
-        var profile = makeProfile(from, info);
+        var inputs = new List<(MediaHeader, MediaInfo)>();
+        foreach (var source in sources)
+        {
+            if (source.CanWrite || !source.CanSeek || !source.CanRead)
+            {
+                throw new ConversionException(ConversionErrorCode.SourceUnreadable);
+            }
+
+            var bytes = await RandomAccess.ReadAsync(source.SafeFileHandle, header, 0, cancellationToken).ConfigureAwait(false);
+            var from = FormatDetector.Detect(header.AsSpan(0, bytes)).Media
+                ?? throw new ConversionException(ConversionErrorCode.UnsupportedFormat);
+            var info = await _probe.ProbeAsync(source, cancellationToken).ConfigureAwait(false);
+            inputs.Add((from, info));
+            inspected?.Report(inputs.Count);
+        }
+
+        var profile = makeProfile(inputs);
         if (!await _gate.TryConsumeAsync(cancellationToken).ConfigureAwait(false))
         {
             throw new ConversionException(ConversionErrorCode.AllowanceExhausted);
@@ -64,8 +82,8 @@ internal sealed class SandboxedMediaEncoder
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            using var worker = SandboxedProcess.StartMedia(_container, _encoder, Arguments(profile),
-                Limits, source, output.SafeFileHandle);
+            using var worker = SandboxedProcess.StartMedia(_container, _encoder, Arguments(profile, sources.Count),
+                Limits, sources[0], output.SafeFileHandle, sources.Skip(1).ToArray());
             progress.Report(new ConversionProgress(ConversionStage.Encoding, 0.1));
             try
             {
@@ -76,7 +94,7 @@ internal sealed class SandboxedMediaEncoder
                 throw new ConversionException(ConversionErrorCode.FrameUnavailable);
             }
 
-            count = await RandomAccess.ReadAsync(output.SafeFileHandle, header, 0, cancellationToken).ConfigureAwait(false);
+            var count = await RandomAccess.ReadAsync(output.SafeFileHandle, header, 0, cancellationToken).ConfigureAwait(false);
             var actual = FormatDetector.Detect(header.AsSpan(0, count));
             // Frame extraction is the only image output of the media worker.
             if (expected is null ? actual.Format != ImageFormat.Png :
@@ -98,16 +116,29 @@ internal sealed class SandboxedMediaEncoder
         return ConversionOutcome.Plain;
     }
 
-    private static string[] Arguments(string[] profile) =>
-        [
-            "-nostdin", "-v", "quiet", "-xerror", "-abort_on", "empty_output",
-            "-protocol_whitelist", "fd", "-format_whitelist", SandboxedMediaProbe.Demuxers,
-            "-max_streams", MediaInfo.MaxStreams.ToString(CultureInfo.InvariantCulture), "-i", "fd:",
+    private static string[] Arguments(string[] profile, int count)
+    {
+        var args = new List<string> { "-nostdin", "-v", "quiet", "-xerror", "-abort_on", "empty_output" };
+        for (var i = 0; i < count; i++)
+        {
+            args.AddRange(["-protocol_whitelist", "fd", "-format_whitelist", SandboxedMediaProbe.Demuxers,
+                "-max_streams", MediaInfo.MaxStreams.ToString(CultureInfo.InvariantCulture)]);
+            if (count > 1)
+            {
+                args.AddRange(["-threads", "1", "-fd", (i == 0 ? 0 : i + 2).ToString(CultureInfo.InvariantCulture)]);
+            }
+
+            args.AddRange(["-i", "fd:"]);
+        }
+
+        return [
+            .. args,
             "-sn", "-dn",
             "-map_metadata", "-1", "-map_metadata:s", "-1", "-map_chapters", "-1",
             // Leave headroom so a successful FFmpeg size cutoff still fails the parent limit.
             "-fs", (MaxOutputBytes + 1024 * 1024).ToString(CultureInfo.InvariantCulture), .. profile, "fd:",
         ];
+    }
 
     private static async Task WaitForEncodeAsync(SandboxedProcess worker, FileStream output, CancellationToken cancellationToken)
     {

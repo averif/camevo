@@ -43,10 +43,14 @@ internal sealed partial class NotificationWindow : Window
         OverlayWindow.MakeNonActivating(new WindowInteropHelper(this).Handle);
     }
 
-    public void ShowProgress(int completed, int total)
+    public void ShowProgress(int completed, int total, bool merging = false)
     {
         _autoClose.Stop();
-        Headline.Text = Strings.Format(Strings.NotifyConverting, Math.Min(completed + 1, total), total);
+        Headline.Text = merging
+            ? completed < total - 1
+                ? Strings.Format(Strings.NotifyCheckingClips, completed + 1, total - 1)
+                : Strings.Format(Strings.NotifyMerging, total - 1)
+            : Strings.Format(Strings.NotifyConverting, Math.Min(completed + 1, total), total);
         Details.Text = string.Empty;
         Progress.Visibility = Visibility.Visible;
         Progress.Value = total == 0 ? 0 : (double)completed / total;
@@ -76,6 +80,9 @@ internal sealed partial class NotificationWindow : Window
             true when summary.Succeeded == 1 => Strings.Format(Strings.NotifyToolDoneOne, ToolLabels.For(tool)),
             _ => Strings.Format(Strings.NotifyToolDoneMany, ToolLabels.For(tool), summary.Succeeded),
         });
+
+    public void ShowMergeSummary(BatchSummary summary) =>
+        ShowSummary(summary, summary.Created.Any() ? Strings.Format(Strings.NotifyMerged, summary.Succeeded) : Strings.NotifyNothingChanged);
 
     public void ShowVideoToolSummary(BatchSummary summary, string label) =>
         ShowSummary(summary, summary.Succeeded switch

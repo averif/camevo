@@ -10,13 +10,36 @@ public class VideoToolTests
     private static readonly SelectedFile Silent = new("clip", false, DetectionResult.UnsupportedFormat("MP4"), Video: MediaHeader.Mp4);
     private static readonly SelectedFile Movie = Silent with { Audio = new AudioSource(MediaHeader.Mp4, true, 1) };
 
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    [InlineData(VideoTools.MaxMergeClips, true)]
+    [InlineData(VideoTools.MaxMergeClips + 1, false)]
+    public void Merge_requires_a_bounded_selection_of_videos(int count, bool available)
+    {
+        var files = Enumerable.Repeat(Silent, count).Append(new SelectedFile("folder", true, DetectionResult.Unrecognized)).ToList();
+        var model = ToolWheelModel.Build(files, ToolCatalog.Build([]));
+        var index = model.Items.ToList().FindIndex(item => item.Video?.Tool == VideoTool.Merge);
+        Assert.Equal(available, index >= 0);
+        if (available)
+        {
+            var session = new ToolWheelSession();
+            session.SetModel(model);
+            session.HoverTool(index);
+            var choice = session.Apply()!;
+            Assert.Equal(new VideoEdit(VideoTool.Merge, VideoPreset.Order), choice.Edit);
+            Assert.Equal(count, choice.Item.FileIndexes.Count);
+            Assert.Equal(SkipReason.Folder, Assert.Single(choice.Item.Skipped).Reason);
+        }
+    }
+
     [Fact]
     public void Mute_requires_audio_and_excludes_silent_clips()
     {
         var catalog = ToolCatalog.Build([]);
         Assert.Equal(5, ToolWheelModel.Build([Silent], catalog).Items.Count);
         var model = ToolWheelModel.Build([Silent, Movie], catalog);
-        Assert.Equal(6, model.Items.Count);
+        Assert.Equal(7, model.Items.Count);
         var mute = Assert.Single(model.Items, i => i.Video?.Tool == VideoTool.RemoveAudio);
         Assert.Equal([1], mute.FileIndexes);
         Assert.Equal(new SkippedFile(0, SkipReason.NoAudioTrack), Assert.Single(mute.Skipped));
@@ -27,7 +50,7 @@ public class VideoToolTests
     [Fact]
     public void All_video_presets_validate_with_exactly_one_tool_and_have_a_label()
     {
-        var model = ToolWheelModel.Build([Movie], ToolCatalog.Build([]));
+        var model = ToolWheelModel.Build([Movie, Silent], ToolCatalog.Build([]));
         Assert.Equal(Enum.GetValues<VideoPreset>().Length, model.Items.Sum(i => i.ChoiceCount));
         foreach (var item in model.Items)
         {

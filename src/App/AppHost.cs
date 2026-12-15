@@ -253,7 +253,7 @@ internal sealed class AppHost : IDisposable
 
     private void OnToolChosen(ToolChoice choice, IReadOnlyList<SelectedFile> files)
     {
-        if (choice.Custom)
+        if (choice.Custom || choice.Edit?.Tool == VideoTool.Merge)
         {
             // The dialog opens once the wheel has closed: never inside the OLE drop call (a modal window
             // there would hold Explorer's drag) and never while the drag is still going (Enter mid-drag).
@@ -283,6 +283,17 @@ internal sealed class AppHost : IDisposable
     {
         try
         {
+            if (choice.Edit?.Tool == VideoTool.Merge)
+            {
+                var dialog = CombineDialog.ForVideos(choice.Item.FileIndexes, files);
+                if (dialog.ShowDialog() == true)
+                {
+                    await _conversions!.StartTool(choice, files, order: dialog.Order);
+                }
+
+                return;
+            }
+
             await custom.RunAsync(choice, files, max);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

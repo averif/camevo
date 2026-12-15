@@ -75,6 +75,14 @@ internal sealed class ConversionService
         if (choice.Edit is not null)
         {
             var media = _media ?? throw new InvalidOperationException("Media tools unavailable.");
+            if (choice.Edit.Tool == VideoTool.Merge)
+            {
+                ArgumentNullException.ThrowIfNull(order);
+                return RunAsync(choice.Item.Id, order.Count + 1,
+                    (s, progress, ct) => Task.Run(() => media.MergeAsync(choice, files, order, s.OutputLocation, s.OutputFolder, progress, ct)),
+                    (window, summary) => window.ShowMergeSummary(summary), merging: true);
+            }
+
             return RunAsync(choice.Item.Id, files.Count,
                 (s, progress, ct) => Task.Run(() => media.EditAsync(choice, files, s.OutputLocation, s.OutputFolder, progress, ct)),
                 (window, summary) => window.ShowVideoToolSummary(summary, choice.Item.Label));
@@ -130,15 +138,21 @@ internal sealed class ConversionService
 
     /// <summary>The run shared by conversions and tools: progress, summary, log (counts and codes only),
     /// Undo offer. <paramref name="what"/> names the target or tool for the log (never a file name).</summary>
-    private async Task RunAsync(string what, int fileCount, Func<AppSettings, IProgress<BatchProgress>, CancellationToken, Task<BatchSummary>> run, Action<NotificationWindow, BatchSummary> show)
+    private async Task RunAsync(string what, int fileCount, Func<AppSettings, IProgress<BatchProgress>, CancellationToken, Task<BatchSummary>> run, Action<NotificationWindow, BatchSummary> show, bool merging = false)
     {
         var settings = _settings();
         using var cts = new CancellationTokenSource();
         _current = cts;
         LastSummary = null; // Undo always means the most recent batch, never an older one
         var window = _window.Value;
-        window.ShowProgress(0, fileCount);
-        var progress = new Progress<BatchProgress>(p => window.ShowProgress(p.Completed, p.Total));
+        window.ShowProgress(0, fileCount, merging);
+        var progress = new Progress<BatchProgress>(p =>
+        {
+            if (ReferenceEquals(_current, cts))
+            {
+                window.ShowProgress(p.Completed, p.Total, merging);
+            }
+        });
         try
         {
             var summary = await run(settings, progress, cts.Token);

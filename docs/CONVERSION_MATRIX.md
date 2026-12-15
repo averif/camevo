@@ -75,6 +75,8 @@ Outputs: JPG, PNG, WEBP, HEIC, TIFF, AVIF, PDF.
 
 ### Video tools
 
+Merge accepts 2–16 clips and writes one MP4 in the chosen order.
+
 | Tool | Output | Presets (default first) |
 |---|---|---|
 | Compress | MP4 | Smaller, Smallest |
@@ -83,3 +85,4 @@ Outputs: JPG, PNG, WEBP, HEIC, TIFF, AVIF, PDF.
 | Resize | MP4 | 50%, 25%, 75% |
 | Mute | MP4 | Remove audio |
 | Frame | PNG | First frame, At 1 s, At 5 s |
+| Merge | MP4 | Order clips… |

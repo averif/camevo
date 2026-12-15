@@ -11,6 +11,7 @@ public enum VideoTool
     Resize,
     RemoveAudio,
     ExtractFrame,
+    Merge,
 }
 
 public enum VideoPreset
@@ -21,6 +22,7 @@ public enum VideoPreset
     Half, Quarter, ThreeQuarters,
     Mute,
     Start, Second1, Second5,
+    Order,
 }
 
 public sealed record VideoEdit(VideoTool Tool, VideoPreset Preset)
@@ -44,6 +46,9 @@ public sealed record VideoToolDeclaration(VideoTool Tool, IReadOnlyList<VideoPre
 
 public static class VideoTools
 {
+    // Each input opens a separate decoder in the same memory-limited job.
+    public const int MaxMergeClips = 16;
+
     public static IReadOnlyList<VideoToolDeclaration> All { get; } =
     [
         new(VideoTool.Compress, [VideoPreset.Smaller, VideoPreset.Smallest]),
@@ -52,7 +57,14 @@ public static class VideoTools
         new(VideoTool.Resize, [VideoPreset.Half, VideoPreset.Quarter, VideoPreset.ThreeQuarters]),
         new(VideoTool.RemoveAudio, [VideoPreset.Mute]),
         new(VideoTool.ExtractFrame, [VideoPreset.Start, VideoPreset.Second1, VideoPreset.Second5]),
+        new(VideoTool.Merge, [VideoPreset.Order]),
     ];
+}
+
+public interface IVideoMerger
+{
+    Task MergeAsync(IReadOnlyList<FileStream> sources, ISafeOutputFile destination, IProgress<int> inspected,
+        CancellationToken cancellationToken);
 }
 
 public interface IVideoEditor

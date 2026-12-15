@@ -122,4 +122,7 @@
   <data name="Suffix_ExtractFrame" xml:space="preserve"><value>frame</value></data>
   <data name="Suffix_Resize" xml:space="preserve"><value>resized</value></data>
   <data name="Wheel_NoVideoTools" xml:space="preserve"><value>No audio tools yet.</value></data>
+  <data name="Tool_Merge" xml:space="preserve"><value>Merge</value></data>
+  <data name="Video_Order" xml:space="preserve"><value>Order clips…</value></data>
+  <data name="Suffix_Merge" xml:space="preserve"><value>merged</value></data>
 </root>

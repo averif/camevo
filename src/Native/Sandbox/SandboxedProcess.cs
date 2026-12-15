@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
+using WheelConvt.Core.Tools;
 using static WheelConvt.Native.Sandbox.SandboxMethods;
 
 namespace WheelConvt.Native.Sandbox;
@@ -29,7 +30,7 @@ public enum SandboxExit
 /// <summary>
 /// A child process in an AppContainer with no capabilities, inside a job object that caps memory and
 /// CPU time, allows no child processes, blocks UI access and kills the child when this object (or our
-/// whole process) goes away. Only standard input and output (pipes or restricted media handles) are
+/// whole process) goes away. Only standard input/output and explicitly listed read-only media inputs are
 /// inherited. Created suspended and resumed only after it is inside the job.
 /// </summary>
 public sealed unsafe class SandboxedProcess : IDisposable
@@ -66,18 +67,26 @@ public sealed unsafe class SandboxedProcess : IDisposable
     public static SandboxedProcess Start(AppContainerProfile container, string exePath, IReadOnlyList<string> arguments, SandboxLimits limits) =>
         Start(container, exePath, arguments, limits, failJobAssignmentForTest: false, onCreatedForTest: null);
 
+    private static SafeFileHandle OpenInput(FileStream source)
+    {
+        const uint genericRead = 0x80000000;
+        var input = ReOpenFile(source.SafeFileHandle, genericRead, (uint)FileShare.Read, 0);
+        if (input.IsInvalid || !SetHandleInformation(input, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT))
+        {
+            var error = Marshal.GetLastPInvokeError();
+            input.Dispose();
+            throw new Win32Exception(error);
+        }
+
+        return input;
+    }
+
     internal static SandboxedProcess StartMedia(AppContainerProfile container, string exePath, IReadOnlyList<string> arguments,
-        SandboxLimits limits, FileStream source, SafeFileHandle? destination = null)
+        SandboxLimits limits, FileStream source, SafeFileHandle? destination = null, IReadOnlyList<FileStream>? additional = null)
     {
         // The CRT needs synchronous descriptors. Reopen the locked file object with its own
         // cursor, so seeking in the child never changes the caller's position.
-        const uint genericRead = 0x80000000;
-        using var input = ReOpenFile(source.SafeFileHandle, genericRead, (uint)FileShare.Read, 0);
-        if (input.IsInvalid || !SetHandleInformation(input, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT))
-        {
-            throw new Win32Exception(Marshal.GetLastPInvokeError());
-        }
-
+        using var input = OpenInput(source);
         if (destination is null)
         {
             return Start(container, exePath, arguments, limits, false, null, input);
@@ -94,15 +103,34 @@ public sealed unsafe class SandboxedProcess : IDisposable
 
         using (output)
         {
-            return Start(container, exePath, arguments, limits, false, null, input, output);
+            var extra = new List<SafeFileHandle>();
+            try
+            {
+                if (additional is not null)
+                {
+                    ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(additional.Count, VideoTools.MaxMergeClips);
+                    foreach (var file in additional)
+                    {
+                        extra.Add(OpenInput(file));
+                    }
+                }
+
+                return Start(container, exePath, arguments, limits, false, null, input, output, extra);
+            }
+            finally
+            {
+                extra.ForEach(h => h.Dispose());
+            }
         }
     }
 
     /// <summary>Test seam: optionally force the job assignment to fail and report the child's PID.</summary>
     internal static SandboxedProcess Start(AppContainerProfile container, string exePath, IReadOnlyList<string> arguments, SandboxLimits limits,
-        bool failJobAssignmentForTest, Action<uint>? onCreatedForTest, SafeFileHandle? mediaInput = null, SafeFileHandle? mediaOutput = null)
+        bool failJobAssignmentForTest, Action<uint>? onCreatedForTest, SafeFileHandle? mediaInput = null, SafeFileHandle? mediaOutput = null,
+        IReadOnlyList<SafeFileHandle>? extra = null)
     {
         ArgumentNullException.ThrowIfNull(container);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(extra?.Count ?? 0, VideoTools.MaxMergeClips);
         ArgumentException.ThrowIfNullOrEmpty(exePath);
         ArgumentNullException.ThrowIfNull(limits);
 
@@ -135,11 +163,17 @@ public sealed unsafe class SandboxedProcess : IDisposable
             try
             {
                 var caps = new SECURITY_CAPABILITIES { AppContainerSid = sidPtr, Capabilities = 0, CapabilityCount = 0 };
-                var handles = stackalloc nint[2];
+                var handleCount = 2 + (extra?.Count ?? 0);
+                var handles = stackalloc nint[handleCount];
                 handles[0] = (mediaInput ?? childStdin).DangerousGetHandle();
                 handles[1] = (mediaOutput ?? childStdout).DangerousGetHandle();
+                for (var i = 2; i < handleCount; i++)
+                {
+                    handles[i] = extra![i - 2].DangerousGetHandle();
+                }
+
                 if (!UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES, &caps, sizeof(SECURITY_CAPABILITIES), 0, 0)
-                    || !UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles, 2 * sizeof(nint), 0, 0))
+                    || !UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles, handleCount * sizeof(nint), 0, 0))
                 {
                     throw new Win32Exception(Marshal.GetLastPInvokeError());
                 }
@@ -156,6 +190,26 @@ public sealed unsafe class SandboxedProcess : IDisposable
                     },
                     lpAttributeList = attributes,
                 };
+
+                // Windows CRT descriptor inheritance: count, open flags, unaligned native handles.
+                // Leave descriptor 2 (stderr) closed. Additional read-only inputs start at fd 3.
+                var count = handleCount + 1;
+                var tableSize = sizeof(int) + count * (1 + sizeof(nint));
+                byte* descriptors = stackalloc byte[tableSize];
+                if (handleCount > 2)
+                {
+                    var table = new Span<byte>(descriptors, tableSize);
+                    MemoryMarshal.Write(table, in count);
+                    for (var fd = 0; fd < count; fd++)
+                    {
+                        var handle = fd == 2 ? (nint)(-1) : handles[fd < 2 ? fd : fd - 1];
+                        table[sizeof(int) + fd] = fd == 2 ? (byte)0 : (byte)1;
+                        MemoryMarshal.Write(table[(sizeof(int) + count + fd * sizeof(nint))..], in handle);
+                    }
+
+                    si.StartupInfo.cbReserved2 = checked((ushort)tableSize);
+                    si.StartupInfo.lpReserved2 = (nint)descriptors;
+                }
 
                 var commandLine = BuildCommandLine(exePath, arguments);
                 var environment = BuildEnvironment(container);

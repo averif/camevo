@@ -103,7 +103,8 @@ public static class MatrixDocument
             sb.Append($"| {MediaName(group.Key, true)} | {string.Join(", ", targets)} |\n");
         }
 
-        sb.Append("\n### Video tools\n\n| Tool | Output | Presets (default first) |\n|---|---|---|\n");
+        sb.Append($"\n### Video tools\n\nMerge accepts 2–{VideoTools.MaxMergeClips} clips and writes one MP4 in the chosen order.\n\n");
+        sb.Append("| Tool | Output | Presets (default first) |\n|---|---|---|\n");
         foreach (var tool in VideoTools.All)
         {
             var presets = Enumerable.Range(0, tool.Presets.Count).Select(tool.PresetLabel);

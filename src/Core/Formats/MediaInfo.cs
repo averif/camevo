@@ -21,6 +21,8 @@ public sealed class MediaInfo
 
     public IReadOnlyList<MediaStreamInfo> Streams { get; }
 
+    public double? DurationSeconds { get; private init; }
+
     public bool HasAudio => Streams.Any(s => s.Kind == MediaStreamKind.Audio);
 
     public bool HasVideo => Streams.Any(s => s.Kind == MediaStreamKind.Video);
@@ -109,7 +111,15 @@ public sealed class MediaInfo
                 throw new ConversionException(ConversionErrorCode.UnsupportedFormat);
             }
 
-            return new MediaInfo(streams);
+            double? duration = null;
+            if (document.RootElement.TryGetProperty("format", out var format) && format.TryGetProperty("duration", out var value)
+                && double.TryParse(value.GetString(), System.Globalization.CultureInfo.InvariantCulture, out var seconds)
+                && double.IsFinite(seconds) && seconds > 0)
+            {
+                duration = seconds;
+            }
+
+            return new MediaInfo(streams) { DurationSeconds = duration };
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
         {

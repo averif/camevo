@@ -220,6 +220,7 @@ public class ToolsWheelPointerUiTests
     // one PNG 5 tools + 19 presets + 3 Custom (Compress, Resize, Crop); two files add Combine (3 + Custom)
     // but Crop loses Custom (one file only); an SVG has Resize, Crop, Rotate/Flip: 3 + 16 + 2.
     [Theory]
+    [InlineData("movies", "center", 23)]
     [InlineData("movie", "center", 21)]
     [InlineData("png", "center", 27)]
     [InlineData("jpg,png", "center", 31)]

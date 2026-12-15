@@ -158,6 +158,24 @@ public sealed class CustomToolUiTests : IDisposable
         Assert.Contains("\"CompressionLevel\":1,\"TargetBytes\":null", Result(host), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Video_order_dialog_reorders_or_cancels_without_pdf_controls(bool confirm)
+    {
+        using var host = new Host("custom", "merge", "clip 10.mp4,clip 2.mov,clip 1.mp4");
+        host.Click("Start");
+        var dialog = Dialog(host, "MergeDialog");
+        Assert.Null(dialog.FindFirstDescendant(cf => cf.ByAutomationId("CombinePageSize")));
+        var list = El(dialog, "CombineOrder");
+        var items = list.FindAllChildren(cf => cf.ByControlType(ControlType.ListItem));
+        Assert.Equal(["1. clip 1.mp4", "2. clip 2.mov", "3. clip 10.mp4"], items.Select(i => i.Name));
+        items[2].AsListBoxItem().Select();
+        El(dialog, "CombineMoveUp").AsButton().Invoke();
+        Ok(dialog, confirm ? "CustomOk" : "CustomCancel");
+        Assert.Equal(confirm ? "CUSTOM Merge order=2,0,1" : "CUSTOM-CANCELLED", Result(host));
+    }
+
     // ---- Combine ----
 
     [Fact]

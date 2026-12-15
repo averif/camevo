@@ -196,6 +196,18 @@ public static class Strings
 
     public static string CombinePageSize => Get("CombinePageSize");
 
+    public static string MergeTitle => Get("MergeTitle");
+
+    public static string MergeOrder => Get("MergeOrder");
+
+    public static string MergeHelp => Get("MergeHelp");
+
+    public static string NotifyCheckingClips => Get("NotifyCheckingClips");
+
+    public static string NotifyMerging => Get("NotifyMerging");
+
+    public static string NotifyMerged => Get("NotifyMerged");
+
     public static string CombineOrder => Get("CombineOrder");
 
     public static string CombineMoveUp => Get("CombineMoveUp");

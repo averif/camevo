@@ -8,6 +8,22 @@ Last updated 2026-12-15. Read after CLAUDE.md and SPEC.md.
 approved integrating the local video engine into the opt-in conversion wheel. See the [runbook](RUNBOOK.md) for setup
 and manual checks. No media binaries ship. Default launches remain image-only.
 
+### Merge Videos (SPEC §§2.3, 3, 6–7)
+
+Merge accepts 2–16 videos and opens the order dialog after the wheel closes.
+The first ordered input determines the output basename, default folder and canvas.
+The job writes one H.264 MP4, with AAC stereo only when at least one source has
+audio. The video uses 30 fps with a maximum long edge of 1920 pixels. Mixed sizes
+are padded. The 2 GiB output and worker limits still apply to the whole merge.
+
+The parent locks and probes each clip. The Windows x64 FFmpeg worker gets only
+the explicitly inherited handles through its CRT descriptor table. FFmpeg reads
+the first clip on fd 0, writes on fd 1 and reads remaining clips on fd 3 onward.
+Recheck this path if changing the runtime or FFmpeg build. Every source must pass
+inspection before the parent commits anything. The summary tracks a single
+created output for Undo. Test real phone rotation, sync at joins, long clips,
+the 16-clip boundary and Explorer gestures manually before release.
+
 ### Local video tools (SPEC §2.3)
 
 The verified local tools also enable Compress, Trim, Crop, Resize, Mute and Frame
@@ -300,8 +316,7 @@ and it only runs on a PC that has the local files.
 - Platform validation (T-M13) remains open on clean Windows 10 and 11 installations, including
   ARM64. Use the [runbook](RUNBOOK.md) and the [manual checklist](PHASE2_MANUAL_CHECKS.md).
 - Keep the unresolved Phase 1 verification items above and the owner code review on the release checklist.
-- Validate long recordings and real codec variants. Next up is ordered video Merge,
-  followed by audio tools. Get approval for the next slice, packaging or new formats.
+- Validate long recordings and real codec variants. Next up is audio editing. Get approval for the next slice, packaging or new formats.
 - Before release, resolve the HEVC
   decision, LGPL source offer, signing, installer, uninstaller and remote CI.
 

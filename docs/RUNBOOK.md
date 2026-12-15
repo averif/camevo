@@ -47,7 +47,7 @@ ffprobe, all real media tests skip. Parser and process-failure tests always run.
 
 ```powershell
 $probePath = (Resolve-Path 'artifacts/phase3-probe').Path
-dotnet test tests/Native.Tests -c Release --filter 'FullyQualifiedName~MediaProbeTests|FullyQualifiedName~AudioEngineTests|FullyQualifiedName~VideoEngineTests|FullyQualifiedName~VideoToolTests' -e "WHEELCONVT_PROBE_DIR=$probePath"
+dotnet test tests/Native.Tests -c Release --filter 'FullyQualifiedName~MediaProbeTests|FullyQualifiedName~AudioEngineTests|FullyQualifiedName~VideoEngineTests|FullyQualifiedName~VideoToolTests|FullyQualifiedName~VideoMergeTests' -e "WHEELCONVT_PROBE_DIR=$probePath"
 ```
 
 For local use, pass the absolute tools directory and an allowance gate to
@@ -112,7 +112,7 @@ Manual checks on Windows x64
 4. Select a silent clip and one with sound. Choose MP3 and check that only the
    audible file converts and the summary reports one skip for no audio track.
    An image and a movie together should report no shared format.
-5. Use a chosen4. Use a chosen output folder and cancel a long batch. Confirm completed files
+5. Use a chosen output folder and cancel a long batch. Confirm completed files
    remain usable, unfinished files disappear and the wheel reopens normally.
 
 ### Try the video tools
@@ -133,6 +133,22 @@ choose another, or use the arrow keys and Enter. Esc cancels.
 All edits re-encode the first video stream and keep at most the first audio stream.
 Compress limits the long edge to 1280 or 854 pixels. Trim keeps the beginning of
 the clip. Frame exports one still. See the [preset list](CONVERSION_MATRIX.md).
+
+### Merge videos
+
+1. Select 2–16 clips with the local media tools enabled. Drag them and tap Ctrl
+   (or your configured File tools key). Drop on Merge. The dialog starts in
+   natural filename order. Reorder with the buttons or Ctrl+Up and Ctrl+Down.
+2. Confirm to create one MP4. The first clip sets the basename and default
+   folder. A chosen output folder overrides that location. For example,
+   `clip 1.mov` produces `clip 1 (merged).mp4`. Existing files are preserved.
+3. Check playback in the selected order. The first clip sets the canvas up to
+   1920 pixels on its long edge. Other shapes receive padding. Video is 30 fps.
+   Clips without audio should be quiet and an entirely silent selection should
+   have no audio stream. Check sync across joins and verify Undo targets one file.
+4. Cancel the ordering dialog, then try cancelling during encoding. Confirm
+   neither operation leaves a partial file. A missing or unreadable selected
+   clip should fail the merge without affecting any source.
 
 ## Where things live on a user's PC
 

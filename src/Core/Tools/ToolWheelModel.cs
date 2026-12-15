@@ -78,6 +78,11 @@ public sealed record ToolWheelModel(IReadOnlyList<ToolWheelItem> Items, WheelMes
             var edits = new List<ToolWheelItem>();
             foreach (var declaration in VideoTools.All)
             {
+                if (declaration.Tool == VideoTool.Merge && videos.Count is < 2 or > VideoTools.MaxMergeClips)
+                {
+                    continue;
+                }
+
                 var indexes = videos.Where(i => declaration.Tool != VideoTool.RemoveAudio || files[i].Audio is not null).Order().ToList();
                 if (indexes.Count > 0)
                 {

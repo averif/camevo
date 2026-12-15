@@ -276,6 +276,7 @@ internal static class Program
     internal static IReadOnlyList<SelectedFile> Selection(string scenario) => scenario switch
     {
         "wav" => [new SelectedFile(@"C:\x\a.wav", false, DetectionResult.UnsupportedFormat("WAV"), new AudioSource(MediaHeader.Wav, false, 0))],
+        "movies" => [.. Selection("movie"), .. Selection("silent")],
         "movie" => [new SelectedFile(@"C:\x\a.mov", false, DetectionResult.UnsupportedFormat("MOV"), new AudioSource(MediaHeader.QuickTime, true, 1), Video: MediaHeader.QuickTime)],
         "silent" => [new SelectedFile(@"C:\x\silent.mp4", false, DetectionResult.UnsupportedFormat("MP4"), Video: MediaHeader.Mp4)],
         "none" => [],
