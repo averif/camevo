@@ -4,7 +4,7 @@ Read SPEC.md first, every session. SPEC.md says what we build; this file says ho
 Then read **docs/HANDOFF.md**, every session: what is done, known issues, decisions, commands and next steps. Keep it current when you finish a task.
 
 ## Current status
-- **Phase 3 (audio and video) started.** The owner approved header detection, seekable probing and the local Windows x64 audio engine. The audio wheel is opt-in with verified local tools. Stop before shipping media binaries. Phases 0–2 are implemented. Everything after Phase 3 in SPEC.md is a later phase. Do not implement, scaffold, or add dependencies for later phases. If I ask for something outside the current phase, remind me and ask for confirmation.
+- **Phase 3 (audio and video) started.** The owner approved header detection, seekable probing and the local Windows x64 audio engine. The audio wheel is opt-in with verified local tools. The video engine is local only. Stop before shipping media binaries. Phases 0–2 are implemented. Everything after Phase 3 in SPEC.md is a later phase. Do not implement, scaffold, or add dependencies for later phases. If I ask for something outside the current phase, remind me and ask for confirmation.
 
 ## Stack
 C# on .NET 10 (LTS). WPF for UI. Core and Engines target `net10.0` (cross-platform); Native and App target `net10.0-windows`. Tests: xUnit; FlaUI for UI tests; golden-file/fixture tests for conversions. CI: GitHub Actions (`windows-latest` for the full build, plus a cross-platform job for Core/Engines).
@@ -96,3 +96,4 @@ The spike is throwaway. When done, give me a written result against every pass c
 - Phase 3 (2026-12-13): owner approved FFmpeg-Builds Windows x64 LGPL ffprobe for local probing and tests only. The pinned binary reports LGPL-3.0-or-later. The capability matrix stays image-only.
 - Phase 3 (2026-12-14) The owner approved the matching LGPL-3.0-or-later ffmpeg.exe for local audio conversion and tests. Outputs are MP3, M4A, WAV, FLAC, Ogg Vorbis, Opus and AIFF. WMA is input-only. Video extraction targets MP3. Packaging and wheel activation remain separate.
 - Phase 3 (2026-12-15) The owner approved the local audio wheel for drag and the selection hotkey with background probing, batches and cancellation. Enable only with WHEELCONVT_AUDIO_DIR and verified x64 executables. Release packaging remains unchanged.
+- Phase 3 (2026-12-15) The owner approved the local video engine with the pinned LGPL build. MP4, MOV and MKV use H.264/AAC, WebM uses VP9/Opus and GIF is silent. AVI and WMV are input-only. No video wheel or packaging changes.

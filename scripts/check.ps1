@@ -36,7 +36,7 @@ else {
 
 $probeDirectory = Join-Path $root 'artifacts/phase3-probe'
 if (Test-Path -LiteralPath (Join-Path $probeDirectory 'ffprobe.exe') -PathType Leaf) {
-    Step 'local media (sandboxed probe and optional audio engine)' {
+    Step 'local media (sandboxed probe and optional audio and video engines)' {
         dotnet test tests/Native.Tests --no-build -c Release --artifacts-path $artifacts --filter 'Category=LocalFixtures' -e "WHEELCONVT_PROBE_DIR=$probeDirectory"
     }
 }

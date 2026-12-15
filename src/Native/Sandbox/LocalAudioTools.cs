@@ -19,6 +19,13 @@ public sealed class LocalAudioTools : IDisposable
 
     public SandboxedAudioConverter Converter { get; }
 
+    /// <summary>Uses the locked tools for local engine calls. Keep this runtime open until conversion finishes.</summary>
+    public SandboxedVideoConverter CreateVideoConverter(IAllowanceGate gate)
+    {
+        ObjectDisposedException.ThrowIf(!_encoder.CanRead, this);
+        return new SandboxedVideoConverter(Path.GetDirectoryName(_encoder.Name)!, gate);
+    }
+
     public static LocalAudioTools Open(string directory)
     {
         if (RuntimeInformation.ProcessArchitecture != Architecture.X64 || !Path.IsPathFullyQualified(directory) || new Uri(directory).IsUnc)

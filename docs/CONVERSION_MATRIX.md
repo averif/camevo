@@ -58,3 +58,17 @@ Outputs: JPG, PNG, WEBP, HEIC, TIFF, AVIF, PDF.
 | WEBM | MP3 |
 | AVI | MP3 |
 | WMV | MP3 |
+
+## Local video engine (Windows x64)
+
+30 video conversions are available through the engine only. GIF output is silent.
+
+| Input | Outputs |
+|---|---|
+| MP4 | MOV, MKV, WEBM, GIF |
+| MOV | MP4, MKV, WEBM, GIF |
+| MKV | MP4, MOV, WEBM, GIF |
+| WEBM | MP4, MOV, MKV, GIF |
+| GIF | MP4, MOV, MKV, WEBM |
+| AVI | MP4, MOV, MKV, WEBM, GIF |
+| WMV | MP4, MOV, MKV, WEBM, GIF |

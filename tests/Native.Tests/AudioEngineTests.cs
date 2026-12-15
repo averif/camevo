@@ -14,7 +14,7 @@ namespace WheelConvt.Native.Tests;
 [Trait("Category", "LocalFixtures")]
 public class AudioEngineTests
 {
-    private sealed class LocalAudioFactAttribute : LocalProbeFactAttribute
+    internal sealed class LocalAudioFactAttribute : LocalProbeFactAttribute
     {
         public LocalAudioFactAttribute()
         {
@@ -25,7 +25,7 @@ public class AudioEngineTests
         }
     }
 
-    private static string DirectoryPath => Environment.GetEnvironmentVariable("WHEELCONVT_PROBE_DIR")!;
+    internal static string DirectoryPath => Environment.GetEnvironmentVariable("WHEELCONVT_PROBE_DIR")!;
 
     private static string VerifiedBinary(string name, string expected)
     {
@@ -116,7 +116,7 @@ public class AudioEngineTests
     }
 
     // Generate only from synthetic audio and a built-in colour source. No external paths reach ffmpeg.
-    private static async Task<string> FixtureAsync(TempDir folder, string format, bool silent = false)
+    internal static async Task<string> FixtureAsync(TempDir folder, string format, bool silent = false, bool wmv = false)
     {
         var input = Path.Combine(folder.Path, "tone.wav");
         File.WriteAllBytes(input, Wave());
@@ -124,9 +124,10 @@ public class AudioEngineTests
         using var output = SafeOutputFile.Create(folder.Path);
         var container = AppContainerProfile.CreateOrOpen("WheelConvt.MediaProbe");
         container.GrantReadExecute(DirectoryPath);
-        string[] tracks = format == "asf"
+        string[] tracks = format == "asf" && !wmv
             ? ["-c:a", "wmav2", "-ar", "44100"]
-            : ["-f", "lavfi", "-i", "color=size=64x48:duration=1", "-c:v", "mpeg4", .. (silent ? new[] { "-an" } : new[] { "-c:a", "aac" })];
+            : ["-f", "lavfi", "-i", "testsrc2=size=64x48:duration=1", "-c:v", wmv ? "wmv2" : "mpeg4",
+                .. (silent ? new[] { "-an" } : new[] { "-c:a", wmv ? "wmav2" : "aac", "-ar", "44100" })];
         string[] arguments = ["-nostdin", "-v", "quiet", "-i", "fd:", .. tracks, "-f", format, "fd:"];
         using var process = SandboxedProcess.StartMedia(container, Encoder, arguments, SandboxLimits.Default, source,
             ((FileStream)output.Stream).SafeFileHandle);
@@ -243,7 +244,7 @@ public class AudioEngineTests
         Assert.Equal(2, destination.AllFiles().Length);
     }
 
-    private sealed class CancelOnEncode(CancellationTokenSource cancel) : IProgress<ConversionProgress>
+    internal sealed class CancelOnEncode(CancellationTokenSource cancel) : IProgress<ConversionProgress>
     {
         public void Report(ConversionProgress value)
         {

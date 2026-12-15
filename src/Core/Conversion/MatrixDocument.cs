@@ -83,19 +83,36 @@ public static class MatrixDocument
         sb.Append("| Input | Outputs |\n|---|---|\n");
         foreach (var group in pairs.GroupBy(p => (p.From, p.HasVideo)))
         {
-            var name = group.Key.From switch
-            {
-                MediaHeader.Asf => group.Key.HasVideo ? "WMV" : "WMA",
-                MediaHeader.QuickTime => "MOV",
-                MediaHeader.Matroska => "MKV",
-                _ => group.Key.From.ToString().ToUpperInvariant(),
-            };
+            var name = MediaName(group.Key.From, group.Key.HasVideo);
             var targets = group.Select(p => p.To.Extension().ToUpperInvariant());
             sb.Append($"| {name} | {string.Join(", ", targets)} |\n");
         }
 
         return sb.ToString();
     }
+
+    public static string RenderVideo()
+    {
+        var pairs = VideoConversion.Pairs;
+        var sb = new StringBuilder("\n## Local video engine (Windows x64)\n\n");
+        sb.Append($"{pairs.Count} video conversions are available through the engine only. GIF output is silent.\n\n");
+        sb.Append("| Input | Outputs |\n|---|---|\n");
+        foreach (var group in pairs.GroupBy(p => p.From))
+        {
+            var targets = group.Select(p => p.To.ToString().ToUpperInvariant());
+            sb.Append($"| {MediaName(group.Key, true)} | {string.Join(", ", targets)} |\n");
+        }
+
+        return sb.ToString();
+    }
+
+    private static string MediaName(MediaHeader header, bool video) => header switch
+    {
+        MediaHeader.Asf => video ? "WMV" : "WMA",
+        MediaHeader.QuickTime => "MOV",
+        MediaHeader.Matroska => "MKV",
+        _ => header.ToString().ToUpperInvariant(),
+    };
 
     // The File tools wheel's source data (PHASE2_PLAN.md section 1): tool × input format, output, file
     // count and presets, so the documented tools are always the declared ones.

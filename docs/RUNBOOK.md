@@ -42,12 +42,12 @@ if ($LASTEXITCODE -ne 0) { throw 'Media tool extraction failed' }
 ```
 
 Run `./scripts/check.ps1` or use the focused command below. The tests verify
-each executable by SHA-256. With only ffprobe installed, audio tests skip. Without
+each executable by SHA-256. With only ffprobe installed, audio and video engine tests skip. Without
 ffprobe, all real media tests skip. Parser and process-failure tests always run.
 
 ```powershell
 $probePath = (Resolve-Path 'artifacts/phase3-probe').Path
-dotnet test tests/Native.Tests -c Release --filter 'FullyQualifiedName~MediaProbeTests|FullyQualifiedName~AudioEngineTests' -e "WHEELCONVT_PROBE_DIR=$probePath"
+dotnet test tests/Native.Tests -c Release --filter 'FullyQualifiedName~MediaProbeTests|FullyQualifiedName~AudioEngineTests|FullyQualifiedName~VideoEngineTests' -e "WHEELCONVT_PROBE_DIR=$probePath"
 ```
 
 For local use, pass the absolute tools directory and an allowance gate to
@@ -56,6 +56,24 @@ to save beside the input. A collision adds a numbered suffix. Only files below 2
 can be committed as outputs. The 8 MiB prefix limit applies only to the in-memory
 probe overload. For seekable inspection, pass a stream from `SourceFile.OpenRead`.
 
+### Local video engine
+
+Use the verified directory above and keep the runtime open for the whole conversion.
+For example, in a local Windows x64 test with a reference to Native, use the following
+code with an absolute `directory`, a source `path` and a cancellation token.
+
+```csharp
+using var tools = LocalAudioTools.Open(directory);
+var video = tools.CreateVideoConverter(AlwaysAllowGate.Instance);
+var output = await video.ConvertFileAsync(path, VideoFormat.WebM,
+    new Progress<ConversionProgress>(), cancellationToken);
+```
+
+The [matrix](CONVERSION_MATRIX.md) lists the available pairs. The engine selects
+the first video track excluding cover art and the first audio track if present.
+GIF drops audio. Other formats pad odd dimensions to even sizes. The same output
+size and collision rules apply as for audio. Video targets are absent from the wheel.
+
 ### Try the local audio wheel
 
 Exit any running copy from the tray first. From the repository root in PowerShell,
@@ -63,6 +81,13 @@ after preparing the two tools above, launch the app in a session with the opt-in
 
 ```powershell
 $env:WHEELCONVT_AUDIO_DIR = (Resolve-Path 'artifacts/phase3-probe').Path
+dotnet run --project src/App -c Release
+```
+
+In Command Prompt (CMD), use these commands from the repository root instead.
+
+```cmd
+set "WHEELCONVT_AUDIO_DIR=%CD%\artifacts\phase3-probe"
 dotnet run --project src/App -c Release
 ```
 

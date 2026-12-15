@@ -5,8 +5,24 @@ Last updated 2026-12-15. Read after CLAUDE.md and SPEC.md.
 ## Current status
 
 **Phase 3 in progress (2026-12-15, SPEC §§2.1–2.2, 3, 5.2, 6–7).** The owner
-approved the opt-in local audio wheel. See the [runbook](RUNBOOK.md) for setup
+approved the opt-in local audio wheel and the separate local video engine. See the [runbook](RUNBOOK.md) for setup
 and manual checks. No media binaries ship. Default launches remain image-only.
+
+### Local video engine
+
+`LocalAudioTools.Open(directory).CreateVideoConverter(gate)` uses the existing
+verified FFmpeg build. Keep the runtime alive during conversion as shown in the
+runbook. MP4, MOV and MKV use OpenH264 and optional AAC. WebM uses VP9 and
+optional Opus. GIF uses a per-frame palette without audio. The engine supports
+30 declared pairs, with AVI and WMV input-only. Wheel activation is still pending.
+
+Audio and video share `SandboxedMediaEncoder` for the locked file handles,
+probe, allowance, timeout, output checks and cancellation. Each encode runs in
+its own job. The video profile is WheelConvt.Video. Only numeric stream indexes
+and fixed options enter the command. Metadata and additional tracks are omitted.
+The five CPU minute and ten wall minute caps can reject long or expensive jobs.
+Synthetic round trips cover every output and both input-only containers. Real
+phone recordings, A/V sync, HDR, long clips and ARM64 still need validation.
 
 ### Local conversion wheel
 
@@ -271,8 +287,8 @@ and it only runs on a PC that has the local files.
 - Platform validation (T-M13) remains open on clean Windows 10 and 11 installations, including
   ARM64. Use the [runbook](RUNBOOK.md) and the [manual checklist](PHASE2_MANUAL_CHECKS.md).
 - Keep the unresolved Phase 1 verification items above and the owner code review on the release checklist.
-- Validate long recordings and real codec variants. Get approval before changing
-  release packaging or adding more formats.
+- Validate long recordings and real codec variants. Get approval before connecting
+  video to the wheel, changing release packaging or adding more formats.
 - Before release, resolve the HEVC
   decision, LGPL source offer, signing, installer, uninstaller and remote CI.
 
