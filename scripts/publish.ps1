@@ -2,11 +2,13 @@
 # Usage: ./scripts/publish.ps1                 # win-x64 and win-arm64
 #        ./scripts/publish.ps1 -Rid win-x64
 #        ./scripts/publish.ps1 -MediaPreview   # local x64 only, outside artifacts/publish
+#        ./scripts/publish.ps1 -LocalCheck     # new standard packages without replacing prior builds
 # Output: artifacts/publish/<rid>/  (run WheelConvt.exe; WheelConvt.exe --self-test checks the sandbox)
 param(
     [ValidateSet('win-x64', 'win-arm64')]
     [string[]]$Rid = @('win-x64', 'win-arm64'),
     [string]$Configuration = 'Release',
+    [switch]$LocalCheck,
     [switch]$MediaPreview
 )
 
@@ -53,6 +55,10 @@ foreach ($r in $Rid) {
         $out = Join-Path $root ("artifacts/phase3-preview/" + (Get-Date -Format 'yyyyMMdd-HHmmss') + "-$r")
         New-Item -ItemType Directory -Path $out | Out-Null
     }
+    elseif ($LocalCheck) {
+        $out = Join-Path $root ("artifacts/phase4-check/" + (Get-Date -Format 'yyyyMMdd-HHmmss') + "-$r")
+        New-Item -ItemType Directory -Path $out | Out-Null
+    }
     else {
         $out = Join-Path $root "artifacts/publish/$r"
         if (Test-Path $out) { Remove-Item $out -Recurse -Force }
@@ -69,6 +75,10 @@ foreach ($r in $Rid) {
     $licenses = Join-Path $out 'licenses'
     New-Item -ItemType Directory -Force $licenses | Out-Null
     Copy-Item (Join-Path $root 'docs/THIRD_PARTY_LICENSES.md') $licenses
+    foreach ($notice in 'SharpCompress', 'ExcelDataReader', 'RtfPipe', 'HtmlAgilityPack', 'Markdig') {
+        Copy-Item -LiteralPath (Join-Path $root "docs/licenses/$notice.txt") -Destination $licenses
+        if (-not (Test-Path -LiteralPath (Join-Path $out "$notice.dll"))) { throw "Missing worker library $notice" }
+    }
     $magick = Get-ChildItem (Join-Path $env:USERPROFILE '.nuget/packages/magick.net-q16-anycpu') -Directory | Sort-Object Name | Select-Object -Last 1
     Copy-Item (Join-Path $magick.FullName 'Notice.txt') (Join-Path $licenses 'Magick.NET-Notice.txt')
 
@@ -102,7 +112,7 @@ foreach ($r in $Rid) {
         $test = Start-Process -FilePath $app -ArgumentList $testArgs -WindowStyle Hidden -Wait -PassThru
         if ($test.ExitCode -ne 0) { throw "FAILED: $r self-test (exit $($test.ExitCode))" }
         if ($MediaPreview) { Write-Host "PASS: verified local FFmpeg, WAV to FLAC, GIF to MP4" -ForegroundColor Green }
-        Write-Host "PASS: $r self-test (JPEG, PDF, Resize)" -ForegroundColor Green
+        Write-Host "PASS: $r self-test (JPEG, PDF, Resize, SRT to WebVTT)" -ForegroundColor Green
     }
     else {
         Write-Host "SKIPPED: run WheelConvt.exe --self-test on $architecture hardware" -ForegroundColor Yellow

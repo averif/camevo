@@ -11,15 +11,17 @@ namespace WheelConvt.Native.Sandbox;
 
 internal sealed class SandboxedMediaEncoder
 {
-    private const long MaxOutputBytes = 2L * 1024 * 1024 * 1024;
+    internal const long MaxOutputBytes = 2L * 1024 * 1024 * 1024;
     private static readonly SandboxLimits Limits = new() { CpuTime = TimeSpan.FromMinutes(5) };
+    private readonly Func<string, long> _available;
     private readonly string _encoder;
     private readonly SandboxedMediaProbe _probe;
     private readonly AppContainerProfile _container;
     private readonly IAllowanceGate _gate;
 
-    public SandboxedMediaEncoder(string directory, IAllowanceGate gate, string profile)
+    public SandboxedMediaEncoder(string directory, IAllowanceGate gate, string profile, Func<string, long>? available = null)
     {
+        _available = available ?? OutputSpace.Available;
         ArgumentNullException.ThrowIfNull(gate);
         _gate = gate;
         var fullPath = Path.GetFullPath(directory);
@@ -45,7 +47,7 @@ internal sealed class SandboxedMediaEncoder
         IProgress<int>? inspected, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (destination is not SafeOutputFile || destination.Stream is not FileStream output || output.Length != 0)
+        if (destination is not SafeOutputFile pending || destination.Stream is not FileStream output || output.Length != 0)
         {
             throw new ConversionException(ConversionErrorCode.CannotWriteOutput);
         }
@@ -74,6 +76,8 @@ internal sealed class SandboxedMediaEncoder
         }
 
         var profile = makeProfile(inputs);
+        var limit = Math.Min(MaxOutputBytes, _available(pending.Folder));
+        CheckSize(0, limit);
         if (!await _gate.TryConsumeAsync(cancellationToken).ConfigureAwait(false))
         {
             throw new ConversionException(ConversionErrorCode.AllowanceExhausted);
@@ -82,12 +86,12 @@ internal sealed class SandboxedMediaEncoder
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            using var worker = SandboxedProcess.StartMedia(_container, _encoder, Arguments(profile, sources.Count),
+            using var worker = SandboxedProcess.StartMedia(_container, _encoder, Arguments(profile, sources.Count, limit),
                 Limits, sources[0], output.SafeFileHandle, sources.Skip(1).ToArray());
             progress.Report(new ConversionProgress(ConversionStage.Encoding, 0.1));
             try
             {
-                await WaitForEncodeAsync(worker, output, cancellationToken).ConfigureAwait(false);
+                await WaitForEncodeAsync(worker, output, pending.Folder, limit, cancellationToken).ConfigureAwait(false);
             }
             catch (ConversionException ex) when (expected is null && ex.Code == ConversionErrorCode.Corrupt && output.Length == 0)
             {
@@ -107,16 +111,16 @@ internal sealed class SandboxedMediaEncoder
         {
             throw new ConversionException(ConversionErrorCode.WorkerCrashed);
         }
-        catch (IOException)
+        catch (IOException ex)
         {
-            throw new ConversionException(ConversionErrorCode.CannotWriteOutput);
+            throw OutputSpace.Failure(ex);
         }
 
         progress.Report(new ConversionProgress(ConversionStage.Writing, 1));
         return ConversionOutcome.Plain;
     }
 
-    private static string[] Arguments(string[] profile, int count)
+    private static string[] Arguments(string[] profile, int count, long limit)
     {
         var args = new List<string> { "-nostdin", "-v", "quiet", "-xerror", "-abort_on", "empty_output" };
         for (var i = 0; i < count; i++)
@@ -136,20 +140,31 @@ internal sealed class SandboxedMediaEncoder
             "-sn", "-dn",
             "-map_metadata", "-1", "-map_metadata:s", "-1", "-map_chapters", "-1",
             // Leave headroom so a successful FFmpeg size cutoff still fails the parent limit.
-            "-fs", (MaxOutputBytes + 1024 * 1024).ToString(CultureInfo.InvariantCulture), .. profile, "fd:",
+            "-fs", (limit + 1024 * 1024).ToString(CultureInfo.InvariantCulture), .. profile, "fd:",
         ];
     }
 
-    private static async Task WaitForEncodeAsync(SandboxedProcess worker, FileStream output, CancellationToken cancellationToken)
+    internal static void CheckSize(long size, long limit)
+    {
+        if (size >= limit)
+        {
+            throw new ConversionException(limit < MaxOutputBytes ? ConversionErrorCode.DiskFull : ConversionErrorCode.MediaOutputTooLarge);
+        }
+    }
+
+    private async Task WaitForEncodeAsync(SandboxedProcess worker, FileStream output, string folder, long limit, CancellationToken cancellationToken)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(10));
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, cancellationToken);
         using var registration = linked.Token.Register(worker.Kill);
+        var lastCheck = Environment.TickCount64;
         while (!worker.HasExited)
         {
-            if (output.Length >= MaxOutputBytes)
+            CheckSize(output.Length, limit);
+            if (Environment.TickCount64 - lastCheck >= 500)
             {
-                throw new ConversionException(ConversionErrorCode.TooLarge);
+                CheckSize(0, _available(folder));
+                lastCheck = Environment.TickCount64;
             }
 
             await Task.Delay(50, CancellationToken.None).ConfigureAwait(false);
@@ -166,9 +181,10 @@ internal sealed class SandboxedMediaEncoder
             throw new ConversionException(ConversionErrorCode.OutOfMemory);
         }
 
-        if (output.Length >= MaxOutputBytes)
+        CheckSize(output.Length, limit);
+        if (worker.ExitCode == unchecked((uint)-28) || (worker.ExitCode != 0 && _available(folder) < 65536))
         {
-            throw new ConversionException(ConversionErrorCode.TooLarge);
+            throw new ConversionException(ConversionErrorCode.DiskFull);
         }
 
         if (worker.ExitCode != 0 || output.Length == 0)

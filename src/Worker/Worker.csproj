@@ -12,6 +12,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="RtfPipe" Version="2.0.7677.4303" />
+    <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
+    <PackageReference Include="Markdig" Version="1.8.0" />
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
+    <PackageReference Include="ExcelDataReader" Version="3.9.0" />
     <ProjectReference Include="..\Core\Core.csproj" />
     <ProjectReference Include="..\Engines.Images\Engines.Images.csproj" />
   </ItemGroup>

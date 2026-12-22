@@ -15,12 +15,18 @@
 Publishing checks both package folders and runs the self-test for the host architecture.
 Run the other build on matching hardware. The self-test starts the packaged worker without
 installing hooks or opening the tray. It converts an in-memory PNG to JPEG and PDF and
-checks that Resize changes the 1×1 sample into a 2×3 PNG. A failed check returns 1.
+checks that Resize changes the 1×1 sample into a 2×3 PNG. It also converts SRT to WebVTT. A failed check returns 1.
 The result goes to the local log. See [manual checks](PHASE2_MANUAL_CHECKS.md) for the wheels.
 
 `check.ps1` builds into `artifacts/check`, so a running copy of the app can't lock its files. The
 UI tests (FlaUI) need an interactive desktop; they open small test windows for a minute but never
 send real keystrokes to other apps.
+
+## Phase 4 file conversions
+
+See [formats, limits and manual checks](PHASE4_REPORT.md). Use
+`./scripts/publish.ps1 -LocalCheck` for fresh standard builds in
+`artifacts/phase4-check` without replacing existing packages.
 
 ## Phase 3 private preview (Windows x64 only)
 
@@ -122,7 +128,7 @@ dotnet run --project src/App -c Release
 The app checks both SHA-256 hashes before opening the wheel and keeps the tools
 locked against writes. The directory must contain only those two executables.
 If setup fails, the app logs that media is disabled and keeps the image wheel.
-To return to image-only mode, quit the app and clear the variable in that shell
+To disable media conversions, quit the app and clear the variable in that shell
 with `$env:WHEELCONVT_AUDIO_DIR = $null` in PowerShell or `set "WHEELCONVT_AUDIO_DIR="`
 in CMD before launching again.
 

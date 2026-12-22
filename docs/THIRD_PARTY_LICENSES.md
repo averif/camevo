@@ -20,6 +20,19 @@ Rule: no AGPL or GPL code is linked into the app (see CLAUDE.md rule 6).
 
 The .NET 10 runtime and WPF are MIT (Microsoft).
 
+### Sandboxed file readers
+
+| Package | Version | License | Purpose |
+|---|---|---|---|
+| `SharpCompress` | 0.50.12 | MIT | RAR input |
+| `ExcelDataReader` | 3.9.0 | MIT | XLS and XLSX input |
+| `RtfPipe` | 2.0.7677.4303 | MIT | Rich text extraction |
+| `HtmlAgilityPack` | 1.13.1 | MIT | HTML text extraction |
+| `Markdig` | 1.8.0 | BSD-2-Clause | Markdown parsing |
+
+The package includes the upstream notices from docs/licenses. The SharpCompress
+package also credits Adam Hathcock (2025). Html Agility Pack credits ZZZ Projects Inc.
+
 ### Native libraries inside Magick.NET 14.17.2 (from the package's `Notice.txt`)
 
 The full license texts are in the package's `Notice.txt`, which must ship with the app (slice 10).

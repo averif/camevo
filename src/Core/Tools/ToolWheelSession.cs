@@ -1,3 +1,4 @@
+using WheelConvt.Core.Formats;
 using WheelConvt.Core.Settings;
 using WheelConvt.Core.Wheel;
 
@@ -6,10 +7,10 @@ namespace WheelConvt.Core.Tools;
 /// <summary>What the user chose on the File tools wheel. <see cref="Preset"/> is null when they chose
 /// the tool itself, which means its default (<see cref="ToolDefaults.Resolve"/>). <paramref name="Custom"/>:
 /// "Custom…" was chosen; the app asks for the values in a dialog after the drop (T9).</summary>
-public sealed record ToolChoice(ToolWheelItem Item, ToolPreset? Preset, bool Custom = false, VideoEdit? Edit = null, AudioEdit? Sound = null)
+public sealed record ToolChoice(ToolWheelItem Item, ToolPreset? Preset, bool Custom = false, VideoEdit? Edit = null, AudioEdit? Sound = null, int DataPreset = 0)
 {
     public bool IsMerge => Edit?.Tool == VideoTool.Merge || Sound?.Tool == AudioTool.Merge;
-    public string? PresetId => Edit?.Preset.ToString() ?? Sound?.Preset.ToString() ?? Preset?.Id;
+    public string? PresetId => Item.Operation != null ? Item.PresetId(DataPreset) : Edit?.Preset.ToString() ?? Sound?.Preset.ToString() ?? Preset?.Id;
 }
 
 /// <summary>
@@ -143,6 +144,11 @@ public sealed class ToolWheelSession
         }
 
         State = WheelSessionState.Applied;
+        if (item.Operation != null)
+        {
+            return new ToolChoice(item, null, DataPreset: Math.Max(0, HighlightedPreset));
+        }
+
         if (item.Audio is { } audio)
         {
             return new ToolChoice(item, null, Sound: new AudioEdit(audio.Tool, audio.Presets[Math.Max(0, HighlightedPreset)]));

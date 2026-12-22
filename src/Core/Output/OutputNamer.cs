@@ -37,6 +37,29 @@ public static class OutputNamer
     public static IEnumerable<string> Candidates(string inputPath, string outputDirectory, VideoFormat target, string suffix = "") =>
         Generate(inputPath, outputDirectory, target.ToString().ToLowerInvariant(), "video", suffix, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(inputPath) });
 
+    public static IEnumerable<string> Candidates(string inputPath, string outputDirectory, DataFormat target, string suffix = "") =>
+        Generate(inputPath, outputDirectory, target == DataFormat.Gzip ? "tar.gz" : target.Extension(), "file", suffix,
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(inputPath) });
+
+    public static IEnumerable<string> Extracted(string entry, string directory)
+    {
+        // Deliberately flatten paths. The worker cannot redirect writes through a subfolder or junction.
+        var name = Path.GetFileName(ArchiveNames.Validate(entry));
+        var stem = Path.GetFileNameWithoutExtension(name);
+        var ext = Path.GetExtension(name);
+        if (stem.Length == 0)
+        {
+            stem = name;
+            ext = "";
+        }
+
+        for (var i = 0; i < MaxAttempts; i++)
+        {
+            var suffix = i == 0 ? "" : $" ({i})";
+            yield return Path.Combine(directory, Fit(stem, suffix + ext));
+        }
+    }
+
     private static IEnumerable<string> Generate(string inputPath, string outputDirectory, string extension, string fallback, string suffix, HashSet<string> avoid)
     {
         var baseName = Path.GetFileNameWithoutExtension(inputPath);

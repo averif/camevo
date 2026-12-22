@@ -22,7 +22,7 @@ public class MatrixDocTests
     [Fact]
     public void MatrixDoc_is_up_to_date()
     {
-        var expected = MatrixDocument.Render(Matrix(), ImageToolDeclarations.Catalog()) + MatrixDocument.RenderAudio() + MatrixDocument.RenderVideo();
+        var expected = MatrixDocument.Render(Matrix(), ImageToolDeclarations.Catalog()) + MatrixDocument.RenderAudio() + MatrixDocument.RenderVideo() + MatrixDocument.RenderData();
         var path = Path.Combine(RepoRoot(), "docs", "CONVERSION_MATRIX.md");
 
         if (Environment.GetEnvironmentVariable("UPDATE_MATRIX_DOC") == "1")

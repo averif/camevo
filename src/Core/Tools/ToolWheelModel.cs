@@ -13,16 +13,17 @@ public sealed record ToolWheelItem(
     string DefaultPresetId,
     bool CustomAvailable,
     VideoToolDeclaration? Video = null,
-    AudioToolDeclaration? Audio = null)
+    AudioToolDeclaration? Audio = null,
+    DataTool? Operation = null)
 {
     /// <summary>Choices on the ring: the presets, then "Custom…" (index <see cref="Presets"/>.Count) when
     /// available.</summary>
-    public int ChoiceCount => Video?.Presets.Count ?? Audio?.Presets.Count ?? Presets.Count + (CustomAvailable ? 1 : 0);
+    public int ChoiceCount => Operation is { } op ? (op == DataTool.Shift ? DataFormats.Shifts.Count : 1) : Video?.Presets.Count ?? Audio?.Presets.Count ?? Presets.Count + (CustomAvailable ? 1 : 0);
 
-    public string Id => Audio is { } audio ? $"Audio{audio.Tool}" : Video is { } video ? $"Video{video.Tool}" : Tool!.Value.ToString();
-    public string Label => Audio?.Label ?? Video?.Label ?? ToolLabels.For(Tool!.Value);
-    public string PresetLabel(int index) => Audio?.PresetLabel(index) ?? Video?.PresetLabel(index) ?? ToolLabels.For(Presets[index].Parameters);
-    public string PresetId(int index) => Audio?.Presets[index].ToString() ?? Video?.Presets[index].ToString() ?? Presets[index].Id;
+    public string Id => Operation is { } op ? op.ToString() : Audio is { } audio ? $"Audio{audio.Tool}" : Video is { } video ? $"Video{video.Tool}" : Tool!.Value.ToString();
+    public string Label => Operation?.Label() ?? Audio?.Label ?? Video?.Label ?? ToolLabels.For(Tool!.Value);
+    public string PresetLabel(int index) => Operation?.Preset(index) ?? Audio?.PresetLabel(index) ?? Video?.PresetLabel(index) ?? ToolLabels.For(Presets[index].Parameters);
+    public string PresetId(int index) => Operation is { } op ? $"{op}{index}" : Audio?.Presets[index].ToString() ?? Video?.Presets[index].ToString() ?? Presets[index].Id;
 
     public bool IsCustom(int choice) => CustomAvailable && choice == Presets.Count;
 }
@@ -44,6 +45,46 @@ public sealed record ToolWheelModel(IReadOnlyList<ToolWheelItem> Items, WheelMes
             return new ToolWheelModel([], WheelMessage.NoFilesInDrag, []);
         }
 
+        var model = BaseTools(files, catalog);
+        var pack = Enumerable.Range(0, files.Count).Where(i => files[i].CanPack && !files[i].IsDirectory).ToList();
+        var selected = Enumerable.Range(0, files.Count).Where(i => files[i].Data != DataFormat.Unknown && !files[i].IsDirectory).ToList();
+        if (selected.Count == 0 && pack.Count == 0)
+        {
+            return model;
+        }
+
+        var items = selected.Count == 0 ? model.Items.ToList() : new List<ToolWheelItem>();
+        void Add(DataTool op, List<int> indexes)
+        {
+            var others = Enumerable.Range(0, files.Count).Except(indexes)
+                .Select(i => new SkippedFile(i, files[i].IsDirectory ? SkipReason.Folder : SkipReason.UnsupportedFormat)).ToList();
+            items.Add(new ToolWheelItem(null, indexes, others, [], $"{op}0", false, Operation: op));
+        }
+
+        if (selected.Count > 0 && !files.Any(f => f.Audio != null || f.Video != null || f.Detection.Format != null))
+        {
+            if (selected.All(i => files[i].Data.Archive()))
+            {
+                Add(DataTool.Extract, selected);
+            }
+
+            if (selected.All(i => files[i].Data.Subtitle()))
+            {
+                Add(DataTool.Shift, selected);
+            }
+        }
+
+        if (pack.Count is > 0 and <= DataFormats.MaxEntries)
+        {
+            Add(DataTool.Pack, pack);
+        }
+
+        return new ToolWheelModel(items, items.Count == 0 ? WheelMessage.NoCommonTarget : WheelMessage.None,
+            items.Count == 0 ? model.Unsupported : items[0].Skipped);
+    }
+
+    private static ToolWheelModel BaseTools(IReadOnlyList<SelectedFile> files, ToolCatalog catalog)
+    {
         var anyInput = catalog.Tools.SelectMany(t => t.Inputs).ToHashSet();
         var unsupported = new List<SkippedFile>();
         var eligible = new List<(int Index, ImageFormat Format)>();

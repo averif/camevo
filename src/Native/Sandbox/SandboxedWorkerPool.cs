@@ -35,7 +35,7 @@ public sealed record WorkerPoolOptions
 /// Everything a worker sends back is treated as untrusted: frame sizes, types and total output are
 /// bounded, and a worker that misbehaves is killed.
 /// </summary>
-public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IPreviewRunner, IDisposable
+public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IPreviewRunner, IDataRunner, IDisposable
 {
     private readonly WorkerPoolOptions _options;
     private readonly AppContainerProfile _container;
@@ -201,6 +201,11 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IPrevi
                 reusable = !worker.HasExited;
                 return outcome;
             }
+            catch (ConversionException ex) when (ex.Code is ConversionErrorCode.DiskFull or ConversionErrorCode.CannotWriteOutput)
+            {
+                worker.Kill();
+                throw;
+            }
             catch (ConversionException ex) when (ex.Code is not (ConversionErrorCode.OutOfMemory or ConversionErrorCode.Internal))
             {
                 reusable = !worker.HasExited && !linked.IsCancellationRequested;
@@ -277,9 +282,33 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IPrevi
         return await receive.ConfigureAwait(false);
     }
 
+    public async Task<byte[]> RunDataAsync(DataJob job, Stream input, CancellationToken ct)
+    {
+        var length = KnownLength(input);
+        if (length > DataFormats.MaxInput)
+        {
+            throw new ConversionException(ConversionErrorCode.TooLarge);
+        }
+
+        using var output = new BoundedBuffer(job == DataJob.Inspect ? 1 : DataFormats.MaxOutput);
+        async Task Send(Stream stdin, CancellationToken token)
+        {
+            await Frames.WriteJsonAsync(stdin, FrameType.DataRequest, job, token).ConfigureAwait(false);
+            await SendBodyAsync(stdin, input, token).ConfigureAwait(false);
+        }
+
+        await RunCoreAsync(Send, length, 1, output, new Progress<ConversionProgress>(), ct).ConfigureAwait(false);
+        return output.ToArray();
+    }
+
     private static async Task SendAsync(Stream stdin, ConversionJob job, Stream input, CancellationToken ct)
     {
         await Frames.WriteJsonAsync(stdin, FrameType.Request, new WorkerRequest(job.From, job.To, job.Options), ct).ConfigureAwait(false);
+        await SendBodyAsync(stdin, input, ct).ConfigureAwait(false);
+    }
+
+    private static async Task SendBodyAsync(Stream stdin, Stream input, CancellationToken ct)
+    {
         var buffer = new byte[Frames.DataChunk];
         int read;
         while ((read = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
@@ -345,7 +374,15 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IPrevi
                         throw new WorkerProtocolException("Worker output exceeds the limit.");
                     }
 
-                    await output.WriteAsync(frame.Payload, ct).ConfigureAwait(false);
+                    try
+                    {
+                        await output.WriteAsync(frame.Payload, ct).ConfigureAwait(false);
+                    }
+                    catch (IOException ex)
+                    {
+                        throw Files.OutputSpace.Failure(ex);
+                    }
+
                     break;
                 case FrameType.Error:
                     var e = Frames.ReadJson<WorkerError>(frame.Payload);

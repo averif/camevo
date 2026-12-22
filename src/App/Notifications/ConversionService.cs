@@ -1,6 +1,7 @@
 using WheelConvt.App.Logging;
 using WheelConvt.App.Resources;
 using WheelConvt.Core.Conversion;
+using WheelConvt.Core.Formats;
 using WheelConvt.Core.Output;
 using WheelConvt.Core.Pipeline;
 using WheelConvt.Core.Settings;
@@ -14,6 +15,7 @@ namespace WheelConvt.App.Notifications;
 internal sealed class ConversionService
 {
     private readonly Func<AppSettings> _settings;
+    private readonly DataBatchPipeline? _data;
     private readonly MediaBatchPipeline? _media;
     private readonly BatchPipeline _pipeline;
     private readonly ToolBatchPipeline _tools;
@@ -26,6 +28,10 @@ internal sealed class ConversionService
     {
         _settings = settings;
         _media = media;
+        if (runner is IDataRunner data)
+        {
+            _data = new DataBatchPipeline(data, outputs, AlwaysAllowGate.Instance, maxParallel);
+        }
         _pipeline = new BatchPipeline(runner, outputs, AlwaysAllowGate.Instance, matrix, maxParallel);
         _tools = new ToolBatchPipeline(toolRunner, outputs, AlwaysAllowGate.Instance, tools, maxParallel);
         _recycleBin = recycleBin;
@@ -45,6 +51,13 @@ internal sealed class ConversionService
 
     public Task Start(WheelItem item, IReadOnlyList<SelectedFile> files)
     {
+        if (item.DataTarget != null && _data != null)
+        {
+            return RunAsync(item.Label, files.Count,
+                (s, progress, ct) => Task.Run(() => _data.ConvertAsync(item, files, s.OutputLocation, s.OutputFolder, progress, ct)),
+                (window, summary) => window.ShowConversionSummary(summary, item.Label));
+        }
+
         if (item.AudioTarget is not null || item.VideoTarget is not null)
         {
             var media = _media ?? throw new InvalidOperationException("Media tools unavailable.");
@@ -72,6 +85,13 @@ internal sealed class ConversionService
     {
         ArgumentNullException.ThrowIfNull(choice);
         ArgumentNullException.ThrowIfNull(files);
+        if (choice.Item.Operation != null && _data != null)
+        {
+            return RunAsync(choice.Item.Id, files.Count,
+                (s, progress, ct) => Task.Run(() => _data.ToolAsync(choice, files, s.OutputLocation, s.OutputFolder, progress, ct)),
+                (window, summary) => window.ShowMediaToolSummary(summary, choice.Item.Label));
+        }
+
         if (choice.Edit is not null || choice.Sound is not null)
         {
             var media = _media ?? throw new InvalidOperationException("Media tools unavailable.");

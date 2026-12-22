@@ -4,7 +4,12 @@ An offline drag-and-drop file converter for Windows. Drag files, tap Shift, and 
 format in the wheel. See [SPEC.md](SPEC.md) for what we're building and [CLAUDE.md](CLAUDE.md) for
 how we work.
 
-**Phase 2** adds six image tools. Tap Ctrl during a drag to compress, resize, crop,
+**Phase 4** adds 70 conversions for documents, spreadsheets, archives and subtitles.
+Use Ctrl during a drag for Create ZIP, Extract here or Shift timing. Read the
+[format limits](docs/PHASE4_REPORT.md) before converting formatted files.
+Audio and video require the [private x64 preview or verified local tools](docs/RUNBOOK.md).
+
+The app also includes six image tools. Tap Ctrl during a drag to compress, resize, crop,
 rotate or flip, strip metadata, or combine images into one PDF. Select files in Explorer
 and press Ctrl+Alt+Space to open the wheel without dragging. If the default is taken,
 WheelConvt tries Ctrl+Alt+Shift+Space and remembers it when available.

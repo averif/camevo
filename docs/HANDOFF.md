@@ -4,9 +4,13 @@ Last updated 2026-12-22. Read after CLAUDE.md and SPEC.md.
 
 ## Current status
 
-**Phase 3 in progress (2026-12-15, SPEC §§2.1–2.2, 3, 5.2, 6–7).** The owner
-approved integrating the local video engine into the opt-in conversion wheel. See the [runbook](RUNBOOK.md) for setup
-and manual checks. Default launches remain image-only.
+**Implemented through Phase 4 (2026-12-22).** See [Phase 4](PHASE4_REPORT.md) for
+the 70 data pairs, three tools, limits, local checks and deferred Apple variants.
+Both drag and selection inspection use the sandbox worker for data. Standard builds
+include images and Phase 4. Media remains local x64 only. Free-space checks
+run before encoding and during long jobs. Outputs reaching the 2 GiB cap or
+the starting free-space budget are discarded. The tests simulate low budgets
+and run a real encoder without exhausting a drive.
 
 ### Private Windows x64 media preview (SPEC §§5.4, 6–7)
 
@@ -130,8 +134,7 @@ The size check polls during encoding, so temporary usage can exceed the limit.
 
 Local tests generate MP4/MOV with trailing indexes past 8 MiB, extract audio,
 round-trip all seven outputs, and exercise WMA, silent video, cancellation and
-concurrent naming. Real long recordings, additional video containers, disk-full
-conditions and ARM64 execution remain unverified.
+concurrent naming. Real long recordings, additional video containers, physical disk exhaustion and ARM64 execution remain unverified.
 
 ### Header detection
 
@@ -351,6 +354,7 @@ and it only runs on a PC that has the local files.
 
 ## Next steps
 
+- Verify Phase 4 with real files and Windows Explorer using [the checklist](PHASE4_REPORT.md).
 - Platform validation (T-M13) remains open on clean Windows 10 and 11 installations, including
   ARM64. Use the [runbook](RUNBOOK.md) and the [manual checklist](PHASE2_MANUAL_CHECKS.md).
 - Keep the unresolved Phase 1 verification items above and the owner code review on the release checklist.

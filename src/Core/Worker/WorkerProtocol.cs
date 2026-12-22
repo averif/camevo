@@ -38,6 +38,7 @@ public enum FrameType : byte
 
     /// <summary>Worker → app: a <see cref="WorkerPreviewResult"/> (JSON) after the pixel Data frames.</summary>
     PreviewResult = 9,
+    DataRequest = 10,
 }
 
 public sealed record WorkerRequest(ImageFormat From, ImageFormat To, ConversionOptions Options);

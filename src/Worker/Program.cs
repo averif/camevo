@@ -1,4 +1,5 @@
 using WheelConvt.Core.Conversion;
+using WheelConvt.Core.Formats;
 using WheelConvt.Core.Tools;
 using WheelConvt.Core.Worker;
 using WheelConvt.Engines.Images;
@@ -40,6 +41,32 @@ internal static class Program
             if (frame is null)
             {
                 return 0; // app closed the pipe: clean shutdown
+            }
+
+            if (frame.Value.Type == FrameType.DataRequest)
+            {
+                using var data = new FrameInputStream(stdin);
+                try
+                {
+                    var job = Frames.ReadJson<DataJob>(frame.Value.Payload);
+                    using var result = new FrameOutputStream(stdout, writeLock);
+                    var engine = new DataEngine();
+                    await engine.ConvertAsync(new DataRequest(job, data, result), new SyncProgress(stdout, writeLock), CancellationToken.None);
+                    Send(stdout, writeLock, FrameType.Result, new WorkerResult([]));
+                }
+                catch (OutOfMemoryException)
+                {
+                    Send(stdout, writeLock, FrameType.Error, new WorkerError(ConversionErrorCode.OutOfMemory));
+                    return ExitAfterOutOfMemory;
+                }
+                catch (Exception ex)
+                {
+                    await data.DrainAsync(CancellationToken.None);
+                    var failure = ex is ConversionException error ? error.Code : ConversionErrorCode.Corrupt;
+                    Send(stdout, writeLock, FrameType.Error, new WorkerError(failure));
+                }
+
+                continue;
             }
 
             if (frame.Value.Type == FrameType.ToolRequest)

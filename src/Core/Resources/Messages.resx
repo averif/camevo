@@ -14,6 +14,17 @@
   <data name="Error_OutOfMemory" xml:space="preserve"><value>Converting this file needed too much memory and was stopped.</value></data>
   <data name="Error_WorkerCrashed" xml:space="preserve"><value>Something went wrong while converting this file. No file was created.</value></data>
   <data name="Error_Cancelled" xml:space="preserve"><value>Cancelled.</value></data>
+  <data name="Note_DataTextOnly" xml:space="preserve"><value>Converted document text only. Formatting and attachments may be omitted.</value></data>
+  <data name="Note_SheetValues" xml:space="preserve"><value>Converted values as text. Formulas and formatting are omitted.</value></data>
+  <data name="Note_FirstSheet" xml:space="preserve"><value>Exported the first sheet only. Formula-like text may have a leading apostrophe.</value></data>
+  <data name="Note_FlatExtraction" xml:space="preserve"><value>Extracted files into one folder. Duplicate names were numbered.</value></data>
+  <data name="Data_Pack" xml:space="preserve"><value>Create ZIP</value></data>
+  <data name="Data_Extract" xml:space="preserve"><value>Extract here</value></data>
+  <data name="Data_Shift" xml:space="preserve"><value>Shift timing</value></data>
+  <data name="Data_ShiftSuffix" xml:space="preserve"><value>shifted</value></data>
+  <data name="Error_UnsafeArchive" xml:space="preserve"><value>The archive has unsafe, encrypted or unsupported entries.</value></data>
+  <data name="Error_DiskFull" xml:space="preserve"><value>Not enough free space. Free up space or choose another output folder.</value></data>
+  <data name="Error_MediaOutputTooLarge" xml:space="preserve"><value>The output reached the 2 GiB limit. Try a shorter clip or a smaller format.</value></data>
   <data name="Error_CannotWriteOutput" xml:space="preserve"><value>Couldn't save next to the original. Choose an output folder in Settings.</value></data>
   <data name="Error_SourceUnreadable" xml:space="preserve"><value>Couldn't open this file. It may be in use or moved.</value></data>
   <data name="Error_Internal" xml:space="preserve"><value>Something went wrong. No file was created.</value></data>
@@ -28,7 +39,7 @@
   <data name="Wheel_FoldersNotSupported" xml:space="preserve"><value>Folders aren't supported yet.</value></data>
   <data name="Wheel_NoCommonTarget" xml:space="preserve"><value>No shared format.</value></data>
   <data name="Wheel_NoAudio" xml:space="preserve"><value>No supported media.</value></data>
-  <data name="Wheel_NoSupportedFiles" xml:space="preserve"><value>No supported images.</value></data>
+  <data name="Wheel_NoSupportedFiles" xml:space="preserve"><value>No supported files.</value></data>
 
   <!-- Skip reasons (SkipReason) -->
   <data name="Skip_Folder" xml:space="preserve"><value>Folder</value></data>

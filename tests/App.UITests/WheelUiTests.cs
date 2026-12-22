@@ -222,7 +222,7 @@ public class WheelUiTests
     [Theory]
     [InlineData("none", "Save the file first, then drag it.")]
     [InlineData("folder", "Folders aren't supported yet.")]
-    [InlineData("gif", "No supported images.")]
+    [InlineData("gif", "No supported files.")]
     public void Unsupported_selections_show_a_clear_message_and_no_items(string scenario, string message)
     {
         using var host = new Host("wheel", scenario);

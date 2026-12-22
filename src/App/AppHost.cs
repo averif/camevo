@@ -106,7 +106,7 @@ internal sealed class AppHost : IDisposable
 
         _wheelWindow = new WheelWindow();
         _custom = new CustomToolFlow(() => _settings, _pool, new RecentToolValuesStore(RecentToolValuesStore.DefaultPath), _toolCatalog, (c, f, p, o) => _conversions.StartTool(c, f, p, o), _log);
-        _wheel = new WheelController(_wheelWindow, _matrix, _toolCatalog, _screen, _log, (item, files) => _ = _conversions.Start(item, files), OnToolChosen, OnWheelClosed, _media is null ? null : _media.Converter.Probe.ProbeAsync);
+        _wheel = new WheelController(_wheelWindow, _matrix, _toolCatalog, _screen, _log, (item, files) => _ = _conversions.Start(item, files), OnToolChosen, OnWheelClosed, _media is null ? null : _media.Converter.Probe.ProbeAsync, _pool);
         _dropTarget = new OleDropTarget(_wheel, _wheelWindow.Handle);
         _dropTarget.SinkFailed += (_, ex) => _log.Error("drop sink: " + AppLog.Describe(ex));
         _wheel.DropTarget = _dropTarget;

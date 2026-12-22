@@ -26,6 +26,20 @@ public class ToolsWheelUiTests
     private static string Hub(Window wheel) => wheel.FindFirstDescendant(cf => cf.ByAutomationId("WheelHub"))?.Name ?? string.Empty;
 
     [Fact]
+    public void Subtitle_shift_and_zip_are_keyboard_accessible()
+    {
+        using var host = new Host("tools", "captions");
+        var wheel = Wheel(host);
+        Assert.Equal(["Shift timing", "Create ZIP"], ToolNames(wheel));
+        host.Press(VirtualKeyShort.RIGHT);
+        host.Press(VirtualKeyShort.UP);
+        host.Press(VirtualKeyShort.RIGHT);
+        Host.WaitFor(() => Hub(wheel) == "-1000 ms" ? "ok" : null, "negative shift");
+        host.Press(VirtualKeyShort.RETURN);
+        Assert.Equal("APPLY-TOOL Shift Shift1 1", host.WaitForStatus(s => s.StartsWith("APPLY", StringComparison.Ordinal), "apply"));
+    }
+
+    [Fact]
     public void One_png_shows_every_tool_but_combine_with_screen_reader_names()
     {
         using var host = new Host("tools", "png");
@@ -235,6 +249,7 @@ public class ToolsWheelPointerUiTests
     // one PNG 5 tools + 19 presets + 3 Custom (Compress, Resize, Crop); two files add Combine (3 + Custom)
     // but Crop loses Custom (one file only); an SVG has Resize, Crop, Rotate/Flip: 3 + 16 + 2.
     [Theory]
+    [InlineData("captions", "center", 9)]
     [InlineData("tracks", "center", 14)]
     [InlineData("movies", "center", 23)]
     [InlineData("movie", "center", 21)]

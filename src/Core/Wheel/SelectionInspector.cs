@@ -14,7 +14,7 @@ public static class SelectionInspector
     public const int MaxFiles = 2_000;
 
     public static async Task<IReadOnlyList<SelectedFile>> InspectAsync(IReadOnlyList<string> paths, CancellationToken cancellationToken,
-        Func<FileStream, CancellationToken, Task<MediaInfo>>? probe = null)
+        Func<FileStream, CancellationToken, Task<MediaInfo>>? probe = null, IDataRunner? dataRunner = null)
     {
         ArgumentNullException.ThrowIfNull(paths);
         var result = new List<SelectedFile>(Math.Min(paths.Count, MaxFiles));
@@ -27,11 +27,13 @@ public static class SelectionInspector
                 continue;
             }
 
+            var readable = false;
             DetectionResult detection;
             try
             {
                 await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.Asynchronous);
                 detection = await FormatDetector.DetectAsync(stream, cancellationToken).ConfigureAwait(false);
+                readable = true;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -39,17 +41,38 @@ public static class SelectionInspector
                 detection = DetectionResult.Unrecognized;
             }
 
-            result.Add(new SelectedFile(path, IsDirectory: false, detection));
+            result.Add(new SelectedFile(path, IsDirectory: false, detection, CanPack: readable && dataRunner is not null));
         }
 
-        if (probe is not null)
+        if (probe is not null || dataRunner is not null)
         {
             var files = result.ToArray();
             var options = new ParallelOptions { MaxDegreeOfParallelism = 2, CancellationToken = cancellationToken };
             await Parallel.ForEachAsync(Enumerable.Range(0, files.Length), options, async (i, ct) =>
             {
                 var file = files[i];
-                if (file.Detection.Media is not { } header)
+                if (file.CanPack && file.Detection.Media is null && file.Detection.Format is null &&
+                    file.Detection.UnsupportedName != "PDF" && dataRunner is not null)
+                {
+                    try
+                    {
+                        await using var input = SourceFile.OpenRead(file.Path);
+                        var answer = await dataRunner.RunDataAsync(DataJob.Inspect, input, ct).ConfigureAwait(false);
+                        if (answer.Length == 1 && DataFormats.Pairs.Any(p => (byte)p.From == answer[0]))
+                        {
+                            files[i] = file with { Data = (DataFormat)answer[0] };
+                        }
+                    }
+                    catch (Exception ex) when (ex is ConversionException or IOException or UnauthorizedAccessException)
+                    {
+                        // Keep the original unsupported detection. ZIP creation can still copy the bytes.
+                        ct.ThrowIfCancellationRequested();
+                    }
+
+                    return;
+                }
+
+                if (file.Detection.Media is not { } header || probe is null)
                 {
                     return;
                 }

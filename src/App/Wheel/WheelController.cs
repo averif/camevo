@@ -30,6 +30,7 @@ internal sealed class WheelController : IDropSink
     private readonly ToolCatalog _tools;
     private readonly IScreen _screen;
     private readonly AppLog _log;
+    private readonly IDataRunner? _dataRunner;
     private readonly Func<FileStream, CancellationToken, Task<MediaInfo>>? _probe;
     private readonly Action<WheelItem, IReadOnlyList<SelectedFile>> _startConversion;
     private readonly Action<ToolChoice, IReadOnlyList<SelectedFile>> _startTool;
@@ -61,9 +62,10 @@ internal sealed class WheelController : IDropSink
         Action<WheelItem, IReadOnlyList<SelectedFile>> startConversion,
         Action<ToolChoice, IReadOnlyList<SelectedFile>> startTool,
         Action wheelClosed,
-        Func<FileStream, CancellationToken, Task<MediaInfo>>? probe = null)
+        Func<FileStream, CancellationToken, Task<MediaInfo>>? probe = null, IDataRunner? dataRunner = null)
     {
         _probe = probe;
+        _dataRunner = dataRunner;
         _window = window;
         _matrix = matrix;
         _tools = tools;
@@ -392,7 +394,7 @@ internal sealed class WheelController : IDropSink
     {
         try
         {
-            var files = await Task.Run(() => SelectionInspector.InspectAsync(paths, ct, _probe), ct);
+            var files = await Task.Run(() => SelectionInspector.InspectAsync(paths, ct, _probe, _dataRunner), ct);
             if (ct.IsCancellationRequested || !ReferenceEquals(session, _session))
             {
                 return;

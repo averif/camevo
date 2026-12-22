@@ -79,8 +79,8 @@
 
   <!-- Help -->
   <data name="HelpTitle" xml:space="preserve"><value>How to use WheelConvt</value></data>
-  <data name="HelpText" xml:space="preserve"><value>1. Start dragging one or more images (from File Explorer, the desktop, or a browser's downloads list).
-2. While still holding the mouse button, tap {0} (press and release it quickly) for conversions, or {1} for file tools (compress, resize, crop, rotate, strip metadata, combine into a PDF). Tap the other key to switch wheels.
+  <data name="HelpText" xml:space="preserve"><value>1. Start dragging one or more files (from File Explorer, the desktop, or a browser's downloads list).
+2. While still holding the mouse button, tap {0} (press and release it quickly) for conversions, or {1} for file tools (including Create ZIP, Extract here and Shift timing). Tap the other key to switch wheels.
 3. Drop the files on a format or tool in the wheel, or use the arrow keys and press Enter. On the file tools wheel, a tool shows its choices on an outer ring: drop on one, or use the Up arrow to reach them. Esc closes the wheel.
 
 Without dragging: select files in File Explorer or on the desktop and press {2}. Choose with the mouse or the arrow keys and Enter.
@@ -89,7 +89,9 @@ New files are saved next to the originals (or in the folder chosen in Settings).
 
 Limitations: dragging from apps that run as administrator doesn't open the wheel. Pictures dragged straight from web pages and email attachments must be saved first.
 
-Privacy: WheelConvt works completely offline. Images are converted in an isolated, locked-down process that can't use the network or read your other files.</value></data>
+Document exports keep text. Spreadsheet exports keep values. CSV and TSV use the first sheet. Extract here puts all files in one folder and numbers duplicate names.
+
+WheelConvt works offline. File decoding runs in isolated workers.</value></data>
   <!-- Phase 2: File tools wheel -->
   <data name="ToolsWheelName" xml:space="preserve"><value>File tools wheel</value></data>
   <data name="WheelPresetItemName" xml:space="preserve"><value>{0}: {1}</value></data>

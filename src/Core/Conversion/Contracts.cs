@@ -46,6 +46,10 @@ public enum ConversionNote
     /// <summary>Compress to a target size: the smallest result still exceeds the target (it is kept
     /// because it is smaller than the original).</summary>
     TargetSizeNotReached,
+    DataTextOnly,
+    SheetValues,
+    FirstSheet,
+    FlatExtraction,
 }
 
 /// <summary>Why a tool wrote nothing for a file (reported as skipped, not failed).</summary>
@@ -114,6 +118,9 @@ public enum ConversionErrorCode
     /// <summary>A crop rectangle reaches outside the image or one of its pages (T9 decision C).</summary>
     CropOutsideImage,
     FrameUnavailable,
+    DiskFull,
+    MediaOutputTooLarge,
+    UnsafeArchive,
 }
 
 /// <summary>Typed failure. The message is for developers only; users see the text mapped from

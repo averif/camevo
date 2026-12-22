@@ -124,6 +124,20 @@ public static class MatrixDocument
         return sb.ToString();
     }
 
+    public static string RenderData()
+    {
+        var sb = new StringBuilder("\n## Documents, spreadsheets, subtitles and archives\n\n");
+        sb.Append($"{DataFormats.Pairs.Count} conversion pairs. Multi-file GZIP output contains a TAR archive.\n\n");
+        sb.Append("| Input | Outputs |\n|---|---|\n");
+        foreach (var group in DataFormats.Pairs.GroupBy(p => p.From))
+        {
+            sb.Append($"| {group.Key.Label()} | {string.Join(", ", group.Select(p => p.To.Label()))} |\n");
+        }
+
+        sb.Append("\nTools include " + string.Join(", ", Enum.GetValues<DataTool>().Select(t => t.Label())) + ".\n");
+        return sb.ToString();
+    }
+
     private static string MediaName(MediaHeader header, bool video) => header switch
     {
         MediaHeader.Asf => video ? "WMV" : "WMA",

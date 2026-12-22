@@ -36,8 +36,11 @@ internal sealed unsafe partial class SafeOutputFile : ISafeOutputFile
     private readonly FileStream _stream;
     private bool _committed;
 
-    private SafeOutputFile(SafeFileHandle handle)
+    internal string Folder { get; }
+
+    private SafeOutputFile(SafeFileHandle handle, string folder)
     {
+        Folder = folder;
         _handle = handle;
         _stream = new FileStream(handle, FileAccess.ReadWrite, 64 * 1024, isAsync: false);
     }
@@ -53,7 +56,7 @@ internal sealed unsafe partial class SafeOutputFile : ISafeOutputFile
         {
             var error = Marshal.GetLastPInvokeError();
             handle.Dispose();
-            throw new ConversionException(ConversionErrorCode.CannotWriteOutput, new Win32Exception(error));
+            throw OutputSpace.Failure(error);
         }
 
         if (!SetDisposition(handle, delete: true))
@@ -61,10 +64,10 @@ internal sealed unsafe partial class SafeOutputFile : ISafeOutputFile
             var error = Marshal.GetLastPInvokeError();
             handle.Dispose();
             TryDeleteAfterFailedSetup(temp);
-            throw new ConversionException(ConversionErrorCode.CannotWriteOutput, new Win32Exception(error));
+            throw OutputSpace.Failure(error);
         }
 
-        return new SafeOutputFile(handle);
+        return new SafeOutputFile(handle, Path.GetDirectoryName(temp)!);
     }
 
     public string Commit(IEnumerable<string> candidates)
@@ -76,7 +79,15 @@ internal sealed unsafe partial class SafeOutputFile : ISafeOutputFile
             throw new InvalidOperationException("Already committed.");
         }
 
-        _stream.Flush(flushToDisk: true);
+        try
+        {
+            _stream.Flush(flushToDisk: true);
+        }
+        catch (IOException ex)
+        {
+            throw OutputSpace.Failure(ex);
+        }
+
         if (!SetDisposition(_handle, delete: false))
         {
             throw Failure();
@@ -95,7 +106,7 @@ internal sealed unsafe partial class SafeOutputFile : ISafeOutputFile
             if (error is not (ERROR_ALREADY_EXISTS or ERROR_FILE_EXISTS))
             {
                 RestoreDeletePending();
-                throw new ConversionException(ConversionErrorCode.CannotWriteOutput, new Win32Exception(error));
+                throw OutputSpace.Failure(error);
             }
         }
 
@@ -129,7 +140,7 @@ internal sealed unsafe partial class SafeOutputFile : ISafeOutputFile
     }
 
     private ConversionException Failure() =>
-        new(ConversionErrorCode.CannotWriteOutput, new Win32Exception(Marshal.GetLastPInvokeError()));
+        OutputSpace.Failure(Marshal.GetLastPInvokeError());
 
     private void RestoreDeletePending()
     {

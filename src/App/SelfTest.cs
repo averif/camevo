@@ -34,7 +34,9 @@ internal static class SelfTest
             var jpg = await ConvertAsync(pool, ImageFormat.Jpeg, cancellationToken);
             var pdf = await ConvertAsync(pool, ImageFormat.Pdf, cancellationToken);
             var resized = await CheckResizeAsync(pool, cancellationToken);
-            var ok = resized && FormatDetector.Detect(jpg).Format == ImageFormat.Jpeg && pdf.AsSpan().StartsWith("%PDF-"u8);
+            using var caption = new MemoryStream("1\n00:00:00,000 --> 00:00:01,000\nTest\n"u8.ToArray());
+            var vtt = await pool.RunDataAsync(new DataJob(DataFormat.Srt, DataFormat.Vtt), caption, cancellationToken);
+            var ok = vtt.AsSpan().StartsWith("WEBVTT"u8) && resized && FormatDetector.Detect(jpg).Format == ImageFormat.Jpeg && pdf.AsSpan().StartsWith("%PDF-"u8);
             if (AppHost.PackagedMediaDirectory is { } directory)
             {
                 ok = ok && await CheckMediaAsync(directory, cancellationToken);
