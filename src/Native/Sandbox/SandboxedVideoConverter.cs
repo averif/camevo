@@ -85,14 +85,16 @@ public sealed class SandboxedVideoConverter : IConverter<VideoPair, VideoRequest
             var streams = sources[i].Info.Streams;
             var video = streams.First(s => s.Kind == MediaStreamKind.Video);
             var audio = streams.FirstOrDefault(s => s.Kind == MediaStreamKind.Audio);
-            filters.Add(FormattableString.Invariant($"[{i}:{video.Index}]setpts=PTS-STARTPTS,scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,format=yuv420p,fps=30[v{i}]"));
+            // FFmpeg already subtracts the input's common start time. Fill a late track
+            // to time zero with the first frame or silence so concat keeps the A/V offset.
+            filters.Add(FormattableString.Invariant($"[{i}:{video.Index}]scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,format=yuv420p,fps=30:start_time=0[v{i}]"));
             labels.Add(FormattableString.Invariant($"[v{i}]"));
             if (sound)
             {
                 // concat pads short audio to each video boundary. apad covers a silent final clip.
                 filters.Add(audio is null
                     ? FormattableString.Invariant($"anullsrc=r=48000:cl=stereo:d=0.01[a{i}]")
-                    : FormattableString.Invariant($"[{i}:{audio.Index}]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo[a{i}]"));
+                    : FormattableString.Invariant($"[{i}:{audio.Index}]aresample=48000:first_pts=0,aformat=channel_layouts=stereo[a{i}]"));
                 labels.Add(FormattableString.Invariant($"[a{i}]"));
             }
         }

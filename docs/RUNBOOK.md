@@ -75,7 +75,7 @@ ffprobe, all real media tests skip. Parser and process-failure tests always run.
 
 ```powershell
 $probePath = (Resolve-Path 'artifacts/phase3-probe').Path
-dotnet test tests/Native.Tests -c Release --filter 'FullyQualifiedName~MediaProbeTests|FullyQualifiedName~AudioEngineTests|FullyQualifiedName~VideoEngineTests|FullyQualifiedName~VideoToolTests|FullyQualifiedName~VideoMergeTests|FullyQualifiedName~MediaValidationTests|FullyQualifiedName~AudioToolTests' -e "WHEELCONVT_PROBE_DIR=$probePath"
+dotnet test tests/Native.Tests -c Release --filter 'FullyQualifiedName~MediaProbeTests|FullyQualifiedName~AudioEngineTests|FullyQualifiedName~VideoEngineTests|FullyQualifiedName~VideoToolTests|FullyQualifiedName~VideoMergeTests|FullyQualifiedName~MediaValidationTests|FullyQualifiedName~MediaTimingTests|FullyQualifiedName~AudioToolTests' -e "WHEELCONVT_PROBE_DIR=$probePath"
 ```
 
 For local use, pass the absolute tools directory and an allowance gate to
@@ -201,8 +201,11 @@ the clip. Frame exports one still. See the [preset list](CONVERSION_MATRIX.md).
    that both clips stay upright on a landscape canvas. Listen for sync at the
    join and check the original files are unchanged.
 
-The local MediaValidationTests use generated clips, including low-resolution
-video. Check real high-resolution recordings separately. A job can still reach
+MediaTimingTests cover a one-second 4K SDR clip and generated flashes and tones
+with different audio and video start times. For a real-world check, record two
+phone clips with a visible hand clap near each end. Convert and merge them.
+Compare each clap to the original, especially after the join. Check HDR color
+and long recordings separately. A job can still reach
 the 2 GiB output cap, five CPU minutes or ten minutes of elapsed time.
 
 ## Where things live on a user's PC

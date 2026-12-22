@@ -1,6 +1,6 @@
 # Handoff: where the project stands
 
-Last updated 2026-12-15. Read after CLAUDE.md and SPEC.md.
+Last updated 2026-12-22. Read after CLAUDE.md and SPEC.md.
 
 ## Current status
 
@@ -19,6 +19,14 @@ for public release blockers. No distribution has been approved.
 
 ### Media validation (SPEC §§5.2, 5.4, 6–7)
 
+Merge previously erased the time difference between tracks by resetting their
+timestamps independently. It now fills leading gaps with silence or the first
+frame on the input timeline. MediaTimingTests measure flash and tone onset
+within one frame at 30 fps before and after conversion and on both sides of
+a merge, with audio or video delayed by 300 ms. They also decode all twelve
+frames of a one-second 3840×2160 SDR conversion. Sustained 4K performance,
+real phone playback, variable frame rates and HDR fidelity remain unverified.
+
 The first clip's displayed orientation determines the merge canvas. A MOV
 with a 90-degree display rotation previously produced a landscape merge.
 The probe reads numeric rotation side data. Core preserves the encoded size
@@ -27,8 +35,7 @@ and swaps the canvas axes for quarter turns. FFmpeg still rotates the pixels.
 Local x64 tests cover a rotated MOV followed by VP9/Opus WebM, 30 minutes
 of FLAC to WAV, three minutes of low-resolution MOV to MP4, and both mergers
 with 16 handles and rejection of 17. These generated inputs exercise the
-worker pipeline. They do not establish playback sync, HDR fidelity or
-performance at phone camera resolutions.
+worker pipeline. Use the runbook for checks with real recordings.
 
 ### Local audio tools (SPEC §§2.3, 3, 6–7)
 
