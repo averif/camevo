@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from 'react'
-import { Check, Download, FileImage, FileText, Grid2x2, Image, Layers, LockKeyhole } from 'lucide-react'
+import { Download, FileImage, FileText, Grid2x2, Image, Layers, GripVertical } from 'lucide-react'
 import { convert, identify, type Format } from './convert'
 import lake from './lake.jpg'
 import coast from './coast.jpg'
@@ -127,9 +127,8 @@ export function Playground() {
         <button className="photo" {...draggableFile(source)} aria-label="Next sample image"
           onClick={() => select(format, samples[(samples.indexOf(source) + 1) % samples.length])}>
           <img draggable={false} src={source.url} alt=""/>
-          <strong>{source.name}</strong>
+          <strong><GripVertical size={15}/><span>{source.name}</span></strong>
         </button>
-        <span className="hint">Drag me</span>
       </div>
       <div className="wheel" role="group" aria-label="Choose an output format">
         {choices.map(([label, Icon, color], i) => <button key={label} data-format={label}
@@ -144,18 +143,20 @@ export function Playground() {
       <div className="slot output" aria-live="polite">
         {result && !error ? <a className="photo" href={result.url} download={name}>
           <img draggable={false} src={format === 'PDF' || format === 'TIFF' ? source.url : result.url} alt=""/>
-          <strong>{name}</strong><i><Check size={18} strokeWidth={3}/></i>
+          <strong>{name}</strong>
           <small><Download size={14}/>Save · {result.size >= 1048576 ? (result.size / 1048576).toFixed(1) + ' MB' : Math.ceil(result.size / 1024) + ' KB'}</small>
         </a> : <span>{error ? 'No output' : 'Converting…'}</span>}
       </div>
     </div>
-    <p role="status">{error || (dragging ? 'Drop on a format to convert.' : 'Drag a sample onto the wheel or tap a format.')}</p>
-    <div className="samples" role="group" aria-label="Sample images">
-      {samples.map(file => <button key={file.name} {...draggableFile(file)}
-        aria-pressed={file === source} onClick={() => select(format, file)}>
-        <img src={file.url} draggable={false} alt={file.name}/>
-      </button>)}
+    <div className="try">
+      <p role="status">{error || (dragging ? 'Drop on a format to convert.' : 'Try a sample')}</p>
+      <div className="samples" role="group" aria-label="Sample images">
+        {samples.map(file => <button key={file.name} title={file.name} {...draggableFile(file)}
+          aria-pressed={file === source} onClick={() => select(format, file)}>
+          <img src={file.url} draggable={false} alt={file.name}/>
+        </button>)}
+      </div>
+      {!dragging && !error && <p>or drop your own image</p>}
     </div>
-    <small className="privacy"><LockKeyhole size={13}/>Or drop your own JPG, PNG or WebP · 20 MB max</small>
   </div>
 }

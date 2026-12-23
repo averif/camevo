@@ -79,12 +79,14 @@ function App() {
   return <div id="top">
     <header><div className="wrap bar">
       <Brand/>
-      <nav><a href="#playground">Playground</a><a href="#how">How it works</a><a href="#features">Features</a><a href="#faq">FAQ</a></nav>
+      <nav><a href="#how">How it works</a><a href="#features">Features</a><a href="#faq">FAQ</a></nav>
       <button className="btn" onClick={download}><span className="windows"/>Get Camevo</button>
     </div></header>
     <main className="wrap">
       <section className="hero" id="playground">
-        <h1>File conversion,<br/>one <em>drag</em> away.</h1>
+        <h1>Convert files. <em>Stay private.</em></h1>
+        <p className="intro">In File Explorer, drag a file, tap <kbd>Shift</kbd> and drop it on a format.{' '}<br/>
+          Camevo converts it offline, right on your PC.</p>
         <Playground/>
       </section>
       <div className="strip">{features.map(([Icon, label]) =>
@@ -97,9 +99,9 @@ function App() {
       <section id="how" className="block">
         <div className="eyebrow"><span className="windows"/>Camevo for Windows</div>
         <h2>Three wheels in <em>File Explorer.</em></h2>
-        <p>Drag files in Explorer. Tap and release a key, then drop on a wheel option.</p>
+        <p>While dragging, tap a key to open its wheel.</p>
         <div className="keys">{demos.map(demo => <WheelPreview key={demo.key} demo={demo}/>)}</div>
-        <small>Hover or tap a segment to preview it. Change the shortcuts in Camevo’s settings.</small>
+        <small>Hover or tap a segment to see what it does.</small>
       </section>
       <section id="features" className="block split">
         <h2>Inside the<br/><em>desktop app.</em></h2>
@@ -112,11 +114,11 @@ function App() {
       <section className="block trust">
         <div className="eyebrow"><LockKeyhole size={16}/>Privacy</div>
         <h2>Your files stay <em>with you.</em></h2>
-        <p>The playground converts images in your browser. On Windows, you can disconnect from the internet and keep using Camevo in File Explorer.</p>
+        <p>The demo runs in your browser. The Windows app works offline.</p>
         <div className="safety">
-          <article><WifiOff/><h3>Local processing</h3><p>Convert sensitive documents and personal photos without sending copies to a conversion server.</p></article>
-          <article><Files/><h3>Separate copies</h3><p>Conversions keep the source file intact. Camevo adds a number if the output name is already taken.</p></article>
-          <article><Undo2/><h3>One-step undo</h3><p>Send the last conversion’s outputs to the Recycle Bin, even after a batch.</p></article>
+          <article><WifiOff/><h3>Local processing</h3><p>Your photos and documents stay on your device during conversion.</p></article>
+          <article><Files/><h3>Separate copies</h3><p>Keep every original. If a name is taken, Camevo numbers the new copy.</p></article>
+          <article><Undo2/><h3>One-step undo</h3><p>Undo sends the new files to the Recycle Bin, even for a whole batch.</p></article>
         </div>
       </section>
       <section id="faq" className="block split">
