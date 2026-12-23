@@ -22,11 +22,11 @@ namespace WheelConvt.App.Wheel;
 /// </summary>
 internal sealed partial class WheelWindow : Window
 {
-    public const double DipSize = 450;
+    public const double DipSize = 336;
     public const double OuterRadius = 140;
-    public const double InnerRadius = 64;
+    public const double InnerRadius = 54;
     private const double FaceRadius = 135.5;
-    internal static readonly Brush Edge = Frozen(Color.FromArgb(40, 104, 80, 53));
+    internal static readonly Pen Edge = new(Frozen(Color.FromArgb(70, 99, 106, 114)), 0.7);
     private const double Center = 150;
 
     private const double ToolOuterRadius = ToolWheelLayout.ToolOuterRadius;
@@ -39,6 +39,13 @@ internal sealed partial class WheelWindow : Window
     private string _toolsKey = string.Empty;
     private readonly TextBlock _hub = new();
     private readonly Grid _hubBox = new();
+    private readonly Border _pill = new()
+    {
+        CornerRadius = new CornerRadius(18),
+        MinHeight = 36,
+        VerticalAlignment = VerticalAlignment.Center,
+        IsHitTestVisible = false,
+    };
     private Brush _fill = Brushes.Transparent;
     private Brush _highlight = Brushes.Transparent;
     private Brush _text = Brushes.White;
@@ -49,7 +56,13 @@ internal sealed partial class WheelWindow : Window
     public WheelWindow()
     {
         InitializeComponent();
-        _hubBox.Children.Add(_hub);
+        _hubBox.Children.Add(_pill);
+        _hubBox.Children.Add(new Viewbox
+        {
+            Child = _hub,
+            StretchDirection = StretchDirection.DownOnly,
+            Margin = new Thickness(5, 3, 5, 3),
+        });
         Title = Strings.WheelName;
         AutomationProperties.SetName(this, Strings.WheelName);
         AutomationProperties.SetAutomationId(this, "Wheel");
@@ -167,7 +180,7 @@ internal sealed partial class WheelWindow : Window
     }
 
     /// <summary>Redraws everything from the session (call after any state change).</summary>
-    public void Render(WheelSession session)
+    public void Render(WheelSession session, string? source)
     {
         ArgumentNullException.ThrowIfNull(session);
         SetWheelName(session.Model?.Items.FirstOrDefault()?.Action != null ? Strings.ActionsName : Strings.WheelName);
@@ -184,9 +197,8 @@ internal sealed partial class WheelWindow : Window
             _segments[i].SetFill(on ? _highlight : _fill, on);
         }
 
-        // Keep live announcements available without placing a preview or duplicate label in the well.
-        _hub.Opacity = itemCount > 0 && session.State == WheelSessionState.Ready && !SystemParameters.HighContrast ? 0 : 1;
-        _hub.Text = HubTextFor(session);
+        var target = HubTextFor(session);
+        _hub.Text = source != null && session.State == WheelSessionState.Ready ? $"{source} → {target}" : target;
     }
 
     /// <summary>Redraws the File tools wheel from its session (call after any state change).</summary>
@@ -217,7 +229,6 @@ internal sealed partial class WheelWindow : Window
             _presetSegments[i].SetFill(on ? _highlight : _fill, on);
         }
 
-        _hub.Opacity = tools.Count > 0 && session.State == WheelSessionState.Ready && !SystemParameters.HighContrast ? 0 : 1;
         _hub.Text = session.State switch
         {
             WheelSessionState.Loading => Strings.WheelLoading,
@@ -318,7 +329,7 @@ internal sealed partial class WheelWindow : Window
         AddDisc(OuterRadius, _fill, 0);
         if (!SystemParameters.HighContrast)
         {
-            var well = new LinearGradientBrush(Color.FromRgb(253, 251, 247), Color.FromRgb(238, 235, 229), 90);
+            var well = new RadialGradientBrush(Colors.White, Color.FromRgb(242, 244, 246));
             well.Freeze();
             AddDisc(FaceRadius, well, 0);
         }
@@ -406,15 +417,15 @@ internal sealed partial class WheelWindow : Window
             var shape = items.Count switch
             {
                 1 => Annulus(InnerRadius, FaceRadius),
-                6 => LandingSector(i),
                 _ => Sector(mid - (sweep / 2) + 0.011, mid + (sweep / 2) - 0.011, InnerRadius, FaceRadius),
             };
             var item = items[i];
             var id = item.Action is { } action ? "WheelAction_" + action : "WheelItem_" + item.Label;
-            var fontSize = items.Count > 9 ? 9 : 10.9;
+            var fontSize = items.Count > 9 ? 11 : 14.5;
+            var glyph = item.Action != null ? WheelGlyph.For(id, i) : null;
             var maxWidth = Math.Min(60, sweep * 78);
-            var segment = new WheelSegment(shape, _fill, _stroke, item.Label, OnCircle(FaceRadius * 0.74, mid),
-                _text, ItemName(item), id, fontSize, maxWidth, WheelGlyph.For(id, i));
+            var segment = new WheelSegment(shape, _fill, _stroke, item.Label, OnCircle((FaceRadius + InnerRadius) / 2, mid),
+                _text, ItemName(item), id, fontSize, maxWidth, glyph);
             _segments.Add(segment);
             Root.Children.Add(segment);
         }
@@ -427,17 +438,27 @@ internal sealed partial class WheelWindow : Window
         var radius = _toolsShown ? ToolWheelLayout.HubRadius : InnerRadius;
         _hub.Foreground = _text;
         _hub.FontSize = 13;
-        _hub.Width = (radius * 2) - 8;
+        _hub.FontFamily = WheelSegment.LabelFont;
+        _hub.FontWeight = FontWeights.Bold;
+        _hub.MaxWidth = 130;
+        _pill.Background = SystemParameters.HighContrast ? _fill : Brushes.White;
+        _pill.Effect = SystemParameters.HighContrast ? null : new System.Windows.Media.Effects.DropShadowEffect
+        {
+            BlurRadius = 9,
+            ShadowDepth = 1,
+            Color = Color.FromRgb(32, 38, 46),
+            Opacity = 0.12,
+        };
         _hub.TextAlignment = TextAlignment.Center;
         _hub.TextWrapping = TextWrapping.Wrap;
         _hub.IsHitTestVisible = false;
         AutomationProperties.SetAutomationId(_hub, "WheelHub");
         AutomationProperties.SetLiveSetting(_hub, AutomationLiveSetting.Polite);
-        _hubBox.Width = _hub.Width;
-        _hubBox.Height = radius * 2;
+        _hubBox.Width = (radius * 2) - 14;
+        _hubBox.Height = radius * 1.5;
         _hub.VerticalAlignment = VerticalAlignment.Center;
-        Canvas.SetLeft(_hubBox, Center - radius + 4);
-        Canvas.SetTop(_hubBox, Center - radius);
+        Canvas.SetLeft(_hubBox, Center - (_hubBox.Width / 2));
+        Canvas.SetTop(_hubBox, Center - (_hubBox.Height / 2));
         Root.Children.Add(_hubBox);
     }
 
@@ -453,8 +474,9 @@ internal sealed partial class WheelWindow : Window
         }
         else
         {
-            _fill = Brushes.White;
-            _highlight = Frozen(Color.FromRgb(244, 91, 37));
+            _fill = new LinearGradientBrush(Color.FromRgb(247, 248, 249), Color.FromRgb(233, 236, 238), 90);
+            _fill.Freeze();
+            _highlight = Frozen(Color.FromRgb(250, 78, 10));
             _text = Frozen(Color.FromRgb(32, 31, 29));
             _stroke = null;
         }
@@ -470,23 +492,9 @@ internal sealed partial class WheelWindow : Window
     private static Point OnCircle(double radius, double angle) =>
         new(Center + (radius * Math.Sin(angle)), Center - (radius * Math.Cos(angle)));
 
-    // Same 400-unit rounded wedge and clockwise rotations as landing/main.tsx.
-    private static Geometry LandingSector(int index)
-    {
-        var shape = Geometry.Parse("M104 30 Q101 24 109 21 A201 201 0 0 1 291 21 Q299 24 296 30 L250 110 Q247 116 240 113 A96 96 0 0 0 160 113 Q153 116 150 110 Z").Clone();
-        var matrix = Matrix.Identity;
-        matrix.Translate(-200, -200);
-        matrix.Scale(FaceRadius / 200, FaceRadius / 200);
-        matrix.Rotate(index * 60);
-        matrix.Translate(Center, Center);
-        shape.Transform = new MatrixTransform(matrix);
-        shape.Freeze();
-        return shape;
-    }
-
     private static Geometry Sector(double a0, double a1, double inner, double outer)
     {
-        double corner = Math.Min(4.5, (a1 - a0) * inner / 5);
+        double corner = Math.Min(11, (a1 - a0) * inner / 4);
         var figure = new PathFigure { StartPoint = OnCircle(outer, a0 + (corner / outer)), IsClosed = true };
         var large = a1 - a0 > Math.PI;
         figure.Segments.Add(new ArcSegment(OnCircle(outer, a1 - (corner / outer)), new Size(outer, outer), 0, large, SweepDirection.Clockwise, true));

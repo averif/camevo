@@ -209,7 +209,7 @@ internal static class Program
         controller.Navigate(1);
         window.UpdateLayout();
         var visual = (FrameworkElement)window.Content;
-        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(600, 600, 128, 128, System.Windows.Media.PixelFormats.Pbgra32);
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)WheelWindow.DipSize, (int)WheelWindow.DipSize, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
         bitmap.Render(visual);
         var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
         encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));

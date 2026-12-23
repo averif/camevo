@@ -165,7 +165,8 @@ public class WheelUiTests
         }
 
         host.Press(VirtualKeyShort.RIGHT);
-        Host.WaitFor(() => Hub(wheel) == "MP3" ? "ok" : null, "highlight MP3");
+        var expected = scenario == "movie" ? "MOV → MP3" : "WAV → MP3";
+        Host.WaitFor(() => Hub(wheel) == expected ? "ok" : null, "highlight MP3");
         host.Press(VirtualKeyShort.RETURN);
         Assert.Equal("APPLY MP3 1", host.WaitForStatus(s => s.StartsWith("APPLY", StringComparison.Ordinal), "apply"));
     }
@@ -184,7 +185,13 @@ public class WheelUiTests
     public void Mixed_jpg_and_png_offers_png_and_jpg_for_the_other_file()
     {
         using var host = new Host("wheel", "jpg,png");
-        var names = ItemNames(Wheel(host));
+        var wheel = Wheel(host);
+        var names = ItemNames(wheel);
+        host.Press(VirtualKeyShort.RIGHT);
+        Host.WaitFor(() => Hub(wheel) == "JPG → PNG" ? "ok" : null, "skip existing PNG");
+        host.Press(VirtualKeyShort.RIGHT);
+        host.Press(VirtualKeyShort.RIGHT);
+        Host.WaitFor(() => Hub(wheel) == "2 files → WEBP" ? "ok" : null, "mixed inputs");
         Assert.Contains("Convert to PNG", names);
         Assert.Contains("Convert to JPG", names);
         Assert.DoesNotContain("Convert to HEIC", names);
@@ -196,11 +203,11 @@ public class WheelUiTests
         using var host = new Host("wheel", "png");
         var wheel = Wheel(host);
         host.Press(VirtualKeyShort.RIGHT);
-        Host.WaitFor(() => Hub(wheel) == "JPG" ? "ok" : null, "highlight JPG");
+        Host.WaitFor(() => Hub(wheel) == "PNG → JPG" ? "ok" : null, "highlight JPG");
         host.Press(VirtualKeyShort.RIGHT);
-        Host.WaitFor(() => Hub(wheel) == "WEBP" ? "ok" : null, "highlight WEBP");
+        Host.WaitFor(() => Hub(wheel) == "PNG → WEBP" ? "ok" : null, "highlight WEBP");
         host.Press(VirtualKeyShort.LEFT);
-        Host.WaitFor(() => Hub(wheel) == "JPG" ? "ok" : null, "back to JPG");
+        Host.WaitFor(() => Hub(wheel) == "PNG → JPG" ? "ok" : null, "back to JPG");
         host.Press(VirtualKeyShort.RETURN);
         Assert.Equal("APPLY JPG 1", host.WaitForStatus(s => s.StartsWith("APPLY", StringComparison.Ordinal), "apply"));
     }

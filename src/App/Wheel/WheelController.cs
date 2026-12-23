@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Windows.Media;
 using System.Windows.Threading;
 using WheelConvt.App.Logging;
+using WheelConvt.App.Resources;
 using WheelConvt.Core.Conversion;
 using WheelConvt.Core.Formats;
 using WheelConvt.Core.Interaction;
@@ -45,6 +46,7 @@ internal sealed class WheelController : IDropSink
     public event Action<FileAction, IReadOnlyList<string>>? ActionChosen;
     private ToolWheelSession _toolSession = new();
     private IReadOnlyList<SelectedFile> _files = [];
+    private string[] _sources = [];
     private CancellationTokenSource? _inspection;
     private long _releasedSince;
 
@@ -153,6 +155,7 @@ internal sealed class WheelController : IDropSink
 
         Kind = kind;
         _files = [];
+        _sources = [];
         _lastPointer = null;
         DropTarget?.BeginSession();
 
@@ -382,7 +385,10 @@ internal sealed class WheelController : IDropSink
         }
         else
         {
-            _window.Render(Active);
+            var active = Active;
+            var source = active == _session && active.Highlighted >= 0 && active.Highlighted < _sources.Length
+                ? _sources[active.Highlighted] : null;
+            _window.Render(active, source);
         }
     }
 
@@ -406,8 +412,33 @@ internal sealed class WheelController : IDropSink
                 }).ToArray(),
             };
         }
+        // Compute once per target, never on the pointer path. Skip files already in the target format.
+        _sources = model.Items.Select(item =>
+        {
+            var names = item.FileIndexes.Select(i => SourceLabel(files[i])).Distinct().Take(2).ToArray();
+            return names.Length == 1 ? names[0] : Strings.Format(Strings.WheelFileCount, item.FileIndexes.Count);
+        }).ToArray();
         _session.SetModel(model);
         _toolSession.SetModel(ToolWheelModel.Build(files, _tools));
+    }
+
+    private static string SourceLabel(SelectedFile file)
+    {
+        if (file.Data != DataFormat.Unknown)
+        {
+            return file.Data.Label();
+        }
+        if ((file.Video ?? file.Audio?.Header) is { } media)
+        {
+            return media switch
+            {
+                MediaHeader.Asf => file.Video != null || file.Audio?.HasVideo == true ? "WMV" : "WMA",
+                MediaHeader.QuickTime => "MOV",
+                MediaHeader.Matroska => "MKV",
+                _ => media.ToString().ToUpperInvariant(),
+            };
+        }
+        return file.Detection.Format?.Label() ?? Strings.WheelOneFile;
     }
 
     private void StartInspection(DragPayload payload)

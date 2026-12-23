@@ -4,10 +4,10 @@ Last updated 2026-12-23. Read after CLAUDE.md and SPEC.md.
 
 ## Current status
 
-The Windows conversion wheel uses the landing page's six-sector path and
-clockwise image order, filtered to enabled targets. Its empty center keeps
-screen-reader announcements. Loading, error and high-contrast states retain
-visible text. To inspect the WPF layout after a Release check, run
+The compact wheel shows bold format labels in landing-page order and a
+live source → target pill. Mixed inputs show the eligible count instead of
+a single source format. The Windows wheel is 336 DIPs including its shadow.
+To inspect the WPF layout after a Release check, run
 `artifacts/check/bin/App.TestHost/release/WheelConvt.App.TestHost.exe render-wheel heic artifacts/wheel-review/heic`.
 The host renders only its wheel to wheel.png. Use png, tools or actions for
 other layouts.

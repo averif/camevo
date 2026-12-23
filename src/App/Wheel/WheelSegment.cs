@@ -9,6 +9,7 @@ namespace WheelConvt.App.Wheel;
 /// "Convert to PNG" (screen readers, FlaUI). Not focusable: the overlay never takes focus.</summary>
 internal sealed class WheelSegment : FrameworkElement
 {
+    internal static readonly FontFamily LabelFont = new("Segoe UI Variable Display, Segoe UI");
     private readonly Geometry _geometry;
     private readonly Pen? _stroke;
     private readonly string _label;
@@ -31,7 +32,7 @@ internal sealed class WheelSegment : FrameworkElement
         _glyph = glyph;
         _rotation = rotation;
         _compact = compact;
-        _label = label == "WEBP" ? "WebP" : label;
+        _label = label;
         _labelCenter = labelCenter;
         _text = text;
         AutomationProperties.SetName(this, automationName);
@@ -56,13 +57,7 @@ internal sealed class WheelSegment : FrameworkElement
     protected override void OnRender(DrawingContext drawingContext)
     {
         var ink = IsHighlighted ? (_stroke != null ? SystemColors.HighlightTextBrush : Brushes.White) : _text;
-        if (_stroke == null)
-        {
-            drawingContext.PushTransform(new TranslateTransform(0, 0.7));
-            drawingContext.DrawGeometry(WheelWindow.Edge, new Pen(WheelWindow.Edge, 0.9), _geometry);
-            drawingContext.Pop();
-        }
-        drawingContext.DrawGeometry(_fill, _stroke, _geometry);
+        drawingContext.DrawGeometry(_fill, _stroke ?? (IsHighlighted ? null : WheelWindow.Edge), _geometry);
 
         // The label is drawn here (not as a separate TextBlock) so assistive tech sees one item per
         // segment, named "Convert to PNG", without a duplicate "PNG" text element.
@@ -70,7 +65,7 @@ internal sealed class WheelSegment : FrameworkElement
             _label,
             System.Globalization.CultureInfo.CurrentUICulture,
             FlowDirection.LeftToRight,
-            new Typeface(SystemFonts.MessageFontFamily, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal),
+            new Typeface(LabelFont, FontStyles.Normal, _glyph == null && _fontSize >= 11 ? FontWeights.ExtraBold : FontWeights.Bold, FontStretches.Normal),
             _fontSize,
             ink,
             VisualTreeHelper.GetDpi(this).PixelsPerDip);
