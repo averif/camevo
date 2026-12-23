@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowDownToLine, ArrowUp, ChevronDown, FileText, FileSpreadsheet, Film, FolderArchive, Image, Music, Presentation, Subtitles, X } from 'lucide-react'
+import { Files, LockKeyhole, WifiOff, Undo2, ArrowDownToLine, ArrowUp, ChevronDown, FileText, FileSpreadsheet, Film, FolderArchive, Image, Music, Presentation, Subtitles, X } from 'lucide-react'
 import '@fontsource-variable/dm-sans'
 import '@fontsource/instrument-serif/400-italic.css'
-import { Playground } from './Playground'
+import { Playground, Segment } from './Playground'
 import './style.css'
 
 const features = [
@@ -18,12 +18,46 @@ const features = [
 ] as const
 
 const questions = [
-  ['What can I try on this page?', 'Choose one JPG, PNG or WebP up to 20 MB, 16 megapixels and 8,192 pixels per side. Click a wheel format and save the result on the right. Animated files use a still frame. PNG and WebP keep transparency. Other outputs use white behind transparent areas. PDF embeds a JPEG.'],
+  ['What can I try on this page?', 'Drag a sample or drop one JPG, PNG or WebP up to 20 MB, 16 megapixels and 8,192 pixels per side. Click a wheel format and save the result on the right. Animated files use a still frame. PNG and WebP keep transparency. Other outputs use white behind transparent areas. PDF embeds a JPEG.'],
   ['Do my files leave my device?', 'The playground runs in your browser without uploading your image. The Windows app also converts offline. Share opens the Windows share sheet so you can choose where to send a file.'],
   ['Can I convert a whole batch?', 'Yes. Drag a selection in Explorer and the wheel shows compatible options. Follow progress or cancel a running job. Conversions create separate files and number duplicate names. Undo sends the latest outputs to the Recycle Bin.'],
   ['Can I use the keyboard?', 'Select files in Explorer and press Ctrl + Alt + Space. Use the arrow keys to choose, Enter to apply or Esc to cancel. You can change the shortcut and all three wheel keys in Settings.'],
   ['What does the preview include?', 'The downloadable preview is an earlier, unrestricted Windows x64 build. Features vary by build. Audio and video require the private media preview. The planned Microsoft Store edition includes 30 free jobs each month, free file actions and a one-time Pro upgrade for unlimited conversions. Store purchases are not live.']
 ]
+
+const demos = [
+  { key: 'Shift', title: 'Convert', items: [
+    ['PNG', 'Keep transparency in a PNG.'], ['JPG', 'Turn HEIC photos into JPGs.'],
+    ['WebP', 'Make a WebP for your website.'], ['PDF', 'Save an image as a PDF page.'],
+    ['TIFF', 'Export a TIFF for editing.'], ['AVIF', 'Create a compact AVIF image.']
+  ] },
+  { key: 'Ctrl', title: 'Edit', items: [
+    ['Resize', 'Set dimensions or scale by percentage.'], ['Crop', 'Frame a photo with a preset or custom crop.'],
+    ['Rotate', 'Rotate or flip your selection.'], ['Metadata', 'Remove embedded image metadata.'],
+    ['Combine', 'Combine multiple photos into one PDF.'], ['Compress', 'Reduce image size with a preset or custom quality.']
+  ] },
+  { key: 'Alt', title: 'Organize', items: [
+    ['Share', 'Choose a destination in Windows Share.'], ['Float', 'Keep files on a floating shelf between windows.'],
+    ['Copy', 'Copy files to a destination folder.'], ['Move', 'Confirm a new location for the original files.'],
+    ['Copy path', 'Copy full paths, one per line.'], ['Terminal', 'Open a terminal in the selected folder.']
+  ] }
+]
+
+function WheelPreview({ demo }: { demo: typeof demos[number] }) {
+  const [index, setIndex] = useState(1)
+  return <article>
+    <h3>{demo.title}</h3>
+    <div className="wheel" role="group" aria-label={demo.title + ' preview'}>
+      {demo.items.map(([label], i) => <button key={label} aria-pressed={i === index}
+        className={i === index ? 'active' : ''} style={{ '--angle': i * 60 + 'deg' } as CSSProperties}
+        onMouseEnter={() => setIndex(i)} onClick={() => setIndex(i)}>
+        <Segment/><span>{label}</span>
+      </button>)}
+      <kbd className="hub">{demo.key}</kbd>
+    </div>
+    <p aria-live="polite">{demo.items[index][1]}</p>
+  </article>
+}
 
 function Brand() {
   return <a className="brand" href="#top"><span className="mark" aria-hidden="true">
@@ -55,15 +89,17 @@ function App() {
       </section>
       <div className="strip">{features.map(([Icon, label]) =>
         <a key={label} onClick={() => document.getElementById(label.split(' ')[0])?.setAttribute('open', '')} href={'#' + label.split(' ')[0]}><Icon/>{label.split(' ')[0]}</a>)}</div>
+      <section className="numbers" aria-label="Desktop features">
+        <article><strong>212</strong><h3>Conversion options</h3><p>127 format pairs, plus 85 in the private media preview.</p></article>
+        <article><strong>26</strong><h3>Editing tools</h3><p>15 for images, PDFs, archives and subtitles, plus 11 for media.</p></article>
+        <article><strong>6</strong><h3>File actions</h3><p>Share, float, copy, move, copy paths or launch a terminal.</p></article>
+      </section>
       <section id="how" className="block">
         <div className="eyebrow"><span className="windows"/>Camevo for Windows</div>
         <h2>Three wheels in <em>File Explorer.</em></h2>
-        <p>Start dragging files. Tap and release a key, then drop on your choice.</p>
-        <div className="keys">
-          <article><kbd>Shift</kbd><h3>Convert</h3><p>Choose a format that works for your entire selection. Keep the originals and undo the last conversion if you change your mind.</p></article>
-          <article><kbd>Ctrl</kbd><h3>Edit</h3><p>Crop a photo, merge PDFs or shift subtitles. The wheel adapts to your files and opens presets or custom controls.</p></article>
-          <article><kbd>Alt</kbd><h3>Organize</h3><p>Share, copy, move, copy paths or open a terminal. Float files and folders on a temporary shelf to drag them between windows.</p></article>
-        </div>
+        <p>Drag files in Explorer. Tap and release a key, then drop on a wheel option.</p>
+        <div className="keys">{demos.map(demo => <WheelPreview key={demo.key} demo={demo}/>)}</div>
+        <small>Hover or tap a segment to preview it. Change the shortcuts in Camevo’s settings.</small>
       </section>
       <section id="features" className="block split">
         <h2>Inside the<br/><em>desktop app.</em></h2>
@@ -72,6 +108,16 @@ function App() {
             <summary><Icon/>{label}<small>{preview ? 'Private preview' : pair}</small><ChevronDown/></summary>
             <p>{description}</p>
           </details>)}</div>
+      </section>
+      <section className="block trust">
+        <div className="eyebrow"><LockKeyhole size={16}/>Privacy</div>
+        <h2>Your files stay <em>with you.</em></h2>
+        <p>The playground converts images in your browser. On Windows, you can disconnect from the internet and keep using Camevo in File Explorer.</p>
+        <div className="safety">
+          <article><WifiOff/><h3>Local processing</h3><p>Convert sensitive documents and personal photos without sending copies to a conversion server.</p></article>
+          <article><Files/><h3>Separate copies</h3><p>Conversions keep the source file intact. Camevo adds a number if the output name is already taken.</p></article>
+          <article><Undo2/><h3>One-step undo</h3><p>Send the last conversion’s outputs to the Recycle Bin, even after a batch.</p></article>
+        </div>
       </section>
       <section id="faq" className="block split">
         <h2>Common<br/><em>questions.</em></h2>
