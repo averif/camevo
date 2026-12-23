@@ -92,6 +92,8 @@ internal sealed partial class NotificationWindow : Window
             var n => Strings.Format(Strings.NotifyToolDoneMany, label, n),
         });
 
+    internal bool StorageError { get; set; }
+
     private void ShowSummary(BatchSummary summary, string headline)
     {
         _firstOutput = summary.Created.FirstOrDefault()?.OutputPath;
@@ -110,7 +112,15 @@ internal sealed partial class NotificationWindow : Window
             details.Add($"{Strings.Format(Strings.NotifySkipped, group.Count())}: {UserMessages.For(group.Key)}");
         }
 
-        var plainSkips = summary.Files.Count(f => f.Outcome == FileOutcome.Skipped && f.ToolSkip is null && f.MediaSkip is null);
+        if (StorageError)
+        {
+            details.Add(Strings.PlanStorageError);
+        }
+        else if (summary.Files.Any(f => f.Error == ConversionErrorCode.AllowanceExhausted))
+        {
+            details.Add(Strings.PlanLimit);
+        }
+        var plainSkips = summary.Files.Count(f => f.Error != ConversionErrorCode.AllowanceExhausted && f.Outcome == FileOutcome.Skipped && f.ToolSkip is null && f.MediaSkip is null);
         if (plainSkips > 0)
         {
             details.Add(Strings.Format(Strings.NotifySkipped, plainSkips));

@@ -8,6 +8,8 @@ param(
     [ValidateSet('win-x64', 'win-arm64')]
     [string[]]$Rid = @('win-x64', 'win-arm64'),
     [string]$Configuration = 'Release',
+    [ValidatePattern('^[0-9a-f]{32}$')]
+    [string]$StoreRun,
     [switch]$LocalCheck,
     [switch]$MediaPreview
 )
@@ -18,6 +20,7 @@ Set-Location $root
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_NOLOGO = '1'
 
+if ($StoreRun -and ($LocalCheck -or $MediaPreview)) { throw 'Store packaging requires an isolated standard build.' }
 if ($MediaPreview) {
     if (-not $PSBoundParameters.ContainsKey('Rid')) { $Rid = @('win-x64') }
     if ($Rid.Count -ne 1 -or $Rid[0] -ne 'win-x64' -or [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() -ne 'X64') {
@@ -50,7 +53,11 @@ function Add-PreviewMedia([string]$outputFolder, [string]$licenseFolder) {
 }
 
 foreach ($r in $Rid) {
-    if ($MediaPreview) {
+    if ($StoreRun) {
+        $out = Join-Path $root "artifacts/store/$StoreRun/$r"
+        New-Item -ItemType Directory -Path $out | Out-Null
+    }
+    elseif ($MediaPreview) {
         # Never put media binaries in the CI upload tree. Keep previous previews untouched.
         $out = Join-Path $root ("artifacts/phase3-preview/" + (Get-Date -Format 'yyyyMMdd-HHmmss') + "-$r")
         New-Item -ItemType Directory -Path $out | Out-Null
@@ -67,7 +74,7 @@ foreach ($r in $Rid) {
 
     # App and worker go into the same folder; both self-contained for the same runtime identifier.
     foreach ($proj in 'src/App/App.csproj', 'src/Worker/Worker.csproj') {
-        dotnet publish $proj -c $Configuration -r $r --self-contained true -o $out -p:PublishReadyToRun=false -p:DebugType=none "-p:MediaPreview=$($MediaPreview.IsPresent)"
+        dotnet publish $proj -c $Configuration -r $r --self-contained true -o $out -p:PublishReadyToRun=false -p:DebugType=none "-p:MediaPreview=$($MediaPreview.IsPresent)" "-p:StoreBuild=$([bool]$StoreRun)"
         if ($LASTEXITCODE -ne 0) { Write-Host "FAILED: publish $proj ($r)" -ForegroundColor Red; exit 1 }
     }
 

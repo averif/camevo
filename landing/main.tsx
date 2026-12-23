@@ -19,6 +19,7 @@ const steps = [
 ] as const
 
 const questions = [
+  ['Is WheelConvt free?', 'The downloadable preview is unrestricted. The planned Microsoft Store edition includes 30 free conversions each month, with a one-time Pro purchase for unlimited conversions. File actions are free.'],
   ['Which formats can I convert?', 'Open JPG, PNG, WebP, HEIC, TIFF, AVIF, SVG and BMP files. Choose JPG, PNG, WebP, TIFF, AVIF or PDF as your output. The wheel shows compatible formats for your selection.'],
   ['Do my files leave my computer?', 'All image processing happens on your Windows PC. You can disconnect from the internet and keep converting.'],
   ['What happens to the original files?', 'WheelConvt writes a separate copy and adds a number if the name is already taken. Undo moves the latest outputs to the Recycle Bin.'],
@@ -127,7 +128,7 @@ function App() {
             <button className="btn orange" onClick={download}><span className="windows"/>Download for Windows</button>
             <a className="watch" href="#how"><Play size={16} fill="currentColor"/>How it works</a>
           </div>
-          <div className="benefits"><span><WifiOff/>100% offline</span><span><ShieldCheck/>Originals safe</span><span><Zap/>Batch ready</span></div>
+          <div className="benefits"><span><WifiOff/>Offline conversions</span><span><ShieldCheck/>Originals safe</span><span><Zap/>Batch ready</span></div>
         </div>
         <Wheel/>
       </div>
@@ -160,7 +161,9 @@ function App() {
     <footer><div className="wrap">
       <div className="footlinks">
         <a href="#how">How it works</a><a href="#tools">Tools</a><a href="#formats">Formats</a>
-        <a href="#faq">FAQ</a><a href="#top">Back to top <ArrowUp size={16}/></a>
+        <a href="#faq">FAQ</a>
+        <a href="./legal/privacy.html">Privacy</a><a href="./legal/terms.html">Terms</a><a href="./legal/refunds.html">Refunds</a>
+        <a href="#top">Back to top <ArrowUp size={16}/></a>
       </div>
       <Brand/>
     </div></footer>

@@ -26,6 +26,8 @@ public sealed record WorkerPoolOptions
     /// <summary>Upper bound on output bytes accepted from a worker.</summary>
     public long MaxOutputBytes { get; init; } = 4L * 1024 * 1024 * 1024;
 
+    public bool StoreInstall { get; init; }
+
     public string ContainerName { get; init; } = AppContainerProfile.DefaultName;
 }
 
@@ -55,8 +57,17 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IPrevi
         }
 
         _options = options;
-        _container = AppContainerProfile.CreateOrOpen(options.ContainerName);
-        _container.GrantReadExecute(Path.GetDirectoryName(Path.GetFullPath(options.WorkerPath))!);
+        if (options.StoreInstall)
+        {
+            // Windows owns access to the immutable package directory. Never edit its ACL.
+            using var process = System.Diagnostics.Process.GetCurrentProcess();
+            _container = AppContainerProfile.CreateOrOpen($"WheelConvt.StoreWorker.{process.SessionId}");
+        }
+        else
+        {
+            _container = AppContainerProfile.CreateOrOpen(options.ContainerName);
+            _container.GrantReadExecute(Path.GetDirectoryName(Path.GetFullPath(options.WorkerPath))!);
+        }
         _slots = new SemaphoreSlim(options.MaxWorkers, options.MaxWorkers);
         CleanContainerTemp(_container);
     }
@@ -466,6 +477,10 @@ public sealed class SandboxedWorkerPool : IConversionRunner, IToolRunner, IPrevi
         }
 
         _slots.Dispose();
+        if (_options.StoreInstall)
+        {
+            _ = SandboxMethods.DeleteAppContainerProfile(_container.Name);
+        }
     }
 }
 

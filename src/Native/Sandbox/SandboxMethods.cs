@@ -232,6 +232,9 @@ internal static unsafe partial class SandboxMethods
     public static partial uint WaitForSingleObject(nint handle, uint milliseconds);
 
     [LibraryImport("userenv.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int DeleteAppContainerProfile(string pszAppContainerName);
+
+    [LibraryImport("userenv.dll", StringMarshalling = StringMarshalling.Utf16)]
     public static partial int CreateAppContainerProfile(string pszAppContainerName, string pszDisplayName, string pszDescription, nint pCapabilities, uint dwCapabilityCount, out nint ppSidAppContainerSid);
 
     [LibraryImport("userenv.dll", StringMarshalling = StringMarshalling.Utf16)]

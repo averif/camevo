@@ -76,6 +76,27 @@ public static class Strings
 
     public static string WheelOneFile => Get("WheelOneFile");
 
+    public static string TrayPlan => Get("TrayPlan");
+    public static string PlanLimit => Get("PlanLimit");
+    public static string PlanStorageError => Get("PlanStorageError");
+    public static string PlanPreview => Get("PlanPreview");
+    public static string PlanFree => Get("PlanFree");
+    public static string PlanPro => Get("PlanPro");
+    public static string PlanRules => Get("PlanRules");
+    public static string PlanBuy => Get("PlanBuy");
+    public static string PlanRestore => Get("PlanRestore");
+    public static string PlanUpdate => Get("PlanUpdate");
+    public static string PlanUnavailable => Get("PlanUnavailable");
+    public static string PlanPending => Get("PlanPending");
+    public static string PlanCancelled => Get("PlanCancelled");
+    public static string PlanRestored => Get("PlanRestored");
+    public static string PlanLoading => Get("PlanLoading");
+    public static string PlanPrivacy => Get("PlanPrivacy");
+    public static string PlanTerms => Get("PlanTerms");
+    public static string PlanRefunds => Get("PlanRefunds");
+    public static string PlanOpenError => Get("PlanOpenError");
+    public static string PlanStartup => Get("PlanStartup");
+    public static string PlanPreviewInfo => Get("PlanPreviewInfo");
     public static string TraySettings => Get("TraySettings");
 
     public static string TrayHelp => Get("TrayHelp");

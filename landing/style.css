@@ -134,7 +134,7 @@ kbd {display:inline-block;font-family:inherit;font-size:.85em;font-weight:650;li
 .closing button {margin:auto}
 footer {background:#211f1d;color:#fcfbf8;padding:42px 0 54px}
 footer .wrap {container-type:inline-size}
-.footlinks {gap:28px;font-size:15px}
+.footlinks {flex-wrap:wrap;gap:18px 28px;font-size:15px}
 .footlinks a {gap:7px}
 .footlinks a:last-child {margin-left:auto}
 .footlinks a:hover {color:#ff905c}

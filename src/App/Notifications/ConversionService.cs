@@ -14,6 +14,7 @@ namespace WheelConvt.App.Notifications;
 /// notification window. Remembers the last finished batch for Undo. UI thread for all public members.</summary>
 internal sealed class ConversionService
 {
+    private readonly MonthlyAllowance? _meter;
     private readonly Func<AppSettings> _settings;
     private readonly DataBatchPipeline? _data;
     private readonly MediaBatchPipeline? _media;
@@ -24,16 +25,18 @@ internal sealed class ConversionService
     private readonly Lazy<NotificationWindow> _window;
     private CancellationTokenSource? _current;
 
-    public ConversionService(Func<AppSettings> settings, IConversionRunner runner, IToolRunner toolRunner, IOutputFileFactory outputs, CapabilityMatrix matrix, ToolCatalog tools, IRecycleBin recycleBin, AppLog log, int maxParallel, MediaBatchPipeline? media = null)
+    public ConversionService(Func<AppSettings> settings, IConversionRunner runner, IToolRunner toolRunner, IOutputFileFactory outputs, CapabilityMatrix matrix, ToolCatalog tools, IRecycleBin recycleBin, AppLog log, int maxParallel, MediaBatchPipeline? media = null, MonthlyAllowance? meter = null)
     {
         _settings = settings;
         _media = media;
+        _meter = meter;
+        IAllowanceGate gate = meter is null ? AlwaysAllowGate.Instance : meter;
         if (runner is IDataRunner data)
         {
-            _data = new DataBatchPipeline(data, outputs, AlwaysAllowGate.Instance, maxParallel);
+            _data = new DataBatchPipeline(data, outputs, gate, maxParallel);
         }
-        _pipeline = new BatchPipeline(runner, outputs, AlwaysAllowGate.Instance, matrix, maxParallel);
-        _tools = new ToolBatchPipeline(toolRunner, outputs, AlwaysAllowGate.Instance, tools, maxParallel);
+        _pipeline = new BatchPipeline(runner, outputs, gate, matrix, maxParallel);
+        _tools = new ToolBatchPipeline(toolRunner, outputs, gate, tools, maxParallel);
         _recycleBin = recycleBin;
         _log = log;
         _window = new Lazy<NotificationWindow>(() =>
@@ -44,6 +47,8 @@ internal sealed class ConversionService
             return w;
         });
     }
+
+    public event Action? Completed;
 
     public BatchSummary? LastSummary { get; private set; }
 
@@ -169,6 +174,10 @@ internal sealed class ConversionService
     /// Undo offer. <paramref name="what"/> names the target or tool for the log (never a file name).</summary>
     private async Task RunAsync(string what, int fileCount, Func<AppSettings, IProgress<BatchProgress>, CancellationToken, Task<BatchSummary>> run, Action<NotificationWindow, BatchSummary> show, bool merging = false)
     {
+        if (_current != null)
+        {
+            return;
+        }
         var settings = _settings();
         using var cts = new CancellationTokenSource();
         _current = cts;
@@ -184,7 +193,10 @@ internal sealed class ConversionService
         });
         try
         {
+            _meter?.BeginBatch();
             var summary = await run(settings, progress, cts.Token);
+            _meter?.Finish(summary);
+            window.StorageError = _meter?.StorageError == true;
             LastSummary = summary;
             _log.Info($"batch {what}: {summary.Succeeded} ok, {summary.Failed} failed, {summary.Skipped} skipped, {summary.Cancelled} cancelled"
                 + string.Concat(summary.Files.Where(f => f.Error is not null).GroupBy(f => f.Error).Select(g => $"; {g.Key} x{g.Count()}"))
@@ -209,9 +221,11 @@ internal sealed class ConversionService
         }
         finally
         {
+            _meter?.EndBatch();
             if (ReferenceEquals(_current, cts))
             {
                 _current = null;
+                Completed?.Invoke();
             }
         }
     }

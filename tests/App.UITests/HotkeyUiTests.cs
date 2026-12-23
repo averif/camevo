@@ -108,6 +108,19 @@ public sealed class HotkeyUiTests : IDisposable
 
     // ---- Settings: the shortcut box (decision B) ----
 
+    [Fact]
+    public void StoreCheckoutNeedsAnActiveLicenseAndRestoreRefreshesIt()
+    {
+        using var host = new Host("plan", _dir);
+        var window = Host.WaitFor(() => host.TopLevel("Plan"), "plan");
+        Host.Find(window, cf => cf.ByText("30 of 30 free conversions left"), "free");
+        Host.Find(window, cf => cf.ByText("Unlock Pro · USD 9.99 once"), "buy").AsButton().Invoke();
+        Host.Find(window, cf => cf.ByText("Purchase not confirmed. Use Restore purchases before trying again."), "pending");
+        Host.Find(window, cf => cf.ByText("30 of 30 free conversions left"), "still free");
+        Host.Find(window, cf => cf.ByText("Restore purchases"), "restore").AsButton().Invoke();
+        Host.Find(window, cf => cf.ByText("WheelConvt Pro · Unlimited conversions"), "Pro");
+    }
+
     private static Window Settings(Host host) => Host.WaitFor(() => host.TopLevel("Settings"), "settings window");
 
     private static void Save(Window settings) => Host.Find(settings, cf => cf.ByAutomationId("SaveSettings"), "Save").AsButton().Invoke();

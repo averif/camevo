@@ -1,5 +1,29 @@
 # Runbook
 
+## Microsoft Store builds
+
+Use PowerShell 7.2+ on Windows x64 with the Windows SDK x64 packaging tools.
+Run from the repository root. Set $sdk to the directory containing MakeAppx.exe
+and SignTool.exe. The local verification used SDK BuildTools 10.0.26100.9457.
+
+~~~powershell
+$sdk = 'artifacts/sdk9457'
+./scripts/store.ps1 -SdkBin $sdk -TestSign
+~~~
+
+Omit -TestSign for unsigned local packages. Local runs generate fresh layouts,
+logos and two packages in artifacts/store under a unique run ID. Allow at least
+1 GB free in addition to the SDK and build caches. The test certificates are
+short-lived, self-signed and never added to a trust store. The script deletes
+its temporary PFX files. Do not distribute these packages. The loose app in
+a Store layout requires package identity for ordinary startup. Use the regular
+publish script with -LocalCheck for a runnable unpackaged preview.
+
+To recheck each package run `./scripts/verify-msix.ps1 -Path <msix-file>`.
+This compares payload blocks against the embedded SHA-256 map. It does not
+establish publisher trust. See [Store submission](STORE_SUBMISSION.md) before
+making a release candidate.
+
 ## Everyday commands
 
 | Task | Command |

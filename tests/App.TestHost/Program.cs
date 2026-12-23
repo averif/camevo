@@ -128,6 +128,12 @@ internal static class Program
                     hotkeyStart.Click += (_, _) => HotkeyScenario.Run(args, statusWindow, Report);
                     panel.Children.Add(hotkeyStart);
                     break;
+                case "plan":
+                    using (var meter = new MonthlyAllowance(Path.Combine(args[1], "usage"), TimeProvider.System))
+                    {
+                        new PlanWindow(new StorePlan(new TestCheckout(), meter)).ShowDialog();
+                    }
+                    break;
                 case "settings":
                     // "settings taken": every shortcut but the default counts as used by another app.
                     Func<Hotkey, Native.Shell.HotkeyRegistration>? probe = args.ElementAtOrDefault(1) == "taken"

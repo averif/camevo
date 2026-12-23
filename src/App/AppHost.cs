@@ -51,6 +51,8 @@ internal sealed class AppHost : IDisposable
     private (FileAction Action, IReadOnlyList<string> Paths)? _pendingAction;
     private OleDropTarget? _dropTarget;
     private LowLevelInputHook? _hook;
+    private readonly StorePlan? _plan = StorePlan.Create();
+    private PlanWindow? _planWindow;
     private TrayIcon? _tray;
     private LocalAudioTools? _media;
     private ConversionService? _conversions;
@@ -84,8 +86,12 @@ internal sealed class AppHost : IDisposable
 
     public void Start()
     {
-        _pool = new SandboxedWorkerPool(new WorkerPoolOptions { WorkerPath = Path.Combine(AppContext.BaseDirectory, "WheelConvt.Worker.exe") });
-        var directory = PackagedMediaDirectory ?? Environment.GetEnvironmentVariable("WHEELCONVT_AUDIO_DIR");
+        _pool = new SandboxedWorkerPool(new WorkerPoolOptions { StoreInstall = _plan != null, WorkerPath = Path.Combine(AppContext.BaseDirectory, "WheelConvt.Worker.exe") });
+        if (_plan != null)
+        {
+            _ = _plan.RefreshAsync();
+        }
+        var directory = _plan != null ? null : PackagedMediaDirectory ?? Environment.GetEnvironmentVariable("WHEELCONVT_AUDIO_DIR");
         var parallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
         var outputs = new SafeOutputFileFactory();
         MediaBatchPipeline? mediaPipeline = null;
@@ -106,7 +112,8 @@ internal sealed class AppHost : IDisposable
             }
         }
 
-        _conversions = new ConversionService(() => _settings, _pool, _pool, outputs, _matrix, _toolCatalog, new RecycleBin(), _log, parallelism, mediaPipeline);
+        _conversions = new ConversionService(() => _settings, _pool, _pool, outputs, _matrix, _toolCatalog, new RecycleBin(), _log, parallelism, mediaPipeline, _plan?.Meter);
+        _conversions.Completed += () => _planWindow?.UpdateCount();
 
         _wheelWindow = new WheelWindow();
         _custom = new CustomToolFlow(() => _settings, _pool, new RecentToolValuesStore(RecentToolValuesStore.DefaultPath), _toolCatalog, (c, f, p, o) => _conversions.StartTool(c, f, p, o), _log);
@@ -133,7 +140,7 @@ internal sealed class AppHost : IDisposable
         _hook = new LowLevelInputHook(_input.Writer);
         _pump = Task.Run(() => PumpAsync(_cts.Token));
 
-        _tray = new TrayIcon(Tooltip(), OpenSettings, ShowHelp, () => _conversions.UndoLast("tray"), () => _conversions.CanUndo, () => _conversions.Cancel(), () => Application.Current.Shutdown());
+        _tray = new TrayIcon(Tooltip(), OpenSettings, ShowHelp, () => _conversions.UndoLast("tray"), () => _conversions.CanUndo, () => _conversions.Cancel(), () => Application.Current.Shutdown(), OpenPlan);
         RegisterHotkey(announceProblems: true);
         _log.Info("ready");
     }
@@ -358,6 +365,28 @@ internal sealed class AppHost : IDisposable
         return new Size(Math.Max(200, (work.Right - work.Left) * 0.8 / scale - 40), Math.Max(150, (work.Bottom - work.Top) * 0.8 / scale - 220));
     }
 
+    private void OpenPlan()
+    {
+        if (_planWindow == null)
+        {
+            _planWindow = new PlanWindow(_plan);
+            _planWindow.Closed += (_, _) => _planWindow = null;
+            _planWindow.Show();
+        }
+        else
+        {
+            _planWindow.Activate();
+        }
+    }
+
+    private async Task SetStartupAsync(bool enabled)
+    {
+        if (!await StorePlan.StartupAsync(enabled))
+        {
+            MessageBox.Show(Strings.PlanStartup, Strings.TrayPlan);
+        }
+    }
+
     private void OpenSettings()
     {
         var window = new SettingsWindow(_settings, ProbeHotkey);
@@ -366,6 +395,7 @@ internal sealed class AppHost : IDisposable
             return;
         }
 
+        bool startupChanged = updated.StartWithWindows != _settings.StartWithWindows;
         _settings = updated;
         _store.Save(updated);
         _log.DebugEnabled = updated.DebugLogging;
@@ -378,7 +408,14 @@ internal sealed class AppHost : IDisposable
 
         try
         {
-            _startup.Set(updated.StartWithWindows, Environment.ProcessPath!);
+            if (_plan == null)
+            {
+                _startup.Set(updated.StartWithWindows, Environment.ProcessPath!);
+            }
+            else if (startupChanged)
+            {
+                _ = SetStartupAsync(updated.StartWithWindows);
+            }
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
         {
@@ -424,6 +461,7 @@ internal sealed class AppHost : IDisposable
 
         _pool?.Dispose();          // 3. kill workers (kill-on-close would do it anyway)
         _media?.Dispose();
+        _plan?.Meter.Dispose();
         _cts.Dispose();
         _log.Info("stopped");
     }

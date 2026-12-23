@@ -21,6 +21,13 @@
     <DefineConstants>$(DefineConstants);MEDIA_PREVIEW</DefineConstants>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(StoreBuild)' == 'true'">
+    <DefineConstants>$(DefineConstants);STORE_BUILD</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="../../landing/public/legal/*" Link="legal/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <Compile Include="../Native/Shell/DesktopShare.cs" Link="Actions/DesktopShare.cs" />
     <Using Remove="System.Windows.Forms" />

@@ -199,4 +199,25 @@ WheelConvt works offline. File decoding runs in isolated workers.</value></data>
   <data name="ShareCount" xml:space="preserve"><value>{0} item(s) from WheelConvt</value></data>
   <data name="ActionOne" xml:space="preserve"><value>1 item</value></data>
   <data name="ActionMany" xml:space="preserve"><value>{0} items</value></data>
+  <data name="TrayPlan" xml:space="preserve"><value>Plan and updates</value></data>
+  <data name="PlanLimit" xml:space="preserve"><value>Monthly limit reached. Open Plan and updates in the tray for renewal details or Pro.</value></data>
+  <data name="PlanStorageError" xml:space="preserve"><value>Can’t access the free allowance. Check disk space, close other instances and try again.</value></data>
+  <data name="PlanPreview" xml:space="preserve"><value>Unrestricted local preview</value></data>
+  <data name="PlanFree" xml:space="preserve"><value>{0} of {1} free conversions left</value></data>
+  <data name="PlanPro" xml:space="preserve"><value>WheelConvt Pro · Unlimited conversions</value></data>
+  <data name="PlanRules" xml:space="preserve"><value>Free conversions renew on the first day of each month at 00:00 UTC. Each successful input counts once. A merge counts once. File actions are free. Undo does not restore credits.</value></data>
+  <data name="PlanBuy" xml:space="preserve"><value>Unlock Pro · {0} once</value></data>
+  <data name="PlanRestore" xml:space="preserve"><value>Restore purchases</value></data>
+  <data name="PlanUpdate" xml:space="preserve"><value>Open Store updates</value></data>
+  <data name="PlanUnavailable" xml:space="preserve"><value>Microsoft Store is unavailable. Check your connection or sign in and try again.</value></data>
+  <data name="PlanPending" xml:space="preserve"><value>Purchase not confirmed. Use Restore purchases before trying again.</value></data>
+  <data name="PlanCancelled" xml:space="preserve"><value>Purchase cancelled.</value></data>
+  <data name="PlanRestored" xml:space="preserve"><value>No active Pro purchase found for this account.</value></data>
+  <data name="PlanLoading" xml:space="preserve"><value>Checking Microsoft Store…</value></data>
+  <data name="PlanPrivacy" xml:space="preserve"><value>Privacy</value></data>
+  <data name="PlanTerms" xml:space="preserve"><value>Terms</value></data>
+  <data name="PlanRefunds" xml:space="preserve"><value>Refunds</value></data>
+  <data name="PlanOpenError" xml:space="preserve"><value>Windows could not open the requested page.</value></data>
+  <data name="PlanStartup" xml:space="preserve"><value>Check WheelConvt in Windows Settings → Apps → Startup.</value></data>
+  <data name="PlanPreviewInfo" xml:space="preserve"><value>This preview has no purchase or automatic update service. Check for a new preview where you downloaded it.</value></data>
 </root>

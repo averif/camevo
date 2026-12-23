@@ -4,12 +4,18 @@ Last updated 2026-12-23. Read after CLAUDE.md and SPEC.md.
 
 ## Current status
 
+**Phase 7 local implementation (2026-12-23).** See [release status](PHASE7_REPORT.md)
+and [Partner Center checklist](STORE_SUBMISSION.md). Test identities are for local
+verification only. Do not publish, take payment or install a test certificate.
+The next release step needs the owner's Partner Center identity and reviewed
+policies. Installed sandbox, checkout, upgrade and uninstall still need device tests.
+
 **Phase 6 implementation (2026-12-23).** Alt opens File actions during
 a drag or an Explorer selection session. Folder-only and non-convertible
 selections default to Actions. The [file actions report](PHASE6_REPORT.md)
 covers Windows transfers, the shelf, Share and physical-device checks.
 The app and its UI test projects now target net10.0-windows10.0.17763.0.
-No conversion allowance is consumed. The next phase is licensing and release.
+File actions consume no conversion allowance.
 
 **Phase 5 implementation (2026-12-23).** The [Phase 5 report](PHASE5_REPORT.md)
 covers 14 new pairs, six PDF tools and the remaining fidelity and device checks.

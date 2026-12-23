@@ -4,6 +4,11 @@ An offline drag-and-drop file converter for Windows. Drag files, tap Shift, and 
 format in the wheel. See [SPEC.md](SPEC.md) for what we're building and [CLAUDE.md](CLAUDE.md) for
 how we work.
 
+**Phase 7** adds a separate Microsoft Store build with a free monthly
+allowance, one-time Pro checkout, purchase restoration and Store updates.
+Local previews stay unrestricted. [Release status and testing](docs/PHASE7_REPORT.md).
+No Store release or live purchase is available yet.
+
 **Phase 6** adds a third wheel. Drag files or folders and tap Alt for Share,
 Float, Copy, Move, Copy Path or Terminal. The same actions are available with
 the Explorer selection shortcut. [Read the file actions guide](docs/PHASE6_REPORT.md).
