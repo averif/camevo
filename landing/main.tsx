@@ -28,10 +28,9 @@ const questions = [
 ]
 
 function Brand() {
-  return <a className="brand" href="#top">
-    <img className="mark" src="./camevo.png" width="40" height="40" alt=""/>
-    <img className="wordmark" src="./wordmark.svg" width="105" height="22" alt="Camevo"/>
-  </a>
+  return <a className="brand" href="#top"><span className="mark" aria-hidden="true">
+    {Array.from({ length: 8 }, (_, i) => <i key={i} style={{ transform: 'rotate(' + i * 45 + 'deg)' }} />)}
+  </span>Camevo</a>
 }
 
 function Wheel() {

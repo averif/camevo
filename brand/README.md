@@ -2,9 +2,9 @@
 
 ![Camevo on light and dark backgrounds with Windows icon samples](Preview.png)
 
-The chameleon faces forward with a small smile. Three white breaks divide its
-outer curl into four sections, referencing the conversion wheel. The plum inner
-coil keeps the silhouette readable on a light background.
+The original landing-page wheel uses eight rounded orange segments set
+45 degrees apart. The standalone mark uses transparent gaps between
+segments so the wheel reads on light and dark backgrounds.
 
 ## Use
 
@@ -22,20 +22,16 @@ coil keeps the silhouette readable on a light background.
 
 | Role | Color |
 | --- | --- |
-| Amber | #FFAE00 |
-| Tangerine | #FF5411 |
-| Vermilion | #E82319 |
-| Raspberry | #B80048 |
-| Plum | #69074E |
+| Orange | #F45B25 |
 | Charcoal | #211F1D |
 | Paper | #FCFBF8 |
 
 ## Production
 
-Camevo.svg and Wordmark.svg are the editable masters. The production paths
-were drawn from an imagegen concept. The website and app use checked-in
-exports. To regenerate after editing either master, run these commands
-from the repository root.
+Camevo.svg and Wordmark.svg are the editable masters. The landing page
+uses the original CSS wheel and DM Sans lettering. The app, favicon and
+Store package use the exported wheel. To regenerate the assets, run these
+commands from the repository root.
 
 ~~~sh
 npm ci --prefix brand --ignore-scripts

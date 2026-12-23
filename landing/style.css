@@ -6,9 +6,9 @@ button {border:0;padding:0;background:none}
 header {position:relative;z-index:4;border-bottom:1px solid #eae7e1}
 .bar,.brand,nav,.btn,.tag,.actions,.watch,.benefits,.benefits span,.result,summary {display:flex;align-items:center}
 .bar {height:88px;justify-content:space-between}
-.brand {gap:5px}
-.wordmark {width:105px;height:auto;display:block}
-.mark {width:40px;height:40px;display:block;flex:none}
+.brand {gap:10px;letter-spacing:-1.2px;font-size:25px;font-weight:800}
+.mark {width:36px;height:36px;position:relative;display:block}
+.mark i {position:absolute;width:9px;height:15px;left:13.5px;top:0;background:var(--accent);transform-origin:50% 18px;border-radius:6px 6px 2px 2px;border:1px solid #fcfbf8}
 nav {gap:40px;font-size:15px;font-weight:550}
 nav a:hover,.watch:hover {color:var(--accent)}
 .btn {justify-content:center;gap:11px;border-radius:30px;font-size:15px;font-weight:650;padding:13px 23px;color:white;transition:transform .2s}
@@ -86,8 +86,7 @@ dialog p {margin-bottom:18px;font-size:16px}
   .actions {margin:26px 0 20px}
   .steps {grid-template-columns:1fr;gap:36px}
   .bar {height:74px}
-  .wordmark {width:82px}
-  .mark {width:32px;height:32px}
+  .brand {font-size:20px;gap:5px}
   .dark {font-size:13px;padding:11px 15px;gap:5px;margin-left:auto}
   .menu {display:flex;margin-left:14px}
   nav {display:none;position:absolute;top:100%;left:0;width:100%;padding:24px;background:white;box-shadow:0 8px 12px #0001}
@@ -139,9 +138,9 @@ footer .wrap {container-type:inline-size}
 .footlinks a {gap:7px}
 .footlinks a:last-child {margin-left:auto}
 .footlinks a:hover {color:#ff905c}
-footer .brand {margin-top:6cqw;gap:3cqw;justify-content:center}
-footer .wordmark {width:75cqw;filter:brightness(0) invert(98%)}
-footer .mark {width:22cqw;height:22cqw}
+footer .brand {margin-top:6cqw;font-size:21cqw;line-height:1;letter-spacing:-.078em;gap:2cqw;justify-content:center}
+footer .mark {width:14cqw;height:14cqw;flex:none}
+footer .mark i {width:25%;height:42%;left:37.5%;transform-origin:50% 7cqw;border-radius:2.4cqw 2.4cqw .8cqw .8cqw;border:.28cqw solid #211f1d}
 @media(max-width:860px){
   .showcase,.shortcut {grid-template-columns:1fr;gap:36px}
   .sample {width:min(100%,540px);margin:auto}
@@ -163,7 +162,7 @@ footer .mark {width:22cqw;height:22cqw}
   .entered .keys kbd:last-child {animation-delay:.75s}
   .wheel button>svg,.wheel span,.choices button,.footlinks a {transition:fill .22s,color .22s,background .22s,border-color .22s}
   .mark {transition:transform .5s ease-out}
-  .brand:hover .mark {transform:rotate(-7deg) scale(1.05)}
+  .brand:hover .mark {transform:rotate(45deg)}
   summary svg {transition:transform .25s}
   details[open] p {animation:arrive .25s ease-out}
 }

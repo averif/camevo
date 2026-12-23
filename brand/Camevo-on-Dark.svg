@@ -1,50 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 673 151" role="img" aria-labelledby="title">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 673 151" role="img" aria-labelledby="title">
   <title id="title">Camevo</title>
-  <g transform="scale(.12)">
+  <g transform="scale(4.19)">
   <defs>
-    <linearGradient id="back" gradientUnits="userSpaceOnUse" x1="370" y1="225" x2="682" y2="745">
-      <stop stop-color="#ffae00"/><stop offset=".43" stop-color="#ff5411"/>
-      <stop offset=".78" stop-color="#e82319"/><stop offset="1" stop-color="#b20038"/>
-    </linearGradient>
-    <linearGradient id="face" gradientUnits="userSpaceOnUse" x1="864" y1="50" x2="864" y2="466">
-      <stop stop-color="#ff7900"/><stop offset=".5" stop-color="#ff4610"/><stop offset="1" stop-color="#f02f0d" stop-opacity="0"/>
-    </linearGradient>
-    <linearGradient id="cheek" gradientUnits="userSpaceOnUse" x1="1160" y1="330" x2="885" y2="434">
-      <stop stop-color="#ff7b02"/><stop offset="1" stop-color="#ff4713" stop-opacity="0"/>
-    </linearGradient>
-    <linearGradient id="leg" gradientUnits="userSpaceOnUse" x1="680" y1="520" x2="610" y2="892">
-      <stop stop-color="#ff7206"/><stop offset=".5" stop-color="#ef2812"/><stop offset="1" stop-color="#bd003e"/>
-    </linearGradient>
-    <linearGradient id="wheel" gradientUnits="userSpaceOnUse" x1="43" y1="466" x2="592" y2="1220">
-      <stop stop-color="#ffad2d"/><stop offset=".42" stop-color="#ff7035"/>
-      <stop offset=".78" stop-color="#ff4452"/><stop offset="1" stop-color="#c80743"/>
-    </linearGradient>
-    <linearGradient id="coil" gradientUnits="userSpaceOnUse" x1="453" y1="765" x2="697" y2="1120">
-      <stop stop-color="#69074e"/><stop offset=".53" stop-color="#b80048"/><stop offset="1" stop-color="#d80e39"/>
-    </linearGradient>
-    <linearGradient id="tip" gradientUnits="userSpaceOnUse" x1="749" y1="828" x2="611" y2="1035">
-      <stop stop-color="#ff4920"/><stop offset="1" stop-color="#ff373b" stop-opacity="0"/>
-    </linearGradient>
+    <!-- The landing page layers eight rounded bars. Cut through earlier bars
+         for each 1px border so the gaps inherit the background color. -->
+    <path id="bar" d="M14.5 4.5a3.5 3.5 0 0 1 7 0V13a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1Z"/>
+    <path id="cut" d="M0 0h36v36H0Z M13.5 4.5a4.5 4.5 0 0 1 9 0V13a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2Z" clip-rule="evenodd"/>
+    <clipPath id="gap1"><use xlink:href="#cut" transform="rotate(45 18 18)"/></clipPath>
+    <clipPath id="gap2"><use xlink:href="#cut" transform="rotate(90 18 18)"/></clipPath>
+    <clipPath id="gap3"><use xlink:href="#cut" transform="rotate(135 18 18)"/></clipPath>
+    <clipPath id="gap4"><use xlink:href="#cut" transform="rotate(180 18 18)"/></clipPath>
+    <clipPath id="gap5"><use xlink:href="#cut" transform="rotate(225 18 18)"/></clipPath>
+    <clipPath id="gap6"><use xlink:href="#cut" transform="rotate(270 18 18)"/></clipPath>
+    <clipPath id="gap7"><use xlink:href="#cut" transform="rotate(315 18 18)"/></clipPath>
   </defs>
-  <!-- The upper arc and casque -->
-  <path fill="url(#back)" d="M158 434C295 226 552 124 760 248Q760 199 751 95C747 48 767 36 813 51C928 89 1013 188 1048 294C1121 327 1177 406 1188 490C1193 524 1172 554 1150 580C1094 648 982 679 868 671C782 665 732 693 700 732L635 759C606 655 522 612 435 618Q405 618 387 623L358 633Z"/>
-  <path fill="url(#face)" d="M760 248Q760 199 751 95C747 48 767 36 813 51C928 89 1013 188 1048 294C1121 327 1177 406 1188 490C1193 524 1172 554 1150 580C1094 648 982 679 868 671C782 665 732 693 700 732L635 759L450 460C631 451 752 351 760 248Z"/>
-  <path fill="url(#cheek)" d="M784 404C842 298 944 246 1048 294C1121 327 1177 406 1188 490C1193 524 1172 554 1150 580C1094 648 982 679 868 671Z"/>
-  <!-- Folded leg -->
-  <path fill="url(#leg)" d="M435 618C525 528 661 478 713 536C778 605 684 662 684 734C776 686 893 746 885 825C881 855 850 873 817 874L624 903C695 763 581 613 435 618Z"/>
-  <!-- Tail curls back into the wheel -->
-  <path fill="url(#wheel)" d="M173 411C-53 709 31 1072 311 1173C531 1252 776 1132 827 872C698 956 434 1079 270 985C138 825 230 669 387 623C338 541 247 461 173 411Z"/>
-  <path fill="url(#coil)" d="M827 872C790 1077 553 1190 344 1075C160 974 215 712 408 684C551 663 641 805 567 909C512 987 389 952 400 878C405 846 435 826 461 835C431 856 453 898 488 884C542 863 509 760 423 785C305 819 350 999 483 995C539 993 593 961 625 902C670 817 801 786 827 872Z"/>
-  <path fill="url(#tip)" d="M827 872C804 997 726 1070 630 1101L483 995C539 993 593 961 625 902C670 817 801 786 827 872Z"/>
-  <g fill="#fff">
-    <path d="M173 411C250 466 343 542 387 623L361 632C310 552 230 490 156 435Z"/>
-    <path d="M44 778L209 789L204 815L45 805Z"/>
-    <path d="M158 1060Q204 1010 253 971L271 995Q229 1031 178 1081Z"/>
-    <path d="M918 524C990 566 1119 566 1181 527L1160 565C1081 598 968 589 918 524Z"/>
-    <circle cx="990" cy="414" r="87"/>
+  <g fill="#f45b25">
+    <g clip-path="url(#gap7)"><g clip-path="url(#gap6)"><g clip-path="url(#gap2)"><g clip-path="url(#gap1)"><path d="M14.5 4.5a3.5 3.5 0 0 1 7 0V13h-7Z"/></g></g></g></g>
+    <g clip-path="url(#gap7)"><g clip-path="url(#gap3)"><g clip-path="url(#gap2)"><use xlink:href="#bar" transform="rotate(45 18 18)"/></g></g></g>
+    <g clip-path="url(#gap4)"><g clip-path="url(#gap3)"><use xlink:href="#bar" transform="rotate(90 18 18)"/></g></g>
+    <g clip-path="url(#gap5)"><g clip-path="url(#gap4)"><use xlink:href="#bar" transform="rotate(135 18 18)"/></g></g>
+    <g clip-path="url(#gap6)"><g clip-path="url(#gap5)"><use xlink:href="#bar" transform="rotate(180 18 18)"/></g></g>
+    <g clip-path="url(#gap7)"><g clip-path="url(#gap6)"><use xlink:href="#bar" transform="rotate(225 18 18)"/></g></g>
+    <g clip-path="url(#gap7)"><use xlink:href="#bar" transform="rotate(270 18 18)"/></g>
+    <use xlink:href="#bar" transform="rotate(315 18 18)"/>
   </g>
-  <circle cx="1032" cy="414" r="45" fill="#280e29"/>
-  <circle cx="1057" cy="393" r="13" fill="#fff"/>
 </g>
   <g transform="translate(170 23)">
   <g fill="#fcfbf8" fill-rule="evenodd">
