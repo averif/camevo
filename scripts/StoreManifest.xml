@@ -6,7 +6,7 @@
          IgnorableNamespaces="desktop rescap uap">
   <Identity Name="WheelConvt.LocalTest" Publisher="CN=WheelConvt Local Test" Version="1.0.0.0" ProcessorArchitecture="x64"/>
   <Properties>
-    <DisplayName>WheelConvt</DisplayName>
+    <DisplayName>Camevo</DisplayName>
     <PublisherDisplayName>WheelConvt Local Test</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -14,11 +14,11 @@
   <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0"/></Dependencies>
   <Applications>
     <Application Id="WheelConvt" Executable="WheelConvt.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="WheelConvt" Description="Convert files locally from File Explorer."
+      <uap:VisualElements DisplayName="Camevo" Description="Convert files locally from File Explorer."
           Square150x150Logo="Assets\Tile.png" Square44x44Logo="Assets\Icon.png" BackgroundColor="transparent"/>
       <Extensions>
         <desktop:Extension Category="windows.startupTask" Executable="WheelConvt.exe" EntryPoint="Windows.FullTrustApplication">
-          <desktop:StartupTask TaskId="WheelConvtStartup" Enabled="false" DisplayName="WheelConvt"/>
+          <desktop:StartupTask TaskId="WheelConvtStartup" Enabled="false" DisplayName="Camevo"/>
         </desktop:Extension>
       </Extensions>
     </Application>

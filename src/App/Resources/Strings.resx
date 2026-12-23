@@ -5,9 +5,9 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
 
-  <data name="AppName" xml:space="preserve"><value>WheelConvt</value></data>
-  <data name="AlreadyRunning" xml:space="preserve"><value>WheelConvt is already running. Look for its icon in the notification area.</value></data>
-  <data name="StartupFailed" xml:space="preserve"><value>WheelConvt couldn't start. Please try again; if this keeps happening, reinstall the app.</value></data>
+  <data name="AppName" xml:space="preserve"><value>Camevo</value></data>
+  <data name="AlreadyRunning" xml:space="preserve"><value>Camevo is already running. Look for its icon in the notification area.</value></data>
+  <data name="StartupFailed" xml:space="preserve"><value>Camevo couldn't start. Please try again; if this keeps happening, reinstall the app.</value></data>
 
   <!-- Wheel -->
   <data name="WheelName" xml:space="preserve"><value>Conversion wheel</value></data>
@@ -23,7 +23,7 @@
   <data name="TrayUndo" xml:space="preserve"><value>Undo last conversion</value></data>
   <data name="TrayCancel" xml:space="preserve"><value>Cancel conversion</value></data>
   <data name="TrayQuit" xml:space="preserve"><value>Quit</value></data>
-  <data name="TrayTooltip" xml:space="preserve"><value>WheelConvt • {0} conversions • {1} tools • {2} actions</value></data>
+  <data name="TrayTooltip" xml:space="preserve"><value>Camevo • {0} conversions • {1} tools • {2} actions</value></data>
 
   <!-- Notifications -->
   <data name="NotifyConverting" xml:space="preserve"><value>Converting {0} of {1}…</value></data>
@@ -41,7 +41,7 @@
   <data name="NotifyUndoPartial" xml:space="preserve"><value>Some files were left in place (changed since, moved, or no Recycle Bin there).</value></data>
 
   <!-- Settings -->
-  <data name="SettingsTitle" xml:space="preserve"><value>WheelConvt settings</value></data>
+  <data name="SettingsTitle" xml:space="preserve"><value>Camevo settings</value></data>
   <data name="SettingsWheelKey" xml:space="preserve"><value>Conversions key (tap while dragging)</value></data>
   <data name="SettingsKeyShift" xml:space="preserve"><value>Shift</value></data>
   <data name="SettingsKeyCtrl" xml:space="preserve"><value>Ctrl</value></data>
@@ -72,13 +72,13 @@
   <data name="SettingsGeneral" xml:space="preserve"><value>General</value></data>
   <data name="SettingsStartWithWindows" xml:space="preserve"><value>Start with Windows</value></data>
   <data name="SettingsDebugLogging" xml:space="preserve"><value>Debug logging (log files will contain file names)</value></data>
-  <data name="SettingsPrivacy" xml:space="preserve"><value>WheelConvt works offline. Your files are never uploaded and no file names are logged unless you turn on debug logging.</value></data>
+  <data name="SettingsPrivacy" xml:space="preserve"><value>Camevo works offline. Your files are never uploaded and no file names are logged unless you turn on debug logging.</value></data>
   <data name="SettingsSave" xml:space="preserve"><value>Save</value></data>
   <data name="SettingsCancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="SettingsInvalid" xml:space="preserve"><value>Please check the highlighted value.</value></data>
 
   <!-- Help -->
-  <data name="HelpTitle" xml:space="preserve"><value>How to use WheelConvt</value></data>
+  <data name="HelpTitle" xml:space="preserve"><value>How to use Camevo</value></data>
   <data name="HelpText" xml:space="preserve"><value>1. Start dragging one or more files (from File Explorer, the desktop, or a browser's downloads list).
 2. While still holding the mouse button, tap {0} (press and release it quickly) for conversions, or {1} for file tools (including PDF page tools, passwords, ZIP and subtitle timing). Tap {3} for file actions. Tap another wheel key to switch.
 3. Drop the files on a format or tool in the wheel, or use the arrow keys and press Enter. On the file tools wheel, a tool shows its choices on an outer ring: drop on one, or use the Up arrow to reach them. Esc closes the wheel.
@@ -95,7 +95,7 @@ Limitations: dragging from apps that run as administrator doesn't open the wheel
 
 Document exports keep text. Spreadsheet exports keep values. CSV and TSV use the first sheet. Extract here puts all files in one folder and numbers duplicate names.
 
-WheelConvt works offline. File decoding runs in isolated workers.</value></data>
+Camevo works offline. File decoding runs in isolated workers.</value></data>
   <!-- Phase 2: File tools wheel -->
   <data name="ToolsWheelName" xml:space="preserve"><value>File tools wheel</value></data>
   <data name="WheelPresetItemName" xml:space="preserve"><value>{0}: {1}</value></data>
@@ -151,7 +151,7 @@ WheelConvt works offline. File decoding runs in isolated workers.</value></data>
   <data name="SettingsHotkeyTaken" xml:space="preserve"><value>Another app already uses this shortcut. Choose another.</value></data>
   <data name="SettingsHotkeyUnreadable" xml:space="preserve"><value>Press a shortcut such as Ctrl+Alt+Space in the box.</value></data>
   <data name="NotifyHotkeyTaken" xml:space="preserve"><value>Another app already uses the shortcut {0}. Choose another one in Settings.</value></data>
-  <data name="NotifyHotkeyFallback" xml:space="preserve"><value>Another app already uses {0}, so WheelConvt uses {1} instead. You can change it in Settings.</value></data>
+  <data name="NotifyHotkeyFallback" xml:space="preserve"><value>Another app already uses {0}, so Camevo uses {1} instead. You can change it in Settings.</value></data>
   <data name="AudioMergeTitle" xml:space="preserve"><value>Merge audio into FLAC</value></data>
   <data name="AudioMergeOrder" xml:space="preserve"><value>Track order</value></data>
   <data name="AudioMergeHelp" xml:space="preserve"><value>Select a track and use Ctrl+Up or Ctrl+Down to move it. The first track sets the output name. The result is one stereo FLAC.</value></data>
@@ -185,7 +185,7 @@ WheelConvt works offline. File decoding runs in isolated workers.</value></data>
   <data name="ActionDone" xml:space="preserve"><value>{0} completed for {1} item(s).</value></data>
   <data name="ActionInvalid" xml:space="preserve"><value>Choose a different destination outside the selected folders. Select each item only once.</value></data>
   <data name="PathCopied" xml:space="preserve"><value>Copied {0} full path(s) to the clipboard.</value></data>
-  <data name="ShelfTitle" xml:space="preserve"><value>WheelConvt shelf</value></data>
+  <data name="ShelfTitle" xml:space="preserve"><value>Camevo shelf</value></data>
   <data name="ShelfHelp" xml:space="preserve"><value>Drag an item to copy it. Hold briefly before dragging to convert. Delete removes a reference only.</value></data>
   <data name="ShelfRemove" xml:space="preserve"><value>Remove</value></data>
   <data name="ShelfEmpty" xml:space="preserve"><value>The item is no longer available.</value></data>
@@ -196,7 +196,7 @@ WheelConvt works offline. File decoding runs in isolated workers.</value></data>
   <data name="DismissAction" xml:space="preserve"><value>Close</value></data>
   <data name="ActionBusy" xml:space="preserve"><value>Finish the current file action first.</value></data>
   <data name="TerminalHelp" xml:space="preserve"><value>Terminal opens in the first selected folder or the first file’s folder.</value></data>
-  <data name="ShareCount" xml:space="preserve"><value>{0} item(s) from WheelConvt</value></data>
+  <data name="ShareCount" xml:space="preserve"><value>{0} item(s) from Camevo</value></data>
   <data name="ActionOne" xml:space="preserve"><value>1 item</value></data>
   <data name="ActionMany" xml:space="preserve"><value>{0} items</value></data>
   <data name="TrayPlan" xml:space="preserve"><value>Plan and updates</value></data>
@@ -204,7 +204,7 @@ WheelConvt works offline. File decoding runs in isolated workers.</value></data>
   <data name="PlanStorageError" xml:space="preserve"><value>Can’t access the free allowance. Check disk space, close other instances and try again.</value></data>
   <data name="PlanPreview" xml:space="preserve"><value>Unrestricted local preview</value></data>
   <data name="PlanFree" xml:space="preserve"><value>{0} of {1} free conversions left</value></data>
-  <data name="PlanPro" xml:space="preserve"><value>WheelConvt Pro · Unlimited conversions</value></data>
+  <data name="PlanPro" xml:space="preserve"><value>Camevo Pro · Unlimited conversions</value></data>
   <data name="PlanRules" xml:space="preserve"><value>Free conversions renew on the first day of each month at 00:00 UTC. Each successful input counts once. A merge counts once. File actions are free. Undo does not restore credits.</value></data>
   <data name="PlanBuy" xml:space="preserve"><value>Unlock Pro · {0} once</value></data>
   <data name="PlanRestore" xml:space="preserve"><value>Restore purchases</value></data>
@@ -218,6 +218,6 @@ WheelConvt works offline. File decoding runs in isolated workers.</value></data>
   <data name="PlanTerms" xml:space="preserve"><value>Terms</value></data>
   <data name="PlanRefunds" xml:space="preserve"><value>Refunds</value></data>
   <data name="PlanOpenError" xml:space="preserve"><value>Windows could not open the requested page.</value></data>
-  <data name="PlanStartup" xml:space="preserve"><value>Check WheelConvt in Windows Settings → Apps → Startup.</value></data>
+  <data name="PlanStartup" xml:space="preserve"><value>Check Camevo in Windows Settings → Apps → Startup.</value></data>
   <data name="PlanPreviewInfo" xml:space="preserve"><value>This preview has no purchase or automatic update service. Check for a new preview where you downloaded it.</value></data>
 </root>

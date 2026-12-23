@@ -1,4 +1,6 @@
-# WheelConvt (working title)
+# Camevo
+
+Previously known as WheelConvt. Existing builds and executable names retain WheelConvt for compatibility.
 
 An offline drag-and-drop file converter for Windows. Drag files, tap Shift, and drop them on a
 format in the wheel. See [SPEC.md](SPEC.md) for what we're building and [CLAUDE.md](CLAUDE.md) for
@@ -25,7 +27,7 @@ Audio and video require the [private x64 preview or verified local tools](docs/R
 The app also includes six image tools. Tap Ctrl during a drag to compress, resize, crop,
 rotate or flip, strip metadata, or combine images into one PDF. Select files in Explorer
 and press Ctrl+Alt+Space to open the wheel without dragging. If the default is taken,
-WheelConvt tries Ctrl+Alt+Shift+Space and remembers it when available.
+Camevo tries Ctrl+Alt+Shift+Space and remembers it when available.
 
 See the [supported formats and presets](docs/CONVERSION_MATRIX.md) and the reports for
 [Phase 0](docs/PHASE0_REPORT.md), [Phase 1](docs/PHASE1_REPORT.md) and [Phase 2](docs/PHASE2_REPORT.md).

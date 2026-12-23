@@ -118,7 +118,7 @@ public sealed class HotkeyUiTests : IDisposable
         Host.Find(window, cf => cf.ByText("Purchase not confirmed. Use Restore purchases before trying again."), "pending");
         Host.Find(window, cf => cf.ByText("30 of 30 free conversions left"), "still free");
         Host.Find(window, cf => cf.ByText("Restore purchases"), "restore").AsButton().Invoke();
-        Host.Find(window, cf => cf.ByText("WheelConvt Pro · Unlimited conversions"), "Pro");
+        Host.Find(window, cf => cf.ByText("Camevo Pro · Unlimited conversions"), "Pro");
     }
 
     private static Window Settings(Host host) => Host.WaitFor(() => host.TopLevel("Settings"), "settings window");

@@ -34,7 +34,7 @@ public sealed class FileTransfer : IFileTransfer
                 completion.SetResult(TransferResult.Interrupted);
             }
         })
-        { Name = "WheelConvt file transfer" };
+        { Name = "Camevo file transfer" };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         return completion.Task;

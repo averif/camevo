@@ -56,7 +56,7 @@ public sealed class AppContainerProfile
 
     private static AppContainerProfile CreateOrOpenLocked(string name)
     {
-        var hr = CreateAppContainerProfile(name, "WheelConvt worker", "Sandbox for decoding untrusted images.", 0, 0, out var sidPtr);
+        var hr = CreateAppContainerProfile(name, "Camevo worker", "Sandbox for decoding untrusted images.", 0, 0, out var sidPtr);
         if (hr == HRESULT_ALREADY_EXISTS)
         {
             hr = DeriveAppContainerSidFromAppContainerName(name, out sidPtr);

@@ -15,14 +15,14 @@ const formats = [
 const steps = [
   [MousePointerClick, 'Drag a photo', 'Grab one image or a whole selection in File Explorer. Keep holding the mouse button.'],
   [Command, 'Tap Shift', 'Release Shift to see the formats available for your selection. Tap Ctrl instead for image tools.'],
-  [FolderCheck, 'Drop to convert', 'Release the files over a format. WheelConvt saves the new copies alongside your originals.']
+  [FolderCheck, 'Drop to convert', 'Release the files over a format. Camevo saves the new copies alongside your originals.']
 ] as const
 
 const questions = [
-  ['Is WheelConvt free?', 'The downloadable preview is unrestricted. The planned Microsoft Store edition includes 30 free conversions each month, with a one-time Pro purchase for unlimited conversions. File actions are free.'],
+  ['Is Camevo free?', 'The downloadable preview is unrestricted. The planned Microsoft Store edition includes 30 free conversions each month, with a one-time Pro purchase for unlimited conversions. File actions are free.'],
   ['Which formats can I convert?', 'Open JPG, PNG, WebP, HEIC, TIFF, AVIF, SVG and BMP files. Choose JPG, PNG, WebP, TIFF, AVIF or PDF as your output. The wheel shows compatible formats for your selection.'],
   ['Do my files leave my computer?', 'All image processing happens on your Windows PC. You can disconnect from the internet and keep converting.'],
-  ['What happens to the original files?', 'WheelConvt writes a separate copy and adds a number if the name is already taken. Undo moves the latest outputs to the Recycle Bin.'],
+  ['What happens to the original files?', 'Camevo writes a separate copy and adds a number if the name is already taken. Undo moves the latest outputs to the Recycle Bin.'],
   ['What else can I do with the wheel?', 'Tap Ctrl while dragging to compress, resize, crop, rotate or flip, strip metadata, or combine multiple photos into a PDF.'],
   ['Can I use the keyboard?', 'Select files in Explorer and press Ctrl + Alt + Space. Use the arrow keys to choose a format, Enter to apply it, or Esc to cancel. You can change the shortcut in Settings.']
 ]
@@ -30,7 +30,7 @@ const questions = [
 function Brand() {
   return <a className="brand" href="#top"><span className="mark" aria-hidden="true">
     {Array.from({ length: 8 }, (_, i) => <i key={i} style={{ transform: 'rotate(' + i * 45 + 'deg)' }} />)}
-  </span>WheelConvt</a>
+  </span>Camevo</a>
 }
 
 function Wheel() {
@@ -65,7 +65,7 @@ const tools = [
   [Crop, 'Crop', 'Frame a single photo by hand or apply the same aspect ratio to a whole batch.', 'Square crop'],
   [Scaling, 'Resize', 'Fit photos inside a custom width and height while keeping their proportions.', 'Fit within 320 × 240'],
   [RotateCw, 'Rotate & flip', 'Turn a sideways photo upright or mirror it horizontally or vertically.', '90° clockwise'],
-  [Minimize2, 'Compress', 'Choose a compression level. WheelConvt only saves a copy when it’s smaller.', 'Smaller copy'],
+  [Minimize2, 'Compress', 'Choose a compression level. Camevo only saves a copy when it’s smaller.', 'Smaller copy'],
   [MapPinOff, 'Strip metadata', 'Remove embedded details like GPS coordinates and camera information before sharing.', 'Location removed'],
   [Files, 'Combine', 'Turn a selection of images into a single PDF, with one image per page.', 'Lake.pdf']
 ] as const
@@ -169,8 +169,8 @@ function App() {
     </div></footer>
     <dialog ref={dialog} aria-labelledby="download-title">
       <button className="close" aria-label="Close" onClick={() => dialog.current?.close()}><X/></button>
-      <h3 id="download-title">WheelConvt for Windows</h3>
-      <p>Unsigned preview build for x64 PCs. Tested on Windows 11.</p>
+      <h3 id="download-title">Camevo for Windows</h3>
+      <p>This unsigned x64 preview still uses our former name, WheelConvt. Tested on Windows 11.</p>
       <p>Extract the ZIP, then open <strong>WheelConvt.exe</strong>. Keep the extracted files together.</p>
       <a className="btn orange" download href="/WheelConvt-x64.zip"><ArrowDownToLine size={18}/>Download ZIP</a>
     </dialog>

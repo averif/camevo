@@ -138,7 +138,7 @@ footer .wrap {container-type:inline-size}
 .footlinks a {gap:7px}
 .footlinks a:last-child {margin-left:auto}
 .footlinks a:hover {color:#ff905c}
-footer .brand {margin-top:6cqw;font-size:15.6cqw;line-height:1;letter-spacing:-.078em;gap:2cqw;justify-content:center}
+footer .brand {margin-top:6cqw;font-size:21cqw;line-height:1;letter-spacing:-.078em;gap:2cqw;justify-content:center}
 footer .mark {width:14cqw;height:14cqw;flex:none}
 footer .mark i {width:25%;height:42%;left:37.5%;transform-origin:50% 7cqw;border-radius:2.4cqw 2.4cqw .8cqw .8cqw;border:.28cqw solid #211f1d}
 @media(max-width:860px){

@@ -1,16 +1,16 @@
-# WheelConvt Store submission draft
+# Camevo Store submission draft
 
 No reservation, account changes, sale or upload has been made. Keep this
 private until the owner approves release and completes the following steps.
 
 ## Product setup
 
-1. Reserve WheelConvt or confirm the final name. Record the Partner Center
+1. Check availability and reserve Camevo. Record the Partner Center
    package identity name, publisher distinguished name and publisher display
    name. Verify the owner, banking, tax setup and distribution rights.
 2. Choose a free Windows desktop app under Utilities & tools. Configure one
    durable, non-expiring add-on with product ID `wheelconvt_pro`, display
-   name WheelConvt Pro and the description “Remove the monthly conversion
+   name Camevo Pro and the description “Remove the monthly conversion
    limit with a one-time purchase.” Proposed US price $9.99. Check each
    market and tax treatment before enabling it. The app reads the local
    formatted price and Store ID from the linked catalog.
@@ -59,7 +59,7 @@ files to another service.
 
 ## Certification notes
 
-WheelConvt uses runFullTrust for a Windows tray process, drag detection,
+Camevo uses runFullTrust for a Windows tray process, drag detection,
 a configurable selection hotkey, Explorer interaction, local file operations
 and launching restricted conversion workers. It does not require elevation.
 Launch from Start and look in the notification area. Drag a local PNG in

@@ -16,7 +16,7 @@
         </Style>
     </Window.Resources>
     <StackPanel Margin="24">
-        <TextBlock Text="WheelConvt" FontSize="14" FontWeight="SemiBold"/>
+        <TextBlock Text="{x:Static r:Strings.AppName}" FontSize="14" FontWeight="SemiBold"/>
         <TextBlock Name="Heading" AutomationProperties.AutomationId="PlanHeading" FontSize="22" FontWeight="SemiBold"/>
         <TextBlock Name="Rules" FontSize="14" LineHeight="21"/>
         <TextBlock Name="Status" AutomationProperties.LiveSetting="Polite"/>

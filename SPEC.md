@@ -1,4 +1,4 @@
-# SPEC.md — Offline drag-and-drop file converter for Windows (working title: "WheelConvt")
+# SPEC.md — Offline drag-and-drop file converter for Windows (Camevo)
 
 > Read this with CLAUDE.md before doing anything. If a request conflicts with this spec, stop and ask.
 > **Current phase: Phase 0 (spike), then Phase 1 (image converter). Do not build anything from later phases until told.**
@@ -201,7 +201,7 @@ Any network or cloud conversion, accounts, sync, AI features, macOS/Linux versio
 
 ## 10. Open decisions (record answers in CLAUDE.md's decision log)
 
-1. Final product name and visual identity (must be original).
+1. Product name selected as Camevo. Final visual identity and name clearance remain open.
 2. Default modifier keys after Phase 0 results.
 3. HEIC output: ship, omit, or use a licensed encoder.
 4. Behavior of dragging a **folder** onto the Conversions wheel (convert contained supported files, or file actions only).

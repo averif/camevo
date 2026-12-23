@@ -4,6 +4,8 @@ Last updated 2026-12-23. Read after CLAUDE.md and SPEC.md.
 
 ## Current status
 
+**Camevo** is the new display name. Keep the WheelConvt executable, settings paths, startup IDs and Store offer token stable. The existing website ZIP predates the rename. Replace it with a verified release or Store link before launch.
+
 **Phase 7 local implementation (2026-12-23).** See [release status](PHASE7_REPORT.md)
 and [Partner Center checklist](STORE_SUBMISSION.md). Test identities are for local
 verification only. Do not publish, take payment or install a test certificate.

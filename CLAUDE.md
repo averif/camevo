@@ -4,6 +4,7 @@ Read SPEC.md first, every session. SPEC.md says what we build; this file says ho
 Then read **docs/HANDOFF.md**, every session: what is done, known issues, decisions, commands and next steps. Keep it current when you finish a task.
 
 ## Current status
+- The owner selected Camevo as the product name. Keep WheelConvt in existing technical identifiers and paths for compatibility.
 - **Phase 7 implemented locally.** See [Store readiness](docs/PHASE7_REPORT.md) for the remaining release gates. See [Windows file actions](docs/PHASE6_REPORT.md) for the third wheel, folder and touch behavior and the remaining manual checks. Standard builds include images, data, PDF, slides and file actions. Only the private local x64 preview bundles verified media tools. No live checkout, public distribution or submission is authorized.
 
 ## Stack
