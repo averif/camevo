@@ -35,6 +35,11 @@ internal static class Documents
             DataFormat.Md => Markdown.ToPlainText(DataEngine.Text(data)),
             _ => DataEngine.Text(data),
         };
+        return ExportText(text, job.To);
+    }
+
+    internal static byte[] ExportText(string text, DataFormat target)
+    {
         if (string.IsNullOrWhiteSpace(text))
         {
             throw new ConversionException(ConversionErrorCode.UnsupportedFormat);
@@ -44,7 +49,7 @@ internal static class Documents
         var lines = text.ReplaceLineEndings("\n").Split('\n');
         Limit(lines.Length > 100000);
         var paragraphs = string.Concat(lines.Select(line => "<p>" + Escape(line) + "</p>"));
-        return job.To switch
+        return target switch
         {
             DataFormat.Txt => Encoding.UTF8.GetBytes(text),
             DataFormat.Md => Encoding.UTF8.GetBytes(string.Join("  \n", lines.Select(s => Regex.Replace(s, @"([\\*_\x60#<>\[\]~!|])", @"\$1")))),

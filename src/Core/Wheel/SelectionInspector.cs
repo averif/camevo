@@ -52,7 +52,7 @@ public static class SelectionInspector
             {
                 var file = files[i];
                 if (file.CanPack && file.Detection.Media is null && file.Detection.Format is null &&
-                    file.Detection.UnsupportedName != "PDF" && dataRunner is not null)
+                    dataRunner is not null)
                 {
                     try
                     {

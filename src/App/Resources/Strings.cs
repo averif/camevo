@@ -196,6 +196,16 @@ public static class Strings
 
     public static string CombinePageSize => Get("CombinePageSize");
 
+    public static string PdfMerge => Get("PdfMerge");
+    public static string PdfOrder => Get("PdfOrder");
+    public static string PdfPages => Get("PdfPages");
+    public static string PdfAll => Get("PdfAll");
+    public static string PdfNew => Get("PdfNew");
+    public static string PdfOwner => Get("PdfOwner");
+    public static string PdfRepeat => Get("PdfRepeat");
+    public static string PdfInvalid => Get("PdfInvalid");
+    public static string PdfMissing => Get("PdfMissing");
+    public static string PdfEmpty => Get("PdfEmpty");
     public static string AudioMergeTitle => Get("AudioMergeTitle");
 
     public static string AudioMergeOrder => Get("AudioMergeOrder");

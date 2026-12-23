@@ -1,13 +1,19 @@
 # Handoff: where the project stands
 
-Last updated 2026-12-22. Read after CLAUDE.md and SPEC.md.
+Last updated 2026-12-23. Read after CLAUDE.md and SPEC.md.
 
 ## Current status
 
-**Implemented through Phase 4 (2026-12-22).** See [Phase 4](PHASE4_REPORT.md) for
+**Phase 5 implementation (2026-12-23).** The [Phase 5 report](PHASE5_REPORT.md)
+covers 14 new pairs, six PDF tools and the remaining fidelity and device checks.
+The generated data matrix now contains 84 pairs. PDF and slide processing runs
+inside the existing worker. The standard builds include Phase 5. Keep the
+media preview private. The next product phase is file actions.
+
+**Phase 4 (2026-12-22).** See [Phase 4](PHASE4_REPORT.md) for
 the 70 data pairs, three tools, limits, local checks and deferred Apple variants.
 Both drag and selection inspection use the sandbox worker for data. Standard builds
-include images and Phase 4. Media remains local x64 only. Free-space checks
+include images and Phases 4–5. Media remains local x64 only. Free-space checks
 run before encoding and during long jobs. Outputs reaching the 2 GiB cap or
 the starting free-space budget are discarded. The tests simulate low budgets
 and run a real encoder without exhausting a drive.
@@ -354,6 +360,7 @@ and it only runs on a PC that has the local files.
 
 ## Next steps
 
+- Check real PDFs and decks in desktop applications using [the Phase 5 checklist](PHASE5_REPORT.md).
 - Verify Phase 4 with real files and Windows Explorer using [the checklist](PHASE4_REPORT.md).
 - Platform validation (T-M13) remains open on clean Windows 10 and 11 installations, including
   ARM64. Use the [runbook](RUNBOOK.md) and the [manual checklist](PHASE2_MANUAL_CHECKS.md).

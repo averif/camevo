@@ -9,6 +9,7 @@ using WheelConvt.App.Tools;
 using WheelConvt.App.Tray;
 using WheelConvt.App.Wheel;
 using WheelConvt.Core.Conversion;
+using WheelConvt.Core.Formats;
 using WheelConvt.Core.Interaction;
 using WheelConvt.Core.Pipeline;
 using WheelConvt.Core.Settings;
@@ -291,9 +292,18 @@ internal sealed class AppHost : IDisposable
     {
         try
         {
+            if (choice.Item.Operation is DataTool.PdfExtract or DataTool.PdfRotate or DataTool.PdfSecurity)
+            {
+                var settings = new PdfDialog(choice.Item.Operation.Value, choice.DataPreset);
+                if (settings.ShowDialog() == true)
+                {
+                    await _conversions!.StartTool(choice with { Pdf = settings.Options }, files);
+                }
+                return;
+            }
             if (choice.IsMerge)
             {
-                var dialog = CombineDialog.ForMedia(choice.Item.FileIndexes, files, choice.Sound is not null);
+                var dialog = CombineDialog.ForMedia(choice.Item.FileIndexes, files, choice.Sound is not null, choice.Item.Operation == DataTool.PdfMerge);
                 if (dialog.ShowDialog() == true)
                 {
                     await _conversions!.StartTool(choice, files, order: dialog.Order);

@@ -79,6 +79,10 @@ foreach ($r in $Rid) {
         Copy-Item -LiteralPath (Join-Path $root "docs/licenses/$notice.txt") -Destination $licenses
         if (-not (Test-Path -LiteralPath (Join-Path $out "$notice.dll"))) { throw "Missing worker library $notice" }
     }
+    foreach ($file in 'PdfPig-LICENSE.txt','PdfPig-NOTICES.txt','OpenMcdf.txt') {
+        Copy-Item -LiteralPath (Join-Path $root "docs/licenses/$file") -Destination $licenses
+    }
+    Expand-Archive -LiteralPath (Join-Path $root 'docs/licenses/PDFium.zip') -DestinationPath (Join-Path $licenses 'PDFium')
     $magick = Get-ChildItem (Join-Path $env:USERPROFILE '.nuget/packages/magick.net-q16-anycpu') -Directory | Sort-Object Name | Select-Object -Last 1
     Copy-Item (Join-Path $magick.FullName 'Notice.txt') (Join-Path $licenses 'Magick.NET-Notice.txt')
 
@@ -90,7 +94,7 @@ foreach ($r in $Rid) {
     }
 
     # Verify the folder: required files present, nothing test-only shipped.
-    $required = 'WheelConvt.exe', 'WheelConvt.Worker.exe', 'WheelConvt.Engines.Images.dll', 'Magick.NET-Q16-AnyCPU.dll', 'PdfSharp.dll'
+    $required = 'WheelConvt.exe', 'WheelConvt.Worker.exe', 'WheelConvt.Engines.Images.dll', 'Magick.NET-Q16-AnyCPU.dll', 'PdfSharp.dll', 'UglyToad.PdfPig.dll', 'UglyToad.PdfPig.DocumentLayoutAnalysis.dll', 'OpenMcdf.dll', 'pdfium.dll'
     foreach ($f in $required) {
         if (-not (Test-Path (Join-Path $out $f))) { Write-Host "FAILED: $f missing in $r" -ForegroundColor Red; exit 1 }
     }
@@ -98,7 +102,7 @@ foreach ($r in $Rid) {
     $architecture = $r.Substring(4)
     $native = Get-Item -LiteralPath (Join-Path $out "Magick.Native-Q16-$architecture.dll")
 
-    $forbidden = Get-ChildItem $out -Recurse -File | Where-Object { $_.Name -match '^(NetVips|libvips|UglyToad|PdfPig|FlaUI|xunit|Microsoft\.TestPlatform|testhost)' }
+    $forbidden = Get-ChildItem $out -Recurse -File | Where-Object { $_.Name -match '^(NetVips|libvips|DocumentFormat.OpenXml|FlaUI|xunit|Microsoft\.TestPlatform|testhost)' }
     if ($forbidden) {
         Write-Host "FAILED: test-only files in the $r package:" -ForegroundColor Red
         $forbidden | ForEach-Object { Write-Host "  $($_.Name)" -ForegroundColor Red }
@@ -112,7 +116,7 @@ foreach ($r in $Rid) {
         $test = Start-Process -FilePath $app -ArgumentList $testArgs -WindowStyle Hidden -Wait -PassThru
         if ($test.ExitCode -ne 0) { throw "FAILED: $r self-test (exit $($test.ExitCode))" }
         if ($MediaPreview) { Write-Host "PASS: verified local FFmpeg, WAV to FLAC, GIF to MP4" -ForegroundColor Green }
-        Write-Host "PASS: $r self-test (JPEG, PDF, Resize, SRT to WebVTT)" -ForegroundColor Green
+        Write-Host "PASS: $r self-test (JPEG, PDF, Resize, SRT to WebVTT, PDF text and PPTX round trip)" -ForegroundColor Green
     }
     else {
         Write-Host "SKIPPED: run WheelConvt.exe --self-test on $architecture hardware" -ForegroundColor Yellow

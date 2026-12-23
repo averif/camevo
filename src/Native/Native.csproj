@@ -17,4 +17,7 @@
     <InternalsVisibleTo Include="WheelConvt.Integration.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Remove="Files/PdfRaster.cs" />
+  </ItemGroup>
 </Project>

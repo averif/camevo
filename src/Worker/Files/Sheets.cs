@@ -202,6 +202,19 @@ internal static class Sheets
         return name;
     }
 
+    internal static byte[] PageText(List<string> pages)
+    {
+        Limit(pages.Count > 64);
+        var book = new List<Sheet>();
+        foreach (var page in pages)
+        {
+            var rows = page.ReplaceLineEndings("\n").Split('\n');
+            Limit(rows.Length > 100000 || rows.Any(r => r.Length > 32767));
+            book.Add(new Sheet($"Page {book.Count + 1}", rows.Select(r => new[] { r }).ToList()));
+        }
+        return Excel(book);
+    }
+
     private static byte[] Excel(List<Sheet> book)
     {
         const string ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";

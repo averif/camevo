@@ -3,6 +3,7 @@
   <!-- WheelConvt.Worker.exe: decodes untrusted images inside the AppContainer sandbox.
        Talks only over stdin/stdout frames (Core/Worker/WorkerProtocol.cs). No file paths, no network. -->
   <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>WheelConvt.Worker</AssemblyName>
@@ -12,6 +13,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="../Native/Files/PdfRaster.cs" Link="Files/PdfRaster.cs" />
+    <PackageReference Include="PdfPig" Version="0.1.15" />
+    <PackageReference Include="bblanchon.PDFium.Win32" Version="161.0.8218" />
+    <PackageReference Include="OpenMcdf" Version="3.4.0" />
     <PackageReference Include="RtfPipe" Version="2.0.7677.4303" />
     <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
     <PackageReference Include="Markdig" Version="1.8.0" />

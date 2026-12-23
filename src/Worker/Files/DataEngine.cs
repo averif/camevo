@@ -18,6 +18,11 @@ internal sealed class DataEngine : IConverter<DataPair, DataRequest>
         cancellationToken.ThrowIfCancellationRequested();
         var data = Archives.Read(request.Input, DataFormats.MaxInput);
         var job = request.Job;
+        if (job.Tool == DataTool.PdfMerge && job.From == DataFormat.Pdf && job.To == DataFormat.Pdf)
+        {
+            request.Output.Write(PdfFiles.Merge(data));
+            return Task.FromResult(ConversionOutcome.Plain);
+        }
         var format = Detect(data);
         if (job == DataJob.Inspect)
         {
@@ -27,6 +32,8 @@ internal sealed class DataEngine : IConverter<DataPair, DataRequest>
 
         var allowed = job.Tool switch
         {
+            DataTool.PdfCompress or DataTool.PdfExtract or DataTool.PdfRotate or DataTool.PdfSecurity or DataTool.PdfSplit =>
+                format == DataFormat.Pdf && job.To == DataFormat.Pdf,
             DataTool.Extract => format.Archive() && job.To == DataFormat.Unknown,
             DataTool.Shift => format.Subtitle() && format == job.To && DataFormats.Shifts.Contains(job.ShiftMs),
             null => Pairs.Contains(new DataPair(format, job.To)) && job.ShiftMs == 0,
@@ -39,6 +46,8 @@ internal sealed class DataEngine : IConverter<DataPair, DataRequest>
 
         var result = format switch
         {
+            DataFormat.Pdf => PdfFiles.Run(data, job),
+            DataFormat.Ppt or DataFormat.Pptx => Slides.Convert(data, job),
             _ when format.Archive() => Archives.Pack(Archives.Unpack(data, format), job.To, job.Tool == DataTool.Extract),
             _ when format.Subtitle() => Subtitles.Render(Text(data), job),
             DataFormat.Csv or DataFormat.Tsv or DataFormat.Xls or DataFormat.Xlsx or DataFormat.Ods => Sheets.ConvertSheet(data, job),
@@ -69,9 +78,17 @@ internal sealed class DataEngine : IConverter<DataPair, DataRequest>
     private static DataFormat Detect(byte[] data)
     {
         var bytes = data.AsSpan();
+        if (bytes.StartsWith("%PDF-"u8))
+        {
+            return DataFormat.Pdf;
+        }
         if (bytes.StartsWith("PK\x03\x04"u8) || bytes.StartsWith("PK\x05\x06"u8))
         {
             using var zip = new ZipArchive(new MemoryStream(data, false));
+            if (zip.GetEntry("ppt/presentation.xml") != null)
+            {
+                return DataFormat.Pptx;
+            }
             if (zip.GetEntry("word/document.xml") != null)
             {
                 return DataFormat.Docx;
@@ -138,6 +155,10 @@ internal sealed class DataEngine : IConverter<DataPair, DataRequest>
 
         if (bytes.StartsWith((ReadOnlySpan<byte>)[208, 207, 17, 224, 161, 177, 26, 225]))
         {
+            if (bytes.IndexOf(Encoding.Unicode.GetBytes("PowerPoint Document\0")) >= 0)
+            {
+                return DataFormat.Ppt;
+            }
             return bytes.IndexOf(Encoding.Unicode.GetBytes("Workbook\0")) >= 0 || bytes.IndexOf(Encoding.Unicode.GetBytes("Book\0")) >= 0
                 ? DataFormat.Xls : DataFormat.Unknown;
         }

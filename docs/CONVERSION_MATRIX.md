@@ -98,9 +98,9 @@ Merge accepts 2–16 clips and writes one MP4 in the chosen order.
 | Frame | PNG | First frame, At 1 s, At 5 s |
 | Merge | MP4 | Order clips… |
 
-## Documents, spreadsheets, subtitles and archives
+## Documents, spreadsheets, subtitles, archives, PDF and slides
 
-70 conversion pairs. Multi-file GZIP output contains a TAR archive.
+84 conversion pairs. Multi-file GZIP output contains a TAR archive.
 
 | Input | Outputs |
 |---|---|
@@ -123,5 +123,8 @@ Merge accepts 2–16 clips and writes one MP4 in the chosen order.
 | RTFD | TXT, MD, DOCX, EPUB, HTML |
 | TEXTCLIPPING | TXT, MD, DOCX, EPUB, HTML |
 | PAGES | TXT, MD, DOCX, EPUB, HTML |
+| PDF | TXT, MD, DOCX, EPUB, XLSX, PPTX, JPG, PNG |
+| PPT | PDF, JPG, PNG |
+| PPTX | PDF, JPG, PNG |
 
-Tools include Create ZIP, Extract here, Shift timing.
+Tools include Create ZIP, Extract here, Shift timing, Compress PDF, Split pages, Merge PDFs, Extract pages, Rotate pages, Password.

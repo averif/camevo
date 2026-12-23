@@ -126,7 +126,7 @@ public static class MatrixDocument
 
     public static string RenderData()
     {
-        var sb = new StringBuilder("\n## Documents, spreadsheets, subtitles and archives\n\n");
+        var sb = new StringBuilder("\n## Documents, spreadsheets, subtitles, archives, PDF and slides\n\n");
         sb.Append($"{DataFormats.Pairs.Count} conversion pairs. Multi-file GZIP output contains a TAR archive.\n\n");
         sb.Append("| Input | Outputs |\n|---|---|\n");
         foreach (var group in DataFormats.Pairs.GroupBy(p => p.From))

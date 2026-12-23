@@ -147,4 +147,18 @@
   <data name="Tool_Merge" xml:space="preserve"><value>Merge</value></data>
   <data name="Video_Order" xml:space="preserve"><value>Order clips…</value></data>
   <data name="Suffix_Merge" xml:space="preserve"><value>merged</value></data>
+  <data name="Data_PdfCompress" xml:space="preserve"><value>Compress PDF</value></data>
+  <data name="Data_PdfSplit" xml:space="preserve"><value>Split pages</value></data>
+  <data name="Data_PdfMerge" xml:space="preserve"><value>Merge PDFs</value></data>
+  <data name="Data_PdfExtract" xml:space="preserve"><value>Extract pages</value></data>
+  <data name="Data_PdfRotate" xml:space="preserve"><value>Rotate pages</value></data>
+  <data name="Data_PdfSecurity" xml:space="preserve"><value>Password</value></data>
+  <data name="Data_Protect" xml:space="preserve"><value>Protect</value></data>
+  <data name="Data_Unlock" xml:space="preserve"><value>Unlock</value></data>
+  <data name="Error_PdfPassword" xml:space="preserve"><value>Protected PDF or incorrect password. Use Unlock with the owner password.</value></data>
+  <data name="Error_PdfNoText" xml:space="preserve"><value>No readable text found. Scanned pages need OCR.</value></data>
+  <data name="Error_PdfRange" xml:space="preserve"><value>Check the page numbers and ranges for this PDF.</value></data>
+  <data name="Note_SlideLayout" xml:space="preserve"><value>Slide layout is approximate. Some objects, themes and effects may be omitted.</value></data>
+  <data name="Note_PdfText" xml:space="preserve"><value>Exported selectable text only. Scans, layout and images are omitted. Check reading order.</value></data>
+  <data name="Note_PdfSlides" xml:space="preserve"><value>Each slide contains a picture of one PDF page.</value></data>
 </root>

@@ -4,6 +4,10 @@ An offline drag-and-drop file converter for Windows. Drag files, tap Shift, and 
 format in the wheel. See [SPEC.md](SPEC.md) for what we're building and [CLAUDE.md](CLAUDE.md) for
 how we work.
 
+**Phase 5** adds PDF and PowerPoint exports plus six PDF tools. Drag PDFs and
+tap Ctrl to split, merge, extract, rotate, compress or manage a copy's password.
+See [PDF and slides](docs/PHASE5_REPORT.md) for supported content and limits.
+
 **Phase 4** adds 70 conversions for documents, spreadsheets, archives and subtitles.
 Use Ctrl during a drag for Create ZIP, Extract here or Shift timing. Read the
 [format limits](docs/PHASE4_REPORT.md) before converting formatted files.

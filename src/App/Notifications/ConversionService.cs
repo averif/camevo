@@ -87,6 +87,15 @@ internal sealed class ConversionService
         ArgumentNullException.ThrowIfNull(files);
         if (choice.Item.Operation != null && _data != null)
         {
+            if (choice.Item.Operation == DataTool.PdfMerge)
+            {
+                ArgumentNullException.ThrowIfNull(order);
+                if (!order.Order().SequenceEqual(choice.Item.FileIndexes.Order()))
+                {
+                    throw new ArgumentException(nameof(order));
+                }
+                choice = choice with { Item = choice.Item with { FileIndexes = order } };
+            }
             return RunAsync(choice.Item.Id, files.Count,
                 (s, progress, ct) => Task.Run(() => _data.ToolAsync(choice, files, s.OutputLocation, s.OutputFolder, progress, ct)),
                 (window, summary) => window.ShowMediaToolSummary(summary, choice.Item.Label));

@@ -26,6 +26,21 @@ public class ToolsWheelUiTests
     private static string Hub(Window wheel) => wheel.FindFirstDescendant(cf => cf.ByAutomationId("WheelHub"))?.Name ?? string.Empty;
 
     [Fact]
+    public void Pdf_tools_include_ordering_and_owner_password_options()
+    {
+        using var host = new Host("tools", "pdfs");
+        var wheel = Wheel(host);
+        Assert.Equal(["Compress PDF", "Split pages", "Merge PDFs", "Extract pages", "Rotate pages", "Password", "Create ZIP"], ToolNames(wheel));
+        host.Press(VirtualKeyShort.LEFT);
+        host.Press(VirtualKeyShort.LEFT);
+        host.Press(VirtualKeyShort.UP);
+        host.Press(VirtualKeyShort.RIGHT);
+        Host.WaitFor(() => Hub(wheel) == "Unlock" ? "ok" : null, "unlock");
+        host.Press(VirtualKeyShort.RETURN);
+        Assert.Equal("APPLY-TOOL PdfSecurity custom 2", host.WaitForStatus(s => s.StartsWith("APPLY", StringComparison.Ordinal), "apply"));
+    }
+
+    [Fact]
     public void Subtitle_shift_and_zip_are_keyboard_accessible()
     {
         using var host = new Host("tools", "captions");

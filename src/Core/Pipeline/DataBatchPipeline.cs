@@ -21,12 +21,12 @@ public sealed class DataBatchPipeline(IDataRunner runner, IOutputFileFactory out
     {
         var tool = choice.Item.Operation ?? throw new ArgumentException(nameof(choice));
         var shift = tool == DataTool.Shift ? DataFormats.Shifts[choice.DataPreset] : 0;
-        return RunAsync(files, choice.Item.FileIndexes, choice.Item.Skipped, DataFormat.Unknown, tool, shift, location, folder, progress, ct);
+        return RunAsync(files, choice.Item.FileIndexes, choice.Item.Skipped, DataFormat.Unknown, tool, shift, location, folder, progress, ct, choice.Pdf);
     }
 
     private async Task<BatchSummary> RunAsync(IReadOnlyList<SelectedFile> files, IReadOnlyList<int> indexes,
         IReadOnlyList<SkippedFile> excluded, DataFormat target, DataTool? tool, int shift, OutputLocation location,
-        string? folder, IProgress<BatchProgress> progress, CancellationToken ct)
+        string? folder, IProgress<BatchProgress> progress, CancellationToken ct, PdfOptions? pdf = null)
     {
         if (location == OutputLocation.ChosenFolder)
         {
@@ -35,6 +35,48 @@ public sealed class DataBatchPipeline(IDataRunner runner, IOutputFileFactory out
 
         string Destination(string path) => location == OutputLocation.ChosenFolder ? folder! : Path.GetDirectoryName(Path.GetFullPath(path))!;
         var skipped = excluded.ToDictionary(s => s.Index, s => s.Reason);
+        if (tool == DataTool.PdfMerge)
+        {
+            var results = excluded.Select(s => new FileResult(s.Index, FileOutcome.Skipped, MediaSkip: s.Reason)).ToList();
+            try
+            {
+                if (indexes.Count is < 2 or > 64 || indexes.Distinct().Count() != indexes.Count)
+                {
+                    throw new ConversionException(ConversionErrorCode.InvalidToolSettings);
+                }
+                using var bundle = new MemoryStream();
+                using var writer = new BinaryWriter(bundle, Encoding.UTF8, true);
+                writer.Write(indexes.Count);
+                var completed = skipped.Count;
+                foreach (var i in indexes)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    await using var input = SourceFile.OpenRead(files[i].Path);
+                    if (input.Length > DataFormats.MaxInput - bundle.Length - 4)
+                    {
+                        throw new ConversionException(ConversionErrorCode.TooLarge);
+                    }
+                    writer.Write((int)input.Length);
+                    await input.CopyToAsync(bundle, ct);
+                    progress.Report(new BatchProgress(++completed, files.Count));
+                }
+                bundle.Position = 0;
+                await AllowAsync(ct);
+                var merged = await runner.RunDataAsync(new DataJob(DataFormat.Pdf, DataFormat.Pdf, tool), bundle, ct);
+                var first = files[indexes[0]].Path;
+                var root = Destination(first);
+                using var output = outputs.Create(root);
+                await output.Stream.WriteAsync(merged, ct);
+                ct.ThrowIfCancellationRequested();
+                results.Add(Commit(indexes[0], output, OutputNamer.Candidates(first, root, DataFormat.Pdf, $" ({tool.Value.Label()})"), []));
+                results.AddRange(indexes.Skip(1).Select(i => new FileResult(i, FileOutcome.Succeeded)));
+            }
+            catch (Exception ex) when (IsExpected(ex))
+            {
+                results.AddRange(indexes.Select(i => Failure(i, ex)));
+            }
+            return new BatchSummary(results);
+        }
         if (tool == DataTool.Pack)
         {
             var results = excluded.Select(s => new FileResult(s.Index, FileOutcome.Skipped, MediaSkip: s.Reason)).ToList();
@@ -94,13 +136,17 @@ public sealed class DataBatchPipeline(IDataRunner runner, IOutputFileFactory out
                 try
                 {
                     var from = files[index].Data;
-                    var to = tool == DataTool.Shift ? from : target;
+                    var to = tool is not null && tool != DataTool.Extract ? from : target;
                     var root = Destination(path);
                     await using var source = SourceFile.OpenRead(path);
                     await AllowAsync(token);
-                    var bytes = await runner.RunDataAsync(new DataJob(from, to, tool, shift), source, token);
+                    var bytes = await runner.RunDataAsync(new DataJob(from, to, tool, shift, pdf), source, token);
                     token.ThrowIfCancellationRequested();
-                    if (tool == DataTool.Extract)
+                    if (tool == DataTool.PdfCompress && bytes.LongLength >= source.Length)
+                    {
+                        return new FileResult(index, FileOutcome.Skipped, ToolSkip: ToolSkip.NotSmaller);
+                    }
+                    if (tool is DataTool.Extract or DataTool.PdfSplit || to is DataFormat.Jpg or DataFormat.Png)
                     {
                         var entries = DecodeEntries(bytes);
                         for (var i = 0; i < entries.Count; i++)
@@ -109,7 +155,9 @@ public sealed class DataBatchPipeline(IDataRunner runner, IOutputFileFactory out
                             using var member = outputs.Create(root);
                             await member.Stream.WriteAsync(entry.Bytes, token);
                             token.ThrowIfCancellationRequested();
-                            var saved = Commit(index, member, OutputNamer.Extracted(entry.Name, root), [ConversionNote.FlatExtraction]);
+                            var saved = tool == DataTool.Extract
+                                ? Commit(index, member, OutputNamer.Extracted(entry.Name, root), [ConversionNote.FlatExtraction])
+                                : Commit(index, member, OutputNamer.Candidates(path, root, to, $" ({i + 1:D3})"), Notes(from, to));
                             if (i == entries.Count - 1)
                             {
                                 return saved;
@@ -122,7 +170,7 @@ public sealed class DataBatchPipeline(IDataRunner runner, IOutputFileFactory out
                     using var output = outputs.Create(root);
                     await output.Stream.WriteAsync(bytes, token);
                     token.ThrowIfCancellationRequested();
-                    var suffix = tool == DataTool.Shift ? $" ({UserMessages.Text("Data_ShiftSuffix")})" : "";
+                    var suffix = tool == DataTool.Shift ? $" ({UserMessages.Text("Data_ShiftSuffix")})" : tool is { } pdfTool ? $" ({pdfTool.Label()})" : "";
                     return Commit(index, output, OutputNamer.Candidates(path, root, to, suffix), Notes(from, to));
                 }
                 catch (Exception ex) when (IsExpected(ex))
@@ -184,6 +232,10 @@ public sealed class DataBatchPipeline(IDataRunner runner, IOutputFileFactory out
 
     private static ConversionNote[] Notes(DataFormat from, DataFormat to) => from switch
     {
+        DataFormat.Ppt or DataFormat.Pptx => [ConversionNote.SlideLayout],
+        DataFormat.Pdf when to == DataFormat.Pptx => [ConversionNote.PdfSlides],
+        DataFormat.Pdf when to is DataFormat.Pdf or DataFormat.Jpg or DataFormat.Png => [],
+        DataFormat.Pdf => [ConversionNote.PdfText],
         _ when from.Archive() || from.Subtitle() => [],
         DataFormat.Xls or DataFormat.Xlsx or DataFormat.Ods or DataFormat.Csv or DataFormat.Tsv =>
             to is DataFormat.Csv or DataFormat.Tsv ? [ConversionNote.SheetValues, ConversionNote.FirstSheet] : [ConversionNote.SheetValues],

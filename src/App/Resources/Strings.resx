@@ -80,10 +80,12 @@
   <!-- Help -->
   <data name="HelpTitle" xml:space="preserve"><value>How to use WheelConvt</value></data>
   <data name="HelpText" xml:space="preserve"><value>1. Start dragging one or more files (from File Explorer, the desktop, or a browser's downloads list).
-2. While still holding the mouse button, tap {0} (press and release it quickly) for conversions, or {1} for file tools (including Create ZIP, Extract here and Shift timing). Tap the other key to switch wheels.
+2. While still holding the mouse button, tap {0} (press and release it quickly) for conversions, or {1} for file tools (including PDF page tools, passwords, ZIP and subtitle timing). Tap the other key to switch wheels.
 3. Drop the files on a format or tool in the wheel, or use the arrow keys and press Enter. On the file tools wheel, a tool shows its choices on an outer ring: drop on one, or use the Up arrow to reach them. Esc closes the wheel.
 
 Without dragging: select files in File Explorer or on the desktop and press {2}. Choose with the mouse or the arrow keys and Enter.
+
+PDF and slide image exports create one numbered file per page at 300 DPI. PDF text exports need selectable text. Slide layouts may change. Use Password on the tools wheel to protect a copy or unlock it with its owner password.
 
 New files are saved next to the originals (or in the folder chosen in Settings). Originals are never changed. Use Undo in the notification or the tray menu to move new files to the Recycle Bin.
 
@@ -158,4 +160,14 @@ WheelConvt works offline. File decoding runs in isolated workers.</value></data>
   <data name="NotifyMerged" xml:space="preserve"><value>Merged {0} clips into one MP4.</value></data>
   <data name="NotifyCheckingClips" xml:space="preserve"><value>Checking file {0} of {1}…</value></data>
   <data name="NotifyMerging" xml:space="preserve"><value>Merging {0} files…</value></data>
+  <data name="PdfMerge" xml:space="preserve"><value>Merge PDFs</value></data>
+  <data name="PdfOrder" xml:space="preserve"><value>Document order</value></data>
+  <data name="PdfPages" xml:space="preserve"><value>Pages (for example 1-3, 5)</value></data>
+  <data name="PdfAll" xml:space="preserve"><value>Leave blank to rotate all pages.</value></data>
+  <data name="PdfNew" xml:space="preserve"><value>New password</value></data>
+  <data name="PdfOwner" xml:space="preserve"><value>Current owner password</value></data>
+  <data name="PdfRepeat" xml:space="preserve"><value>Confirm password</value></data>
+  <data name="PdfInvalid" xml:space="preserve"><value>Enter matching passwords of 8 or more characters, up to 127 UTF-8 bytes.</value></data>
+  <data name="PdfMissing" xml:space="preserve"><value>Enter the owner password.</value></data>
+  <data name="PdfEmpty" xml:space="preserve"><value>Enter at least one page number.</value></data>
 </root>

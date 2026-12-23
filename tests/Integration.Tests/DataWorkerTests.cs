@@ -35,6 +35,7 @@ public class DataWorkerTests
         using var pool = Workers.Pool();
         var samples = new Dictionary<DataFormat, byte[]>
         {
+            [Ppt] = PdfTests.Legacy(),
             [Zip] = MakeZip(("sample.txt", "Hello")),
             // Stored RAR4 with one five-byte member and a standalone two-row BIFF2 sheet.
             [Rar] = Convert.FromHexString("526172211a0700cf907300000d0000000000000027b574008025000500000005000000028289d1f7000021501430050020000000612e74787448656c6c6fc43d7b00400700"),
@@ -61,6 +62,12 @@ public class DataWorkerTests
                 {
                     Assert.True(output.AsSpan().StartsWith("%PDF-"u8));
                 }
+                else if (pair.To is Jpg or Png)
+                {
+                    var pages = PdfTests.Unpack(output);
+                    Assert.NotEmpty(pages);
+                    Assert.All(pages, page => Assert.Equal(pair.To == Jpg ? ImageFormat.Jpeg : ImageFormat.Png, FormatDetector.Detect(page).Format));
+                }
                 else if (pair.To is Html or Txt or Md or Csv or Tsv)
                 {
                     Assert.Contains("Hello", Encoding.UTF8.GetString(output), StringComparison.Ordinal);
@@ -74,7 +81,7 @@ public class DataWorkerTests
             }
             catch (Exception ex)
             {
-                failures.Add($"{pair.From} to {pair.To} {ex.Message}");
+                failures.Add($"{pair.From} to {pair.To} {ex}");
             }
         }
 

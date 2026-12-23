@@ -50,6 +50,9 @@ public enum ConversionNote
     SheetValues,
     FirstSheet,
     FlatExtraction,
+    SlideLayout,
+    PdfText,
+    PdfSlides,
 }
 
 /// <summary>Why a tool wrote nothing for a file (reported as skipped, not failed).</summary>
@@ -121,6 +124,9 @@ public enum ConversionErrorCode
     DiskFull,
     MediaOutputTooLarge,
     UnsafeArchive,
+    PdfPassword,
+    PdfNoText,
+    PdfRange,
 }
 
 /// <summary>Typed failure. The message is for developers only; users see the text mapped from

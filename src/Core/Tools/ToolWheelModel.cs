@@ -18,7 +18,7 @@ public sealed record ToolWheelItem(
 {
     /// <summary>Choices on the ring: the presets, then "Custom…" (index <see cref="Presets"/>.Count) when
     /// available.</summary>
-    public int ChoiceCount => Operation is { } op ? (op == DataTool.Shift ? DataFormats.Shifts.Count : 1) : Video?.Presets.Count ?? Audio?.Presets.Count ?? Presets.Count + (CustomAvailable ? 1 : 0);
+    public int ChoiceCount => Operation is { } op ? op.Count() : Video?.Presets.Count ?? Audio?.Presets.Count ?? Presets.Count + (CustomAvailable ? 1 : 0);
 
     public string Id => Operation is { } op ? op.ToString() : Audio is { } audio ? $"Audio{audio.Tool}" : Video is { } video ? $"Video{video.Tool}" : Tool!.Value.ToString();
     public string Label => Operation?.Label() ?? Audio?.Label ?? Video?.Label ?? ToolLabels.For(Tool!.Value);
@@ -63,6 +63,19 @@ public sealed record ToolWheelModel(IReadOnlyList<ToolWheelItem> Items, WheelMes
 
         if (selected.Count > 0 && !files.Any(f => f.Audio != null || f.Video != null || f.Detection.Format != null))
         {
+            if (selected.All(i => files[i].Data == DataFormat.Pdf))
+            {
+                Add(DataTool.PdfCompress, selected);
+                Add(DataTool.PdfSplit, selected);
+                if (selected.Count is >= 2 and <= 64)
+                {
+                    Add(DataTool.PdfMerge, selected);
+                }
+                Add(DataTool.PdfExtract, selected);
+                Add(DataTool.PdfRotate, selected);
+                Add(DataTool.PdfSecurity, selected);
+            }
+
             if (selected.All(i => files[i].Data.Archive()))
             {
                 Add(DataTool.Extract, selected);

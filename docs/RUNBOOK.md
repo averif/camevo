@@ -22,6 +22,13 @@ The result goes to the local log. See [manual checks](PHASE2_MANUAL_CHECKS.md) f
 UI tests (FlaUI) need an interactive desktop; they open small test windows for a minute but never
 send real keystrokes to other apps.
 
+## Phase 5 PDF and slides
+
+Use the [Phase 5 checklist](PHASE5_REPORT.md). The packaged self-test also
+extracts text from a generated spreadsheet PDF and converts PDF to PPTX and
+back. No Office installation is required. The standard package script checks
+for PDFium, PdfPig and OpenMcdf and excludes the test-only Open XML validator.
+
 ## Phase 4 file conversions
 
 See [formats, limits and manual checks](PHASE4_REPORT.md). Use
