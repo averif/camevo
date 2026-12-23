@@ -1,30 +1,28 @@
-import React, { useEffect, useRef, useState } from 'react'
-import { ArrowUp, Crop, Minimize2, RotateCw, Scaling, Files, MapPinOff } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowDownToLine, ArrowRight, Check, ChevronDown, Command, FileImage, FileText, FolderCheck, Image, Layers, Menu, MousePointer2, MousePointerClick, Play, ShieldCheck, WifiOff, X, Zap } from 'lucide-react'
+import { ArrowDownToLine, ArrowUp, ChevronDown, FileText, FileSpreadsheet, Film, FolderArchive, Image, Music, Presentation, Subtitles, X } from 'lucide-react'
 import '@fontsource-variable/dm-sans'
 import '@fontsource/instrument-serif/400-italic.css'
-import photo from './lake.jpg'
+import { Playground } from './Playground'
 import './style.css'
 
-const formats = [
-  ['PNG', '#428bf6'], ['JPG', '#ff692a'], ['WebP', '#17ac81'],
-  ['PDF', '#ed5357'], ['TIFF', '#9669e7'], ['AVIF', '#e99a20']
-] as const
-
-const steps = [
-  [MousePointerClick, 'Drag a photo', 'Grab one image or a whole selection in File Explorer. Keep holding the mouse button.'],
-  [Command, 'Tap Shift', 'Release Shift to see the formats available for your selection. Tap Ctrl instead for image tools.'],
-  [FolderCheck, 'Drop to convert', 'Release the files over a format. Camevo saves the new copies alongside your originals.']
+const features = [
+  [Image, 'Images', 'HEIC → JPG', 'Convert JPG, PNG, WebP, TIFF and AVIF. Bring in HEIC, SVG and BMP too. Compress, resize, crop, rotate or flip, strip metadata, or combine photos into one PDF. Use presets or set your own dimensions.'],
+  [Presentation, 'PDF & slides', 'PDF → PPTX', 'Split, merge, extract, rotate, compress or change PDF passwords. Turn pages into JPGs, PNGs or image slides. Export embedded text to TXT, Markdown, DOCX, EPUB or XLSX. Export PPT and PPTX to PDF or images with simplified formatting.'],
+  [FileText, 'Documents', 'DOCX → EPUB', 'Move text between TXT, Markdown, DOCX and EPUB, or export to HTML. Read RTF, zipped RTFD, plain text clippings and older XML-based Pages files. Exports focus on paragraphs and omit pictures and rich formatting.'],
+  [FileSpreadsheet, 'Spreadsheets', 'CSV → XLSX', 'Convert saved cell values between CSV, TSV, XLSX and ODS, import XLS or print rows to PDF. CSV and TSV take the first sheet. Charts, styles and macros stay in the original.'],
+  [FolderArchive, 'Archives', 'RAR → ZIP', 'Repack ZIP, TAR and GZIP, or convert a RAR archive into any of the three. Create a ZIP from selected files or extract an archive beside the original.'],
+  [Subtitles, 'Subtitles', 'SRT → VTT', 'Switch between SRT and WebVTT, export dialogue to plain text or shift subtitle timing to match your video.'],
+  [Music, 'Audio', 'WAV → FLAC', 'Convert MP3, M4A, WAV, FLAC, Ogg Vorbis, Opus and AIFF, or import WMA. Trim, normalize or merge up to 16 tracks into FLAC. Pick an MP3 bitrate to compress audio.', true],
+  [Film, 'Video', 'MOV → MP4', 'Convert MP4, MOV, MKV and WebM, import AVI or WMV, create silent GIFs or extract MP3 audio. Compress, trim, crop, resize, mute, save a PNG frame or merge up to 16 clips in your chosen order.', true],
 ] as const
 
 const questions = [
-  ['Is Camevo free?', 'The downloadable preview is unrestricted. The planned Microsoft Store edition includes 30 free conversions each month, with a one-time Pro purchase for unlimited conversions. File actions are free.'],
-  ['Which formats can I convert?', 'Open JPG, PNG, WebP, HEIC, TIFF, AVIF, SVG and BMP files. Choose JPG, PNG, WebP, TIFF, AVIF or PDF as your output. The wheel shows compatible formats for your selection.'],
-  ['Do my files leave my computer?', 'All image processing happens on your Windows PC. You can disconnect from the internet and keep converting.'],
-  ['What happens to the original files?', 'Camevo writes a separate copy and adds a number if the name is already taken. Undo moves the latest outputs to the Recycle Bin.'],
-  ['What else can I do with the wheel?', 'Tap Ctrl while dragging to compress, resize, crop, rotate or flip, strip metadata, or combine multiple photos into a PDF.'],
-  ['Can I use the keyboard?', 'Select files in Explorer and press Ctrl + Alt + Space. Use the arrow keys to choose a format, Enter to apply it, or Esc to cancel. You can change the shortcut in Settings.']
+  ['What can I try on this page?', 'Choose one JPG, PNG or WebP up to 20 MB, 16 megapixels and 8,192 pixels per side. Click a wheel format and save the result on the right. Animated files use a still frame. PNG and WebP keep transparency. Other outputs use white behind transparent areas. PDF embeds a JPEG.'],
+  ['Do my files leave my device?', 'The playground runs in your browser without uploading your image. The Windows app also converts offline. Share opens the Windows share sheet so you can choose where to send a file.'],
+  ['Can I convert a whole batch?', 'Yes. Drag a selection in Explorer and the wheel shows compatible options. Follow progress or cancel a running job. Conversions create separate files and number duplicate names. Undo sends the latest outputs to the Recycle Bin.'],
+  ['Can I use the keyboard?', 'Select files in Explorer and press Ctrl + Alt + Space. Use the arrow keys to choose, Enter to apply or Esc to cancel. You can change the shortcut and all three wheel keys in Settings.'],
+  ['What does the preview include?', 'The downloadable preview is an earlier, unrestricted Windows x64 build. Features vary by build. Audio and video require the private media preview. The planned Microsoft Store edition includes 30 free jobs each month, free file actions and a one-time Pro upgrade for unlimited conversions. Store purchases are not live.']
 ]
 
 function Brand() {
@@ -33,134 +31,60 @@ function Brand() {
   </span>Camevo</a>
 }
 
-function Wheel() {
-  const [choice, select] = useState(1)
-  const [format] = formats[choice]
-  return <div className="scene" role="group" aria-label="Example conversion. Choose an output format">
-    <div className="wheel">
-      {formats.map(([label, color], index) => {
-        const angle = index * 60
-        const selected = choice === index
-        const Icon = [Image, FileImage, Layers, FileText, FileImage, Image][index]
-        return <button key={label} aria-pressed={selected} onClick={() => select(index)}
-          style={{ '--angle': angle + 'deg', '--color': color } as React.CSSProperties}>
-          <svg viewBox="0 0 400 400" aria-hidden="true">
-            <path d="M104 30 Q101 24 109 21 A201 201 0 0 1 291 21 Q299 24 296 30 L250 110 Q247 116 240 113 A96 96 0 0 0 160 113 Q153 116 150 110 Z" />
-          </svg>
-          <span><Icon />{label}</span>
-        </button>
-      })}
-      <div className="original"><img src={photo} alt="Mountain lake" />Lake.heic</div>
-      {choice === 1 && <MousePointer2 className="pointer" aria-hidden="true" />}
-    </div>
-    <div className="result" aria-live="polite">
-      <img src={photo} alt="" />
-      <div><strong>Lake.{format.toLowerCase()}</strong><small>Conversion complete</small></div>
-      <Check key={format} aria-hidden="true" />
-    </div>
-  </div>
-}
-
-const tools = [
-  [Crop, 'Crop', 'Frame a single photo by hand or apply the same aspect ratio to a whole batch.', 'Square crop'],
-  [Scaling, 'Resize', 'Fit photos inside a custom width and height while keeping their proportions.', 'Fit within 320 × 240'],
-  [RotateCw, 'Rotate & flip', 'Turn a sideways photo upright or mirror it horizontally or vertically.', '90° clockwise'],
-  [Minimize2, 'Compress', 'Choose a compression level. Camevo only saves a copy when it’s smaller.', 'Smaller copy'],
-  [MapPinOff, 'Strip metadata', 'Remove embedded details like GPS coordinates and camera information before sharing.', 'Location removed'],
-  [Files, 'Combine', 'Turn a selection of images into a single PDF, with one image per page.', 'Lake.pdf']
-] as const
-
-function ToolShowcase() {
-  const [active, setActive] = useState(0)
-  const [Icon, name, description, example] = tools[active]
-  return <section className="wrap showcase" id="tools">
-    <div>
-      <h2>One wheel.<br/><em>Six image tools.</em></h2>
-      <p>Tap <kbd>Ctrl</kbd> while dragging to open File tools.</p>
-      <div className="choices">{tools.map(([Symbol, label], index) =>
-        <button key={label} aria-pressed={active === index} onClick={() => setActive(index)}>
-          <Symbol size={18}/>{label}
-        </button>)}</div>
-    </div>
-    <div className="sample" aria-live="polite">
-      <div className="canvas" key={name}>
-        <div className="print" data-tool={name}><img src={photo} alt=""/></div>
-        <span><Icon size={17}/>{example}</span>
-      </div>
-      <p>{description}</p>
-    </div>
-  </section>
-}
-
 function App() {
-  useEffect(() => {
-    if (!('IntersectionObserver' in window)) return
-    const observer = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('entered')
-          observer.unobserve(entry.target)
-        }
-      }
-    })
-    document.querySelectorAll('section, footer .brand').forEach(node => observer.observe(node))
-    return () => observer.disconnect()
-  }, [])
   const dialog = useRef<HTMLDialogElement>(null)
-  const [menu, showMenu] = useState(false)
-  const download = () => dialog.current?.showModal()
+  const [available, setAvailable] = useState<boolean>()
+  async function download() {
+    dialog.current?.showModal()
+    try {
+      const response = await fetch('./WheelConvt-x64.zip', { method: 'HEAD' })
+      setAvailable(response.ok && !response.headers.get('content-type')?.includes('text/html'))
+    } catch { setAvailable(false) }
+  }
+
   return <div id="top">
     <header><div className="wrap bar">
-      <Brand />
-      <nav className={menu ? 'open' : ''} onClick={() => showMenu(false)}>
-        <a href="#how">How it works</a><a href="#tools">Tools</a><a href="#formats">Formats</a><a href="#faq">FAQ</a>
-      </nav>
-      <button className="btn dark" onClick={download}>Download <ArrowDownToLine size={17}/></button>
-      <button className="menu" aria-label="Toggle navigation" aria-expanded={menu} onClick={() => showMenu(!menu)}>{menu ? <X/> : <Menu/>}</button>
+      <Brand/>
+      <nav><a href="#playground">Playground</a><a href="#how">How it works</a><a href="#features">Features</a><a href="#faq">FAQ</a></nav>
+      <button className="btn" onClick={download}><span className="windows"/>Get Camevo</button>
     </div></header>
-    <main>
-      <div className="hero wrap">
-        <div className="intro">
-          <div className="tag"><span className="windows"/>Built for Windows</div>
-          <h1>Drag. Drop.<br/><em>Convert.</em></h1>
-          <p>Convert images right in File Explorer. Drag a file, tap Shift, and drop it on the format you want.</p>
-          <div className="actions">
-            <button className="btn orange" onClick={download}><span className="windows"/>Download for Windows</button>
-            <a className="watch" href="#how"><Play size={16} fill="currentColor"/>How it works</a>
-          </div>
-          <div className="benefits"><span><WifiOff/>Offline conversions</span><span><ShieldCheck/>Originals safe</span><span><Zap/>Batch ready</span></div>
-        </div>
-        <Wheel/>
-      </div>
-      <section id="how" className="wrap">
-        <h2>How it <em>works.</em></h2>
-        <div className="steps">{steps.map(([Icon,title,copy]) => <article key={title}><Icon/><h3>{title}</h3><p>{copy}</p></article>)}</div>
+    <main className="wrap">
+      <section className="hero" id="playground">
+        <h1>File conversion,<br/>one <em>drag</em> away.</h1>
+        <Playground/>
       </section>
-      <ToolShowcase/>
-      <section id="formats" className="wrap">
-        <h2>43 ways to <em>convert.</em></h2>
-        <div className="matrix">{['JPG','PNG','WebP','HEIC','TIFF','AVIF','SVG','BMP'].map(input =>
-          <div key={input}><strong>{input}</strong><ArrowRight size={18}/><span>{formats.map(([name]) => name).filter(name => name !== input).join(' · ')}</span></div>)}</div>
-      </section>
-      <section className="wrap shortcut">
-        <div className="keys"><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Space</kbd></div>
-        <div>
-          <h2>Prefer the <em>keyboard?</em></h2>
-          <p>Select files in Explorer and press Ctrl + Alt + Space to open the wheel. Use the arrow keys to pick a format and Enter to convert. Change the shortcut anytime in Settings.</p>
+      <div className="strip">{features.map(([Icon, label]) =>
+        <a key={label} onClick={() => document.getElementById(label.split(' ')[0])?.setAttribute('open', '')} href={'#' + label.split(' ')[0]}><Icon/>{label.split(' ')[0]}</a>)}</div>
+      <section id="how" className="block">
+        <div className="eyebrow"><span className="windows"/>Camevo for Windows</div>
+        <h2>Three wheels in <em>File Explorer.</em></h2>
+        <p>Start dragging files. Tap and release a key, then drop on your choice.</p>
+        <div className="keys">
+          <article><kbd>Shift</kbd><h3>Convert</h3><p>Choose a format that works for your entire selection. Keep the originals and undo the last conversion if you change your mind.</p></article>
+          <article><kbd>Ctrl</kbd><h3>Edit</h3><p>Crop a photo, merge PDFs or shift subtitles. The wheel adapts to your files and opens presets or custom controls.</p></article>
+          <article><kbd>Alt</kbd><h3>Organize</h3><p>Share, copy, move, copy paths or open a terminal. Float files and folders on a temporary shelf to drag them between windows.</p></article>
         </div>
       </section>
-      <section id="faq" className="wrap">
-        <h2>Common <em>questions.</em></h2>
-        {questions.map(([title,copy]) => <details key={title}><summary>{title}<ChevronDown/></summary><p>{copy}</p></details>)}
+      <section id="features" className="block split">
+        <h2>Inside the<br/><em>desktop app.</em></h2>
+        <div>{features.map(([Icon, label, pair, description, preview]) =>
+          <details key={label} id={label.split(' ')[0]} open={label === 'Images'}>
+            <summary><Icon/>{label}<small>{preview ? 'Private preview' : pair}</small><ChevronDown/></summary>
+            <p>{description}</p>
+          </details>)}</div>
       </section>
-      <section className="closing">
-        <h2>Try it on your <em>next photo.</em></h2>
-        <button className="btn orange" onClick={download}><span className="windows"/>Download for Windows</button>
+      <section id="faq" className="block split">
+        <h2>Common<br/><em>questions.</em></h2>
+        <div>{questions.map(([title,copy]) => <details key={title}><summary>{title}<ChevronDown/></summary><p>{copy}</p></details>)}</div>
+      </section>
+      <section className="block closing">
+        <h2>Give it a <em>spin.</em></h2>
+        <button className="btn dark" onClick={download}><span className="windows"/>Download for Windows</button>
       </section>
     </main>
     <footer><div className="wrap">
       <div className="footlinks">
-        <a href="#how">How it works</a><a href="#tools">Tools</a><a href="#formats">Formats</a>
+        <a href="#how">How it works</a><a href="#features">Features</a><a href="#playground">Playground</a>
         <a href="#faq">FAQ</a>
         <a href="./legal/privacy.html">Privacy</a><a href="./legal/terms.html">Terms</a><a href="./legal/refunds.html">Refunds</a>
         <a href="#top">Back to top <ArrowUp size={16}/></a>
@@ -170,9 +94,12 @@ function App() {
     <dialog ref={dialog} aria-labelledby="download-title">
       <button className="close" aria-label="Close" onClick={() => dialog.current?.close()}><X/></button>
       <h3 id="download-title">Camevo for Windows</h3>
-      <p>This unsigned x64 preview still uses our former name, WheelConvt. Tested on Windows 11.</p>
-      <p>Extract the ZIP, then open <strong>WheelConvt.exe</strong>. Keep the extracted files together.</p>
-      <a className="btn orange" download href="/WheelConvt-x64.zip"><ArrowDownToLine size={18}/>Download ZIP</a>
+      {available === undefined ? <p>Checking availability…</p> : !available ?
+        <p>The Windows preview is unavailable on this site. You can still convert images in the playground.</p> : <>
+        <p>This earlier unsigned x64 preview uses our former name, WheelConvt. Some newer features are unavailable in this build.</p>
+        <p>Extract the ZIP, then open <strong>WheelConvt.exe</strong>. Keep the extracted files together.</p>
+        <a className="btn dark" download href="./WheelConvt-x64.zip"><ArrowDownToLine size={18}/>Download ZIP</a>
+      </>}
     </dialog>
   </div>
 }
