@@ -165,7 +165,7 @@ internal sealed partial class WheelWindow : Window
     public void Render(WheelSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        SetWheelName(Strings.WheelName);
+        SetWheelName(session.Model?.Items.FirstOrDefault()?.Action != null ? Strings.ActionsName : Strings.WheelName);
         var itemCount = session.State is WheelSessionState.Ready or WheelSessionState.Applied ? session.ItemCount : 0;
         if (_toolsShown || itemCount != _segments.Count || !SameItems(session))
         {
@@ -342,13 +342,17 @@ internal sealed partial class WheelWindow : Window
 
     private bool SameItems(WheelSession session) =>
         session.Model is { } m && m.Items.Count == _segments.Count
-        && m.Items.Select(i => Strings.Format(Strings.WheelItemName, i.Label)).SequenceEqual(ItemNames);
+        && m.Items.Select(ItemName).SequenceEqual(ItemNames);
+
+    private static string ItemName(WheelItem item) => item.Action != null ? item.Label : Strings.Format(Strings.WheelItemName, item.Label);
 
     private static string HubTextFor(WheelSession session) => session.State switch
     {
         WheelSessionState.Loading => Strings.WheelLoading,
-        WheelSessionState.Applied => Strings.WheelConverting,
+        WheelSessionState.Applied => session.HighlightedItem?.Action != null ? Strings.WheelWorking : Strings.WheelConverting,
         _ when session.HighlightedItem is { } item => item.Label,
+        _ when session.Model?.Items.FirstOrDefault() is { Action: not null } action =>
+            action.FileIndexes.Count == 1 ? Strings.ActionOne : Strings.Format(Strings.ActionMany, action.FileIndexes.Count),
         _ when session.Model is { Message: not WheelMessage.None } m => UserMessages.For(m.Message),
         _ when session.Model is { Items.Count: > 0 } m => FileCount(m.Items.Max(i => i.FileIndexes.Count)),
         _ => string.Empty,
@@ -385,7 +389,7 @@ internal sealed partial class WheelWindow : Window
             var a1 = mid + (sweep / 2) - gap;
             var geometry = items.Count == 1 ? Annulus(InnerRadius + 4, OuterRadius) : Sector(a0, a1, InnerRadius + 4, OuterRadius);
             var labelAt = OnCircle((OuterRadius + InnerRadius) / 2, mid);
-            var segment = new WheelSegment(geometry, _fill, _stroke, items[i].Label, labelAt, _text, Strings.Format(Strings.WheelItemName, items[i].Label), "WheelItem_" + items[i].Label);
+            var segment = new WheelSegment(geometry, _fill, _stroke, items[i].Label, labelAt, _text, ItemName(items[i]), items[i].Action is { } action ? "WheelAction_" + action : "WheelItem_" + items[i].Label);
             _segments.Add(segment);
             Root.Children.Add(segment);
         }

@@ -89,12 +89,21 @@ public sealed class HotkeyUiTests : IDisposable
     }
 
     [Fact]
-    public void A_selected_folder_shows_the_same_message_as_a_dragged_one()
+    public void A_selected_folder_offers_actions_without_conversions()
     {
         var folder = Path.Combine(_dir, "photos");
         Directory.CreateDirectory(folder);
-        var log = Run(folder, "Esc", "CLOSED");
-        Assert.StartsWith("OPEN fg=wheel hub=Folders aren't supported yet.", log, StringComparison.Ordinal);
+        var log = Run(folder, "Left,Enter", "CLOSED");
+        Assert.StartsWith("OPEN fg=wheel hub=1 item", log, StringComparison.Ordinal);
+        Assert.Contains("ACTION Terminal 1", log, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void File_actions_alt_switch_keeps_mixed_selection()
+    {
+        var log = Run(File("a.png") + "," + _dir, "Alt,Left,Left,Enter", "CLOSED");
+        Assert.Contains("SWITCH Actions", log, StringComparison.Ordinal);
+        Assert.Contains("ACTION CopyPath 2", log, StringComparison.Ordinal);
     }
 
     // ---- Settings: the shortcut box (decision B) ----

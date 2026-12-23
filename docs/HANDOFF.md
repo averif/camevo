@@ -4,11 +4,18 @@ Last updated 2026-12-23. Read after CLAUDE.md and SPEC.md.
 
 ## Current status
 
+**Phase 6 implementation (2026-12-23).** Alt opens File actions during
+a drag or an Explorer selection session. Folder-only and non-convertible
+selections default to Actions. The [file actions report](PHASE6_REPORT.md)
+covers Windows transfers, the shelf, Share and physical-device checks.
+The app and its UI test projects now target net10.0-windows10.0.17763.0.
+No conversion allowance is consumed. The next phase is licensing and release.
+
 **Phase 5 implementation (2026-12-23).** The [Phase 5 report](PHASE5_REPORT.md)
 covers 14 new pairs, six PDF tools and the remaining fidelity and device checks.
 The generated data matrix now contains 84 pairs. PDF and slide processing runs
 inside the existing worker. The standard builds include Phase 5. Keep the
-media preview private. The next product phase is file actions.
+media preview private.
 
 **Phase 4 (2026-12-22).** See [Phase 4](PHASE4_REPORT.md) for
 the 70 data pairs, three tools, limits, local checks and deferred Apple variants.
@@ -359,6 +366,8 @@ and it only runs on a PC that has the local files.
   median, run on mains power, or re-record the baseline on .NET 10.
 
 ## Next steps
+
+- Complete physical touch, Alt in Explorer, cross-volume, Share picker and Terminal checks in [Phase 6](PHASE6_REPORT.md).
 
 - Check real PDFs and decks in desktop applications using [the Phase 5 checklist](PHASE5_REPORT.md).
 - Verify Phase 4 with real files and Windows Explorer using [the checklist](PHASE4_REPORT.md).

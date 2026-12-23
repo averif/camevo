@@ -38,6 +38,11 @@ internal sealed class WheelController : IDropSink
     private readonly DispatcherTimer _watchdog;
     private readonly DispatcherTimer _dropGrace;
     private WheelSession _session = new();
+    private WheelSession _actions = new();
+    private IReadOnlyList<string> _paths = [];
+    private WheelSession Active => Kind == WheelKind.Actions ||
+        (Kind == WheelKind.Conversions && _session.Model is { Items.Count: 0 } && _paths.Count > 0) ? _actions : _session;
+    public event Action<FileAction, IReadOnlyList<string>>? ActionChosen;
     private ToolWheelSession _toolSession = new();
     private IReadOnlyList<SelectedFile> _files = [];
     private CancellationTokenSource? _inspection;
@@ -135,7 +140,10 @@ internal sealed class WheelController : IDropSink
     {
         _dropGrace.Stop();
         _inspection?.Cancel();
+        _inspection = null;
         _session = new WheelSession();
+        _actions = new WheelSession();
+        _paths = [];
         _toolSession = new ToolWheelSession();
         if (_hotkeyMode)
         {
@@ -185,12 +193,19 @@ internal sealed class WheelController : IDropSink
     /// <summary>The other wheel's key was tapped: show that wheel, same place, same selection.</summary>
     public void Switch(WheelKind kind)
     {
-        if (!IsOpen || kind == Kind || _session.State == WheelSessionState.Applied || _toolSession.State == WheelSessionState.Applied)
+        if (!IsOpen || kind == Kind || _actions.State == WheelSessionState.Applied || _session.State == WheelSessionState.Applied || _toolSession.State == WheelSessionState.Applied)
         {
             return;
         }
 
+        Active.Hover(-1);
+        _toolSession.HoverTool(-1);
         Kind = kind;
+        _lastPointer = null;
+        if (kind != WheelKind.Actions && _paths.Count > 0 && _session.State == WheelSessionState.Loading && _inspection is null)
+        {
+            StartInspection(new DragPayload(_paths, null));
+        }
         _log.Info($"wheel switched to {kind}");
         Render();
     }
@@ -198,6 +213,8 @@ internal sealed class WheelController : IDropSink
     /// <summary>Opens the wheel with an already-known selection (test host and keyboard paths).</summary>
     public void ShowSelection(IReadOnlyList<SelectedFile> files)
     {
+        _paths = [.. files.Select(f => f.Path)];
+        _actions.SetModel(FileActions.Model(_paths.Count));
         _files = files;
         SetModels(files);
         Render();
@@ -220,7 +237,7 @@ internal sealed class WheelController : IDropSink
         }
         else
         {
-            _session.Navigate(step);
+            Active.Navigate(step);
         }
 
         Render();
@@ -239,7 +256,7 @@ internal sealed class WheelController : IDropSink
             return;
         }
 
-        if (_session.Apply() is { } item)
+        if (Active.Apply() is { } item)
         {
             Start(item);
             AfterKeyboardApply();
@@ -288,7 +305,7 @@ internal sealed class WheelController : IDropSink
     public void OnLeave()
     {
         _lastPointer = null;
-        _session.Hover(-1);
+        Active.Hover(-1);
         _toolSession.HoverTool(-1);
         Render();
     }
@@ -311,7 +328,7 @@ internal sealed class WheelController : IDropSink
             return;
         }
 
-        var item = _session.Apply(_window.SegmentAt(x, y));
+        var item = Active.Apply(_window.SegmentAt(x, y));
         if (item is not null)
         {
             Start(item);
@@ -346,11 +363,11 @@ internal sealed class WheelController : IDropSink
         var index = _window.SegmentAt(x, y);
         if (moved)
         {
-            _session.Hover(index);
+            Active.Hover(index);
             Render();
         }
 
-        return _session.AcceptsDrop && index >= 0 ? DropFeedback.Copy : DropFeedback.None;
+        return Active.AcceptsDrop && index >= 0 ? DropFeedback.Copy : DropFeedback.None;
     }
 
     /// <summary>Updates the File tools highlight from the pointer (rules in <see cref="ToolWheelLayout"/>).</summary>
@@ -364,7 +381,7 @@ internal sealed class WheelController : IDropSink
         }
         else
         {
-            _window.Render(_session);
+            _window.Render(Active);
         }
     }
 
@@ -376,6 +393,13 @@ internal sealed class WheelController : IDropSink
 
     private void StartInspection(DragPayload payload)
     {
+        _paths = payload.Files;
+        _actions.SetModel(FileActions.Model(_paths.Count));
+        Render();
+        if (Kind == WheelKind.Actions && payload.HasFiles)
+        {
+            return;
+        }
         _inspection = new CancellationTokenSource();
         if (!payload.HasFiles)
         {
@@ -412,6 +436,11 @@ internal sealed class WheelController : IDropSink
 
     private void Start(WheelItem item)
     {
+        if (item.Action is { } action)
+        {
+            ActionChosen?.Invoke(action, _paths);
+            return;
+        }
         var files = _files;
         _log.Info($"convert {item.FileIndexes.Count} file(s) to {item.Label}; {item.Skipped.Count} skipped");
         _startConversion(item, files);
@@ -444,6 +473,7 @@ internal sealed class WheelController : IDropSink
         }
 
         _session.Close();
+        _actions.Close();
         _toolSession.Close();
         _inspection?.Cancel();
         _watchdog.Stop();

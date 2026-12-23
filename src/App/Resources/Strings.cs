@@ -8,6 +8,32 @@ public static class Strings
 {
     private static readonly ResourceManager Resources = new("WheelConvt.App.Resources.Strings", typeof(Strings).Assembly);
 
+    public static string ActionOne => Get("ActionOne");
+    public static string ActionMany => Get("ActionMany");
+    public static string ActionsName => Get("ActionsName");
+    public static string SettingsActionsKey => Get("SettingsActionsKey");
+    public static string SettingsKeyAlt => Get("SettingsKeyAlt");
+    public static string CopyDestination => Get("CopyDestination");
+    public static string MoveDestination => Get("MoveDestination");
+    public static string MoveConfirm => Get("MoveConfirm");
+    public static string ActionFailed => Get("ActionFailed");
+    public static string ActionPartial => Get("ActionPartial");
+    public static string ActionDone => Get("ActionDone");
+    public static string ActionInvalid => Get("ActionInvalid");
+    public static string PathCopied => Get("PathCopied");
+    public static string ShelfTitle => Get("ShelfTitle");
+    public static string ShelfHelp => Get("ShelfHelp");
+    public static string ShelfRemove => Get("ShelfRemove");
+    public static string ShelfEmpty => Get("ShelfEmpty");
+    public static string ShareTitle => Get("ShareTitle");
+    public static string ShareHelp => Get("ShareHelp");
+    public static string ShareFailed => Get("ShareFailed");
+    public static string ShareOpen => Get("ShareOpen");
+    public static string DismissAction => Get("DismissAction");
+    public static string ActionBusy => Get("ActionBusy");
+    public static string TerminalHelp => Get("TerminalHelp");
+    public static string ShareCount => Get("ShareCount");
+
     public static string AppName => Get("AppName");
 
     public static string AlreadyRunning => Get("AlreadyRunning");

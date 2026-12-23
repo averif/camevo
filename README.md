@@ -4,6 +4,10 @@ An offline drag-and-drop file converter for Windows. Drag files, tap Shift, and 
 format in the wheel. See [SPEC.md](SPEC.md) for what we're building and [CLAUDE.md](CLAUDE.md) for
 how we work.
 
+**Phase 6** adds a third wheel. Drag files or folders and tap Alt for Share,
+Float, Copy, Move, Copy Path or Terminal. The same actions are available with
+the Explorer selection shortcut. [Read the file actions guide](docs/PHASE6_REPORT.md).
+
 **Phase 5** adds PDF and PowerPoint exports plus six PDF tools. Drag PDFs and
 tap Ctrl to split, merge, extract, rotate, compress or manage a copy's password.
 See [PDF and slides](docs/PHASE5_REPORT.md) for supported content and limits.
@@ -23,7 +27,7 @@ See the [supported formats and presets](docs/CONVERSION_MATRIX.md) and the repor
 
 ## Build, test, run
 
-Requires Windows and the .NET 10 SDK.
+Build on Windows 10 version 1809 or later or Windows 11 with the .NET 10 SDK.
 
 ```powershell
 ./scripts/check.ps1                              # build, format check, all tests, license check (must pass before a commit)

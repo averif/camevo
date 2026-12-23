@@ -161,4 +161,10 @@
   <data name="Note_SlideLayout" xml:space="preserve"><value>Slide layout is approximate. Some objects, themes and effects may be omitted.</value></data>
   <data name="Note_PdfText" xml:space="preserve"><value>Exported selectable text only. Scans, layout and images are omitted. Check reading order.</value></data>
   <data name="Note_PdfSlides" xml:space="preserve"><value>Each slide contains a picture of one PDF page.</value></data>
+  <data name="Action_Share" xml:space="preserve"><value>Share</value></data>
+  <data name="Action_Float" xml:space="preserve"><value>Float</value></data>
+  <data name="Action_Copy" xml:space="preserve"><value>Copy</value></data>
+  <data name="Action_Move" xml:space="preserve"><value>Move</value></data>
+  <data name="Action_CopyPath" xml:space="preserve"><value>Copy Path</value></data>
+  <data name="Action_Terminal" xml:space="preserve"><value>Terminal</value></data>
 </root>

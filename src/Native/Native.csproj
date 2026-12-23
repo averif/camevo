@@ -19,5 +19,6 @@
 
   <ItemGroup>
     <Compile Remove="Files/PdfRaster.cs" />
+    <Compile Remove="Shell/DesktopShare.cs" />
   </ItemGroup>
 </Project>

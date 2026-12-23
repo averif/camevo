@@ -16,12 +16,13 @@ public sealed record AppSettings
 {
     public static AppSettings Default { get; } = new();
 
-    /// <summary>Conversions wheel: Shift (default) or Ctrl. Alt is excluded until it tests clean (decision log).</summary>
+    /// <summary>Conversions wheel: Shift by default.</summary>
     public ModifierKey WheelKey { get; init; } = ModifierKey.Shift;
 
-    /// <summary>File tools wheel: Ctrl by default, and Shift if the Conversions key is Ctrl; never the
-    /// same as <see cref="WheelKey"/> (Phase 2 plan section 8, Q4).</summary>
+    /// <summary>File tools default to Ctrl. All three keys must be distinct.</summary>
     public ModifierKey ToolsWheelKey { get; init; } = ModifierKey.Ctrl;
+
+    public ModifierKey ActionsWheelKey { get; init; } = ModifierKey.Alt;
 
     /// <summary>Used when a file is dropped on Compress itself rather than on one of its presets.</summary>
     public CompressLevel CompressDefault { get; init; } = CompressLevel.Smaller;
@@ -51,16 +52,17 @@ public sealed record AppSettings
         var location = OutputLocation == OutputLocation.ChosenFolder && string.IsNullOrWhiteSpace(OutputFolder)
             ? OutputLocation.NextToOriginal
             : OutputLocation;
-        var wheelKey = WheelKey is ModifierKey.Shift or ModifierKey.Ctrl ? WheelKey : ModifierKey.Shift;
-        var toolsKey = ToolsWheelKey is ModifierKey.Shift or ModifierKey.Ctrl && ToolsWheelKey != wheelKey
-            ? ToolsWheelKey
-            : wheelKey == ModifierKey.Ctrl ? ModifierKey.Shift : ModifierKey.Ctrl;
+        var actionsKey = Enum.IsDefined(ActionsWheelKey) ? ActionsWheelKey : ModifierKey.Alt;
+        var remaining = Enum.GetValues<ModifierKey>().Where(k => k != actionsKey).ToArray();
+        var wheelKey = remaining.Contains(WheelKey) ? WheelKey : remaining[0];
+        var toolsKey = remaining.Single(k => k != wheelKey);
         var hotkey = SelectionHotkey ?? SelectionHotkeySetting.Default;
         return this with
         {
             SelectionHotkey = hotkey.Keys.Validate() == HotkeyError.None ? hotkey : hotkey with { Keys = Hotkey.Default },
             WheelKey = wheelKey,
             ToolsWheelKey = toolsKey,
+            ActionsWheelKey = actionsKey,
             CompressDefault = Enum.IsDefined(CompressDefault) ? CompressDefault : CompressLevel.Smaller,
             CombinePageSize = Enum.IsDefined(CombinePageSize) ? CombinePageSize : PdfPageSize.ImageSize,
             OutputLocation = Enum.IsDefined(location) ? location : OutputLocation.NextToOriginal,

@@ -23,7 +23,7 @@
   <data name="TrayUndo" xml:space="preserve"><value>Undo last conversion</value></data>
   <data name="TrayCancel" xml:space="preserve"><value>Cancel conversion</value></data>
   <data name="TrayQuit" xml:space="preserve"><value>Quit</value></data>
-  <data name="TrayTooltip" xml:space="preserve"><value>WheelConvt: drag a file, tap {0} to convert or {1} for tools</value></data>
+  <data name="TrayTooltip" xml:space="preserve"><value>WheelConvt • {0} conversions • {1} tools • {2} actions</value></data>
 
   <!-- Notifications -->
   <data name="NotifyConverting" xml:space="preserve"><value>Converting {0} of {1}…</value></data>
@@ -80,10 +80,12 @@
   <!-- Help -->
   <data name="HelpTitle" xml:space="preserve"><value>How to use WheelConvt</value></data>
   <data name="HelpText" xml:space="preserve"><value>1. Start dragging one or more files (from File Explorer, the desktop, or a browser's downloads list).
-2. While still holding the mouse button, tap {0} (press and release it quickly) for conversions, or {1} for file tools (including PDF page tools, passwords, ZIP and subtitle timing). Tap the other key to switch wheels.
+2. While still holding the mouse button, tap {0} (press and release it quickly) for conversions, or {1} for file tools (including PDF page tools, passwords, ZIP and subtitle timing). Tap {3} for file actions. Tap another wheel key to switch.
 3. Drop the files on a format or tool in the wheel, or use the arrow keys and press Enter. On the file tools wheel, a tool shows its choices on an outer ring: drop on one, or use the Up arrow to reach them. Esc closes the wheel.
 
 Without dragging: select files in File Explorer or on the desktop and press {2}. Choose with the mouse or the arrow keys and Enter.
+
+File actions also work on folders. Float keeps references on a small shelf. Drag from the shelf to copy, or hold briefly before dragging for conversions. Copy Path puts one path per line on the clipboard. Terminal opens in the first item’s folder. For touch, hold for 400 ms before dragging where Windows supports touch drags.
 
 PDF and slide image exports create one numbered file per page at 300 DPI. PDF text exports need selectable text. Slide layouts may change. Use Password on the tools wheel to protect a copy or unlock it with its owner password.
 
@@ -106,7 +108,7 @@ WheelConvt works offline. File decoding runs in isolated workers.</value></data>
   <data name="SettingsToolsKey" xml:space="preserve"><value>File tools key (tap while dragging)</value></data>
   <data name="SettingsCompressDefault" xml:space="preserve"><value>Compress, when dropped on the tool itself</value></data>
   <data name="SettingsCombinePage" xml:space="preserve"><value>Combine to PDF, pages when dropped on the tool itself</value></data>
-  <data name="SettingsKeysClash" xml:space="preserve"><value>The two wheels need different keys.</value></data>
+  <data name="SettingsKeysClash" xml:space="preserve"><value>Choose a different key for each of the three wheels.</value></data>
   <data name="CustomOk" xml:space="preserve"><value>OK</value></data>
   <data name="ResizeTitle" xml:space="preserve"><value>Resize: custom size</value></data>
   <data name="ResizePercent" xml:space="preserve"><value>Percent of the current size</value></data>
@@ -170,4 +172,31 @@ WheelConvt works offline. File decoding runs in isolated workers.</value></data>
   <data name="PdfInvalid" xml:space="preserve"><value>Enter matching passwords of 8 or more characters, up to 127 UTF-8 bytes.</value></data>
   <data name="PdfMissing" xml:space="preserve"><value>Enter the owner password.</value></data>
   <data name="PdfEmpty" xml:space="preserve"><value>Enter at least one page number.</value></data>
+  <data name="ActionsName" xml:space="preserve"><value>File actions wheel</value></data>
+  <data name="SettingsActionsKey" xml:space="preserve"><value>File actions key</value></data>
+  <data name="SettingsKeyAlt" xml:space="preserve"><value>Alt</value></data>
+  <data name="CopyDestination" xml:space="preserve"><value>Copy to folder</value></data>
+  <data name="MoveDestination" xml:space="preserve"><value>Move to folder</value></data>
+  <data name="MoveConfirm" xml:space="preserve"><value>Move {0} selected item(s) to the folder below? The originals will leave their current location.
+
+{1}</value></data>
+  <data name="ActionFailed" xml:space="preserve"><value>Couldn’t complete that action. Check the selection and try again.</value></data>
+  <data name="ActionPartial" xml:space="preserve"><value>The transfer did not finish. Check the destination for completed items.</value></data>
+  <data name="ActionDone" xml:space="preserve"><value>{0} completed for {1} item(s).</value></data>
+  <data name="ActionInvalid" xml:space="preserve"><value>Choose a different destination outside the selected folders. Select each item only once.</value></data>
+  <data name="PathCopied" xml:space="preserve"><value>Copied {0} full path(s) to the clipboard.</value></data>
+  <data name="ShelfTitle" xml:space="preserve"><value>WheelConvt shelf</value></data>
+  <data name="ShelfHelp" xml:space="preserve"><value>Drag an item to copy it. Hold briefly before dragging to convert. Delete removes a reference only.</value></data>
+  <data name="ShelfRemove" xml:space="preserve"><value>Remove</value></data>
+  <data name="ShelfEmpty" xml:space="preserve"><value>The item is no longer available.</value></data>
+  <data name="ShareTitle" xml:space="preserve"><value>Share selected items</value></data>
+  <data name="ShareHelp" xml:space="preserve"><value>Choose Share to open Windows sharing. Choose a recipient there or cancel.</value></data>
+  <data name="ShareFailed" xml:space="preserve"><value>Windows sharing isn’t available for these items. Try sharing individual files from Explorer.</value></data>
+  <data name="ShareOpen" xml:space="preserve"><value>Share</value></data>
+  <data name="DismissAction" xml:space="preserve"><value>Close</value></data>
+  <data name="ActionBusy" xml:space="preserve"><value>Finish the current file action first.</value></data>
+  <data name="TerminalHelp" xml:space="preserve"><value>Terminal opens in the first selected folder or the first file’s folder.</value></data>
+  <data name="ShareCount" xml:space="preserve"><value>{0} item(s) from WheelConvt</value></data>
+  <data name="ActionOne" xml:space="preserve"><value>1 item</value></data>
+  <data name="ActionMany" xml:space="preserve"><value>{0} items</value></data>
 </root>

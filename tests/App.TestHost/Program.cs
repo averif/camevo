@@ -75,6 +75,34 @@ internal static class Program
             Report("READY");
             switch (args.FirstOrDefault())
             {
+                case "shareInterop":
+                    var connect = new Button { Content = "Connect" };
+                    AutomationProperties.SetAutomationId(connect, "Connect");
+                    connect.Click += (_, _) =>
+                    {
+                        try
+                        {
+                            using var sharing = new Native.Shell.DesktopShare(new System.Windows.Interop.WindowInteropHelper(statusWindow).Handle);
+                            Report("CONNECTED");
+                        }
+                        catch (Exception ex)
+                        {
+                            Report($"UNAVAILABLE {ex.GetType().Name} {ex.HResult:X}");
+                        }
+                    };
+                    panel.Children.Add(connect);
+                    break;
+                case "actions":
+                    ShowWheel("actionDrop", Report, app.Dispatcher, keys.Reader, WheelKind.Actions, panel);
+                    break;
+                case "shelf":
+                    var shelf = new Actions.ShelfWindow(_ => Report("CONVERT"), Report);
+                    shelf.Add([@"C:\a.bin", @"C:\folder", @"C:\a.bin"]);
+                    shelf.Show();
+                    break;
+                case "share":
+                    new Actions.ShareWindow([@"C:\a.bin", @"C:\folder"]).Show();
+                    break;
                 case "wheel":
                     ShowWheel(args.ElementAtOrDefault(1) ?? "png", Report, app.Dispatcher, keys.Reader, WheelKind.Conversions, panel);
                     break;
@@ -164,11 +192,25 @@ internal static class Program
             new AppLog(Path.Combine(Path.GetTempPath(), "wcvt-testhost-logs")),
             (item, files) => report($"APPLY {item.Label} {item.FileIndexes.Count}"),
             (choice, files) => report($"APPLY-TOOL {choice.Item.Id} {(choice.Custom ? "custom" : choice.PresetId ?? "default")} {choice.Item.FileIndexes.Count}"),
-            () => { if (scenario != "silent") { report("CLOSED"); } });
+            () => { if (scenario is not ("silent" or "actionDrop")) { report("CLOSED"); } });
 
+        controller.ActionChosen += (action, paths) => report($"ACTION {action} {paths.Count}");
         var screenCenter = new PixelPoint((int)(SystemParameters.PrimaryScreenWidth / 2), (int)(SystemParameters.PrimaryScreenHeight / 2));
         controller.Open(screenCenter, System.Diagnostics.Stopwatch.GetTimestamp(), kind);
-        controller.ShowSelection(Selection(scenario));
+        if (scenario == "actionDrop")
+        {
+            var payload = new DragPayload([@"C:\examples\folder", @"C:\examples\file.dat"], null);
+            var point = window.ScreenPointFor(0, -90);
+            controller.OnEnter(payload, point.X, point.Y);
+            var dropAction = new Button { Content = "Drop" };
+            AutomationProperties.SetAutomationId(dropAction, "DropAction");
+            dropAction.Click += (_, _) => controller.OnDrop(payload, point.X, point.Y);
+            panel.Children.Add(dropAction);
+        }
+        else
+        {
+            controller.ShowSelection(Selection(scenario));
+        }
 
         if (scenario == "silent")
         {
@@ -188,7 +230,7 @@ internal static class Program
         if (withSwitch)
         {
             // What tapping the other wheel's key does (InteractionController emits SwitchWheel).
-            foreach (var (id, target) in new[] { ("SwitchTools", WheelKind.Tools), ("SwitchConversions", WheelKind.Conversions) })
+            foreach (var (id, target) in new[] { ("SwitchActions", WheelKind.Actions), ("SwitchTools", WheelKind.Tools), ("SwitchConversions", WheelKind.Conversions) })
             {
                 var b = new Button { Content = id, Margin = new Thickness(2) };
                 AutomationProperties.SetAutomationId(b, id);

@@ -47,8 +47,9 @@ internal sealed partial class SettingsWindow : Window
     private void Load(AppSettings s)
     {
         var c = s.Conversion;
-        (s.WheelKey == ModifierKey.Ctrl ? KeyCtrl : KeyShift).IsChecked = true;
-        (s.ToolsWheelKey == ModifierKey.Ctrl ? ToolsKeyCtrl : ToolsKeyShift).IsChecked = true;
+        (s.WheelKey == ModifierKey.Alt ? KeyAlt : s.WheelKey == ModifierKey.Ctrl ? KeyCtrl : KeyShift).IsChecked = true;
+        (s.ActionsWheelKey == ModifierKey.Ctrl ? ActionsKeyCtrl : s.ActionsWheelKey == ModifierKey.Shift ? ActionsKeyShift : ActionsKeyAlt).IsChecked = true;
+        (s.ToolsWheelKey == ModifierKey.Alt ? ToolsKeyAlt : s.ToolsWheelKey == ModifierKey.Ctrl ? ToolsKeyCtrl : ToolsKeyShift).IsChecked = true;
         CompressDefault.SelectedIndex = (int)s.CompressDefault;
         CombinePage.SelectedIndex = (int)s.CombinePageSize;
         (s.OutputLocation == OutputLocation.ChosenFolder ? InFolder : NextToOriginal).IsChecked = true;
@@ -140,13 +141,14 @@ internal sealed partial class SettingsWindow : Window
             errors.Add(FolderBox);
         }
 
-        var wheelKey = KeyCtrl.IsChecked == true ? ModifierKey.Ctrl : ModifierKey.Shift;
-        var toolsKey = ToolsKeyCtrl.IsChecked == true ? ModifierKey.Ctrl : ModifierKey.Shift;
-        if (errors.Count == 0 && wheelKey == toolsKey)
+        var wheelKey = KeyAlt.IsChecked == true ? ModifierKey.Alt : KeyCtrl.IsChecked == true ? ModifierKey.Ctrl : ModifierKey.Shift;
+        var actionsKey = ActionsKeyCtrl.IsChecked == true ? ModifierKey.Ctrl : ActionsKeyShift.IsChecked == true ? ModifierKey.Shift : ModifierKey.Alt;
+        var toolsKey = ToolsKeyAlt.IsChecked == true ? ModifierKey.Alt : ToolsKeyCtrl.IsChecked == true ? ModifierKey.Ctrl : ModifierKey.Shift;
+        if (errors.Count == 0 && (wheelKey == toolsKey || actionsKey == wheelKey || actionsKey == toolsKey))
         {
             // Never two wheels on one key (Phase 2 plan, Q4): refuse rather than silently change it.
             ValidationText.Text = Strings.SettingsKeysClash;
-            (toolsKey == ModifierKey.Ctrl ? ToolsKeyCtrl : ToolsKeyShift).Focus();
+            (wheelKey != toolsKey ? ActionsKeyAlt : toolsKey == ModifierKey.Alt ? ToolsKeyAlt : toolsKey == ModifierKey.Ctrl ? ToolsKeyCtrl : ToolsKeyShift).Focus();
             return;
         }
 
@@ -191,6 +193,7 @@ internal sealed partial class SettingsWindow : Window
         {
             WheelKey = wheelKey,
             ToolsWheelKey = toolsKey,
+            ActionsWheelKey = actionsKey,
             CompressDefault = (CompressLevel)Math.Max(0, CompressDefault.SelectedIndex),
             CombinePageSize = (PdfPageSize)Math.Max(0, CombinePage.SelectedIndex),
             OutputLocation = useFolder ? OutputLocation.ChosenFolder : OutputLocation.NextToOriginal,

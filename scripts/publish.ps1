@@ -94,7 +94,7 @@ foreach ($r in $Rid) {
     }
 
     # Verify the folder: required files present, nothing test-only shipped.
-    $required = 'WheelConvt.exe', 'WheelConvt.Worker.exe', 'WheelConvt.Engines.Images.dll', 'Magick.NET-Q16-AnyCPU.dll', 'PdfSharp.dll', 'UglyToad.PdfPig.dll', 'UglyToad.PdfPig.DocumentLayoutAnalysis.dll', 'OpenMcdf.dll', 'pdfium.dll'
+    $required = 'Microsoft.Windows.SDK.NET.dll', 'WinRT.Runtime.dll', 'WheelConvt.exe', 'WheelConvt.Worker.exe', 'WheelConvt.Engines.Images.dll', 'Magick.NET-Q16-AnyCPU.dll', 'PdfSharp.dll', 'UglyToad.PdfPig.dll', 'UglyToad.PdfPig.DocumentLayoutAnalysis.dll', 'OpenMcdf.dll', 'pdfium.dll'
     foreach ($f in $required) {
         if (-not (Test-Path (Join-Path $out $f))) { Write-Host "FAILED: $f missing in $r" -ForegroundColor Red; exit 1 }
     }

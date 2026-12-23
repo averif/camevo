@@ -15,7 +15,7 @@ public enum InputKind
 /// One low-level input event, copied out of a hook callback. Coordinates are physical screen
 /// pixels. <see cref="Timestamp"/> is a <see cref="Stopwatch.GetTimestamp"/> value.
 /// </summary>
-public readonly record struct InputEvent(InputKind Kind, int X, int Y, int VirtualKey, long Timestamp);
+public readonly record struct InputEvent(InputKind Kind, int X, int Y, int VirtualKey, long Timestamp, bool Touch = false);
 
 public enum ControllerAction
 {
@@ -34,11 +34,12 @@ public enum ControllerAction
     SwitchWheel,
 }
 
-/// <summary>Which wheel a key opens (SPEC 2.1: Conversions, File tools; File actions is a later phase).</summary>
+/// <summary>Which wheel a key opens (SPEC 2.1: Conversions, File tools; File actions).</summary>
 public enum WheelKind
 {
     Conversions,
     Tools,
+    Actions,
 }
 
 /// <summary>One decision of the controller. <see cref="Wheel"/> is the wheel to open or switch to, or
@@ -51,9 +52,7 @@ public readonly record struct ControllerOutput(ControllerAction Action, int X, i
 
 /// <summary>
 /// Pure state machine: drag detection + modifier tap → "open the wheel here", then keyboard control of
-/// the open wheel (arrows choose, Enter applies, Esc cancels). Two wheels: the Conversions key
-/// (<see cref="Key"/>) and the File tools key (<see cref="ToolsKey"/>, optional); tapping the other
-/// wheel's key while one is open switches wheels. Runs off the hook thread (events are queued), never
+/// the open wheel (arrows choose, Enter applies, Esc cancels). The conversion, tools and actions keys switch wheels during a drag or selection session. Runs off the hook thread (events are queued), never
 /// touches Win32 or UI.
 /// </summary>
 public sealed class InteractionController
@@ -69,6 +68,8 @@ public sealed class InteractionController
     private readonly TimeSpan _maxTap;
     private TapDetector _tap;
     private TapDetector? _toolsTap;
+    private TapDetector? _actionsTap;
+    private long? _touchDown;
     private int _lastX;
     private int _lastY;
 
@@ -98,6 +99,12 @@ public sealed class InteractionController
         set => _toolsTap = value is { } k && k != Key ? new TapDetector(k, _maxTap) : null;
     }
 
+    public ModifierKey? ActionsKey
+    {
+        get => _actionsTap?.Key;
+        set => _actionsTap = value is { } k && k != Key && k != ToolsKey ? new TapDetector(k, _maxTap) : null;
+    }
+
     public DragPhase DragPhase => _drag.Phase;
 
     public ModifierKey Key
@@ -118,6 +125,7 @@ public sealed class InteractionController
         switch (e.Kind)
         {
             case InputKind.LeftDown:
+                _touchDown = e.Touch ? e.Timestamp : null;
                 _lastX = e.X;
                 _lastY = e.Y;
                 return Ended(_drag.OnButtonDown(e.X, e.Y), e.Timestamp);
@@ -130,6 +138,13 @@ public sealed class InteractionController
                     // A modifier already held when the drag started must never count as a tap.
                     _tap.Reset();
                     _toolsTap?.Reset();
+                    _actionsTap?.Reset();
+                    if (!WheelOpen && _touchDown is { } down && Stopwatch.GetElapsedTime(down, e.Timestamp) >= TimeSpan.FromMilliseconds(400))
+                    {
+                        WheelOpen = true;
+                        OpenWheelKind = WheelKind.Conversions;
+                        return new ControllerOutput(ControllerAction.OpenWheel, _lastX, _lastY, e.Timestamp);
+                    }
                 }
 
                 return ControllerOutput.Nothing;
@@ -176,6 +191,14 @@ public sealed class InteractionController
         KeyboardMode = true;
         _tap.Reset();
         _toolsTap?.Reset();
+        _actionsTap?.Reset();
+    }
+
+    public void NotifyShelfDrag()
+    {
+        WheelOpen = true;
+        OpenWheelKind = WheelKind.Conversions;
+        KeyboardMode = false;
     }
 
     /// <summary>Watchdog: the button is no longer physically held but we missed the up event.</summary>
@@ -183,12 +206,18 @@ public sealed class InteractionController
 
     private ControllerOutput HandleKey(InputEvent e)
     {
+        // Track chord state across drag boundaries. In particular AltGr can
+        // generate a Ctrl down before the drag and an Alt tap during it.
+        var isUp = e.Kind == InputKind.KeyUp;
+        var ms = e.Timestamp * 1000 / Stopwatch.Frequency;
+        var conversions = _tap.OnKey(e.VirtualKey, isUp, ms);
+        var tools = _toolsTap?.OnKey(e.VirtualKey, isUp, ms) ?? false;
+        var actions = _actionsTap?.OnKey(e.VirtualKey, isUp, ms) ?? false;
         if (_drag.Phase != DragPhase.Dragging && !KeyboardMode)
         {
             return ControllerOutput.Nothing;
         }
 
-        var isUp = e.Kind == InputKind.KeyUp;
         if (!isUp && WheelOpen && MapWheelKey(e.VirtualKey) is { } key)
         {
             if (key.Action == ControllerAction.CancelWheel)
@@ -200,10 +229,7 @@ public sealed class InteractionController
             return new ControllerOutput(key.Action, _lastX, _lastY, e.Timestamp, key.Step, OpenWheelKind, IsVertical(e.VirtualKey));
         }
 
-        var ms = e.Timestamp * 1000 / Stopwatch.Frequency;
-        var conversions = _tap.OnKey(e.VirtualKey, isUp, ms);
-        var tools = _toolsTap?.OnKey(e.VirtualKey, isUp, ms) ?? false;
-        WheelKind? tapped = conversions ? WheelKind.Conversions : tools ? WheelKind.Tools : null;
+        WheelKind? tapped = conversions ? WheelKind.Conversions : tools ? WheelKind.Tools : actions ? WheelKind.Actions : null;
         if (tapped is not { } kind)
         {
             return ControllerOutput.Nothing;

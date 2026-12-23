@@ -57,7 +57,7 @@ public sealed unsafe partial class RecycleBin : IRecycleBin
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct SHFILEOPSTRUCTW
+    internal struct SHFILEOPSTRUCTW
     {
         public nint hwnd;
         public uint wFunc;
@@ -78,7 +78,7 @@ public sealed unsafe partial class RecycleBin : IRecycleBin
     }
 
     [LibraryImport("shell32.dll")]
-    private static partial int SHFileOperationW(ref SHFILEOPSTRUCTW lpFileOp);
+    internal static partial int SHFileOperationW(ref SHFILEOPSTRUCTW lpFileOp);
 
     [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int SHQueryRecycleBinW(string pszRootPath, ref SHQUERYRBINFO pSHQueryRBInfo);

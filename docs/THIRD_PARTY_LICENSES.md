@@ -20,6 +20,12 @@ Rule: no AGPL or GPL code is linked into the app (see CLAUDE.md rule 6).
 
 The .NET 10 runtime and WPF are MIT (Microsoft).
 
+The WPF target uses the Windows SDK targeting pack `Microsoft.Windows.SDK.NET.Ref`
+10.0.17763.57 for desktop sharing. The packaged app includes the projections
+Microsoft.Windows.SDK.NET.dll and WinRT.Runtime.dll. See the
+[Microsoft Windows SDK license](https://aka.ms/WinSDKLicenseURL) and
+[C#/WinRT project](https://github.com/microsoft/CsWinRT).
+
 ### Sandboxed file readers
 
 | Package | Version | License | Purpose |

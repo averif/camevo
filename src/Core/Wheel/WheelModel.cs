@@ -21,9 +21,9 @@ public sealed record SkippedFile(int Index, SkipReason Reason);
 
 /// <summary>A wheel segment: converting to <see cref="Target"/> applies to <see cref="FileIndexes"/>;
 /// <see cref="Skipped"/> lists files that will be reported as skipped for this target.</summary>
-public sealed record WheelItem(ImageFormat? Target, IReadOnlyList<int> FileIndexes, IReadOnlyList<SkippedFile> Skipped, AudioFormat? AudioTarget = null, VideoFormat? VideoTarget = null, DataFormat? DataTarget = null)
+public sealed record WheelItem(ImageFormat? Target, IReadOnlyList<int> FileIndexes, IReadOnlyList<SkippedFile> Skipped, AudioFormat? AudioTarget = null, VideoFormat? VideoTarget = null, DataFormat? DataTarget = null, FileAction? Action = null)
 {
-    public string Label => DataTarget?.Label() ?? VideoTarget?.ToString().ToUpperInvariant() ?? AudioTarget?.Extension().ToUpperInvariant() ?? Target!.Value.Label();
+    public string Label => Action?.Label() ?? DataTarget?.Label() ?? VideoTarget?.ToString().ToUpperInvariant() ?? AudioTarget?.Extension().ToUpperInvariant() ?? Target!.Value.Label();
 }
 
 /// <summary>Why the wheel has no segments. Mapped to user text by the App.</summary>

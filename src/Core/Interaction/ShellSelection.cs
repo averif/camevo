@@ -30,8 +30,7 @@ public sealed record ShellSelection(ShellSelectionStatus Status, IReadOnlyList<S
 /// <summary>What the hotkey does with a selection (decision C: problems go to the notification).</summary>
 public enum HotkeyOutcome
 {
-    /// <summary>Open the wheel for <see cref="HotkeyPlan.Paths"/>; the wheel itself then says "Folders
-    /// aren't supported yet" or "No supported images", exactly as for a drag.</summary>
+    /// <summary>Open the wheel for <see cref="HotkeyPlan.Paths"/>. Folders and unsupported files open Actions.</summary>
     OpenWheel,
 
     /// <summary>Only virtual items (a phone, zip contents): nothing is a real file to convert.</summary>

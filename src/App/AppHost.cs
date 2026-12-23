@@ -1,6 +1,7 @@
 using System.Threading.Channels;
 using System.Windows;
 using System.Windows.Threading;
+using WheelConvt.App.Actions;
 using WheelConvt.App.Logging;
 using WheelConvt.App.Notifications;
 using WheelConvt.App.Resources;
@@ -46,6 +47,8 @@ internal sealed class AppHost : IDisposable
     private SandboxedWorkerPool? _pool;
     private WheelWindow? _wheelWindow;
     private WheelController? _wheel;
+    private ActionService? _actions;
+    private (FileAction Action, IReadOnlyList<string> Paths)? _pendingAction;
     private OleDropTarget? _dropTarget;
     private LowLevelInputHook? _hook;
     private TrayIcon? _tray;
@@ -108,13 +111,25 @@ internal sealed class AppHost : IDisposable
         _wheelWindow = new WheelWindow();
         _custom = new CustomToolFlow(() => _settings, _pool, new RecentToolValuesStore(RecentToolValuesStore.DefaultPath), _toolCatalog, (c, f, p, o) => _conversions.StartTool(c, f, p, o), _log);
         _wheel = new WheelController(_wheelWindow, _matrix, _toolCatalog, _screen, _log, (item, files) => _ = _conversions.Start(item, files), OnToolChosen, OnWheelClosed, _media is null ? null : _media.Converter.Probe.ProbeAsync, _pool);
+        _actions = new ActionService(message => _conversions.ShowMessage(message), point =>
+        {
+            if (!_wheel.IsOpen)
+            {
+                lock (_gate)
+                {
+                    _controller?.NotifyShelfDrag();
+                }
+                _wheel.Open(point, System.Diagnostics.Stopwatch.GetTimestamp());
+            }
+        });
+        _wheel.ActionChosen += (action, paths) => _pendingAction = (action, paths);
         _dropTarget = new OleDropTarget(_wheel, _wheelWindow.Handle);
         _dropTarget.SinkFailed += (_, ex) => _log.Error("drop sink: " + AppLog.Describe(ex));
         _wheel.DropTarget = _dropTarget;
         DropTargetRegistration.Register(_wheelWindow.Handle, _dropTarget);
 
         var (dx, dy) = _screen.DragThreshold;
-        _controller = new InteractionController(dx, dy, _settings.WheelKey, _settings.ToolsWheelKey, MaxTap);
+        _controller = new InteractionController(dx, dy, _settings.WheelKey, _settings.ToolsWheelKey, MaxTap) { ActionsKey = _settings.ActionsWheelKey };
         _hook = new LowLevelInputHook(_input.Writer);
         _pump = Task.Run(() => PumpAsync(_cts.Token));
 
@@ -123,9 +138,9 @@ internal sealed class AppHost : IDisposable
         _log.Info("ready");
     }
 
-    private string Tooltip() => Strings.Format(Strings.TrayTooltip, KeyName(_settings.WheelKey), KeyName(_settings.ToolsWheelKey));
+    private string Tooltip() => Strings.Format(Strings.TrayTooltip, KeyName(_settings.WheelKey), KeyName(_settings.ToolsWheelKey), KeyName(_settings.ActionsWheelKey));
 
-    private static string KeyName(ModifierKey key) => key == ModifierKey.Ctrl ? Strings.SettingsKeyCtrl : Strings.SettingsKeyShift;
+    private static string KeyName(ModifierKey key) => key == ModifierKey.Alt ? Strings.SettingsKeyAlt : key == ModifierKey.Ctrl ? Strings.SettingsKeyCtrl : Strings.SettingsKeyShift;
 
     private async Task PumpAsync(CancellationToken ct)
     {
@@ -165,6 +180,7 @@ internal sealed class AppHost : IDisposable
                 _wheel!.DragEnded();
                 break;
             case ControllerAction.CancelWheel:
+                _pendingAction = null;
                 _wheel!.Cancel();
                 break;
             case ControllerAction.Navigate:
@@ -280,6 +296,18 @@ internal sealed class AppHost : IDisposable
             _controller?.NotifyWheelClosed();
         }
 
+        if (_pendingAction is { } pendingAction)
+        {
+            _pendingAction = null;
+            _ui.BeginInvoke(DispatcherPriority.Background, () =>
+            {
+                if (_disposed == 0)
+                {
+                    _ = _actions!.RunAsync(pendingAction.Action, pendingAction.Paths);
+                }
+            });
+        }
+
         if (_pendingCustom is { } pending && _custom is { } custom)
         {
             _pendingCustom = null;
@@ -345,6 +373,7 @@ internal sealed class AppHost : IDisposable
         {
             _controller!.Key = updated.WheelKey;
             _controller.ToolsKey = updated.ToolsWheelKey;
+            _controller.ActionsKey = updated.ActionsWheelKey;
         }
 
         try
@@ -367,7 +396,7 @@ internal sealed class AppHost : IDisposable
     }
 
     private void ShowHelp() =>
-        MessageBox.Show(Strings.Format(Strings.HelpText, KeyName(_settings.WheelKey), KeyName(_settings.ToolsWheelKey), _settings.SelectionHotkey.Keys.ToString()), Strings.HelpTitle);
+        MessageBox.Show(Strings.Format(Strings.HelpText, KeyName(_settings.WheelKey), KeyName(_settings.ToolsWheelKey), _settings.SelectionHotkey.Keys.ToString(), KeyName(_settings.ActionsWheelKey)), Strings.HelpTitle);
 
     /// <summary>Safe from any thread and more than once (exit and crash paths).</summary>
     public void Dispose()
@@ -389,6 +418,7 @@ internal sealed class AppHost : IDisposable
                 _wheelWindow.Close();
             }
 
+            _actions?.Dispose();
             _tray?.Dispose();
         }
 

@@ -142,7 +142,9 @@ public sealed unsafe class LowLevelInputHook : IInputHook
                 if (kind is { } k)
                 {
                     var info = (MSLLHOOKSTRUCT*)lParam;
-                    Enqueue(new InputEvent(k, info->pt.X, info->pt.Y, 0, Stopwatch.GetTimestamp()));
+                    // Promoted touch mouse messages carry the Windows signature and touch bit.
+                    var touch = (info->dwExtraInfo & 0xffffff80u) == 0xff515780u;
+                    Enqueue(new InputEvent(k, info->pt.X, info->pt.Y, 0, Stopwatch.GetTimestamp(), touch));
                 }
             }
             catch (Exception)

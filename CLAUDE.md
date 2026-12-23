@@ -4,7 +4,7 @@ Read SPEC.md first, every session. SPEC.md says what we build; this file says ho
 Then read **docs/HANDOFF.md**, every session: what is done, known issues, decisions, commands and next steps. Keep it current when you finish a task.
 
 ## Current status
-- **Implemented through Phase 5.** See [PDF and slides](docs/PHASE5_REPORT.md) for the fidelity limits and manual checks. Standard builds include images, documents, spreadsheets, subtitles, archives, PDF and slides. Only the private local x64 preview bundles the verified media tools. No media distribution or Phase 6 work is authorized.
+- **Implemented through Phase 6.** See [Windows file actions](docs/PHASE6_REPORT.md) for the third wheel, folder and touch behavior and the remaining manual checks. Standard builds include images, data, PDF, slides and file actions. Only the private local x64 preview bundles verified media tools. No distribution or Phase 7 work is authorized.
 
 ## Stack
 C# on .NET 10 (LTS). WPF for UI. Core and Engines target `net10.0` (cross-platform); Native and App target `net10.0-windows`. Tests: xUnit; FlaUI for UI tests; golden-file/fixture tests for conversions. CI: GitHub Actions (`windows-latest` for the full build, plus a cross-platform job for Core/Engines).
@@ -20,7 +20,7 @@ C# on .NET 10 (LTS). WPF for UI. Core and Engines target `net10.0` (cross-platfo
 - `./scripts/check.ps1` runs build, format check, tests, and the license check; it must pass before any commit.
 
 ## Non-negotiable rules
-1. **Never touch the user's original files.** Read-only on inputs. Write outputs to a temp file, then rename. Never overwrite; number collisions. Undo moves outputs to the Recycle Bin.
+1. **Preserve originals in conversions and tools.** The only relocation is the explicit Phase 6 Move action after folder selection and confirmation. Read-only on inputs. Write outputs to a temp file, then rename. Never overwrite; number collisions. Undo moves outputs to the Recycle Bin.
 2. **Inputs are hostile.** Detect formats by magic bytes. Decode in the worker process with time and memory limits. Validate dimensions before allocating. Disable dangerous ImageMagick coders via `policy.xml` if ImageMagick is used. SVG rasterization must not load external resources.
 3. **Stay offline.** No network calls in conversion code, ever. The only permitted network use is the update check (user-disableable) and, in a later phase, license validation. Add and maintain the test that proves conversions make no network connections.
 4. **Privacy in logs and crash reports.** Never log file names, paths, or contents by default. Crash reporting is opt-in. Never send anything derived from user files anywhere.
@@ -106,3 +106,4 @@ The spike is throwaway. When done, give me a written result against every pass c
 - Phase 3 (2026-12-22) The owner approved synthetic 4K and sync checks. Preserve relative audio and video start times during Merge. Real phone and HDR validation remains open.
 - 2026-12-22 The owner delegated implementation choices through Phase 4. Added media disk budgets, sandboxed data conversions and three tools. Worker libraries are SharpCompress, ExcelDataReader, RtfPipe, HtmlAgilityPack (MIT) and Markdig (BSD-2-Clause). Use values and text for portability. Under SPEC §2.2, keep legacy XML Pages and zipped RTFD as best-effort inputs only. Drop Pages output, modern IWA parsing and directory bundles because reliable fidelity is unavailable. Do not create disguised DOCX files.
 - 2026-12-23 The owner approved shipping PdfPig, updating the matrix and choosing the remaining Phase 5 implementation. Use PDFsharp in the worker for editing and owner-authorized password operations, PdfPig for embedded text, PDFium for page images and OpenMcdf for legacy PPT. Keep the Phase 4 decision to omit Pages output under SPEC §2.2. PPT is a text projection. PPTX rendering approximates common text and image content. Keep the Open XML validator test-only.
+- 2026-12-23 The owner requested Phase 6 through completion and delegated choices. The third key defaults to Alt under SPEC §2.1. Support all six key assignments and test holds and chords. Windows desktop Share uses the Windows SDK target 10.0.17763.0. Shell actions do not consume allowance. The shelf is session-only, folder conversions remain out of scope and Move requires explicit confirmation. Real Alt behavior and touch hardware remain manual checks.

@@ -41,7 +41,7 @@ internal static class HotkeyScenario
         standIn.Show();
 
         var window = new WheelWindow();
-        var keys = new InteractionController(4, 4, ModifierKey.Shift, ModifierKey.Ctrl, TimeSpan.FromMilliseconds(400));
+        var keys = new InteractionController(4, 4, ModifierKey.Shift, ModifierKey.Ctrl, TimeSpan.FromMilliseconds(400)) { ActionsKey = ModifierKey.Alt };
         var screen = new Screen();
         string Front()
         {
@@ -71,6 +71,7 @@ internal static class HotkeyScenario
                 {"streams":[{"index":0,"codec_type":"video","codec_name":"gif","width":64,"height":48,"disposition":{"attached_pic":0}}]}
                 """u8.ToArray())));
 
+        controller.ActionChosen += (action, selected) => Add($"ACTION {action} {selected.Count}");
         var paths = args.ElementAtOrDefault(1) is { Length: > 0 } list ? list.Split(',') : [];
         var steps = args.ElementAtOrDefault(2) is { Length: > 0 } s ? s.Split(',') : [];
 
@@ -129,6 +130,7 @@ internal static class HotkeyScenario
                 "Down" => 0x28,
                 "Enter" => 0x0D,
                 "Esc" => 0x1B,
+                "Alt" => 0xA4,
                 "Ctrl" => LCtrl,
                 "Shift" => LShift,
                 _ => throw new ArgumentException("unknown step " + step),

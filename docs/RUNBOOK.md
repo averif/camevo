@@ -22,6 +22,13 @@ The result goes to the local log. See [manual checks](PHASE2_MANUAL_CHECKS.md) f
 UI tests (FlaUI) need an interactive desktop; they open small test windows for a minute but never
 send real keystrokes to other apps.
 
+## Phase 6 Windows file actions
+
+See the [user guide and manual checks](PHASE6_REPORT.md). The Windows build
+uses the SDK projection for Windows 10 version 1809 or later. Use the published
+folder or `dotnet run --project src/App -c Release`. Existing app output in
+the older net10.0-windows folder predates the actions wheel.
+
 ## Phase 5 PDF and slides
 
 Use the [Phase 5 checklist](PHASE5_REPORT.md). The packaged self-test also

@@ -221,8 +221,6 @@ public class WheelUiTests
 
     [Theory]
     [InlineData("none", "Save the file first, then drag it.")]
-    [InlineData("folder", "Folders aren't supported yet.")]
-    [InlineData("gif", "No supported files.")]
     public void Unsupported_selections_show_a_clear_message_and_no_items(string scenario, string message)
     {
         using var host = new Host("wheel", scenario);
@@ -233,6 +231,66 @@ public class WheelUiTests
         host.Press(VirtualKeyShort.RETURN);
         Thread.Sleep(300);
         Assert.Equal("READY", host.StatusText);
+    }
+
+    [Theory]
+    [InlineData("folder")]
+    [InlineData("gif")]
+    public void File_actions_replace_empty_conversion_wheels(string scenario)
+    {
+        using var host = new Host("wheel", scenario);
+        var wheel = Wheel(host);
+        Assert.Equal("File actions wheel", wheel.Name);
+        Assert.Equal(["Share", "Float", "Copy", "Move", "Copy Path", "Terminal"], ItemNames(wheel));
+        host.Press(VirtualKeyShort.LEFT);
+        host.Press(VirtualKeyShort.RETURN);
+        Assert.Equal("ACTION Terminal 1", host.WaitForStatus(s => s.StartsWith("ACTION", StringComparison.Ordinal), "action"));
+    }
+
+    [Fact]
+    public void File_actions_shelf_and_share_review_do_not_send_files()
+    {
+        using (var host = new Host("shelf"))
+        {
+            var shelf = Host.WaitFor(() => host.TopLevel("Shelf"), "shelf");
+            Assert.Equal(2, ItemNames(shelf).Length);
+        }
+        using var share = new Host("share");
+        var review = Host.WaitFor(() => share.TopLevel("ShareWindow"), "share review");
+        Assert.Equal(2, ItemNames(review).Length);
+        Assert.NotNull(review.FindFirstDescendant(cf => cf.ByName("Share")));
+    }
+
+    [Fact]
+    public void File_actions_drop_uses_real_drag_payload_without_format_inspection()
+    {
+        using var host = new Host("actions");
+        var wheel = Wheel(host);
+        Assert.Equal("File actions wheel", wheel.Name);
+        Assert.Equal("Share", Hub(wheel));
+        host.Click("DropAction");
+        Assert.Equal("ACTION Share 2", host.WaitForStatus(s => s.StartsWith("ACTION", StringComparison.Ordinal), "drop"));
+    }
+
+    [Fact]
+    public void File_actions_share_can_bind_an_unpacked_desktop_window()
+    {
+        using var host = new Host("shareInterop");
+        host.Click("Connect");
+        var result = host.WaitForStatus(s => s != "READY", "share manager");
+        Assert.Equal("CONNECTED", result);
+    }
+
+    [Fact]
+    public void File_actions_terminal_never_interpolates_the_folder()
+    {
+        const string path = @"C:\Example & (one); dollar$";
+        var start = Actions.ActionService.Terminal(path);
+        Assert.Equal(path, start.WorkingDirectory);
+        Assert.True(Path.IsPathFullyQualified(start.FileName));
+        Assert.False(start.UseShellExecute);
+        Assert.DoesNotContain(path, start.ArgumentList);
+        Assert.Empty(start.Arguments);
     }
 
     [Fact]
