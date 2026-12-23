@@ -4,6 +4,14 @@ Last updated 2026-12-23. Read after CLAUDE.md and SPEC.md.
 
 ## Current status
 
+The Windows conversion wheel uses the landing page's six-sector path and
+clockwise image order, filtered to enabled targets. Its empty center keeps
+screen-reader announcements. Loading, error and high-contrast states retain
+visible text. To inspect the WPF layout after a Release check, run
+`artifacts/check/bin/App.TestHost/release/WheelConvt.App.TestHost.exe render-wheel heic artifacts/wheel-review/heic`.
+The host renders only its wheel to wheel.png. Use png, tools or actions for
+other layouts.
+
 The [Camevo visual identity](../brand/README.md) supplies the Windows icon,
 tray icon, Store assets and web logos. Rebuild old packages to pick it up.
 

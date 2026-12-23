@@ -157,11 +157,12 @@ internal sealed class WheelController : IDropSink
         DropTarget?.BeginSession();
 
         var scale = _screen.ScaleAt(cursor);
-        var radius = (int)Math.Ceiling(WheelWindow.DipSize / 2 * scale);
-        var center = WheelPlacement.Clamp(cursor, radius, _screen.WorkAreaAt(cursor));
+        var area = _screen.WorkAreaAt(cursor);
+        var size = Math.Min((int)Math.Round(WheelWindow.DipSize * scale), Math.Min(area.Width, area.Height));
+        var center = WheelPlacement.Clamp(cursor, (size + 1) / 2, area);
         Center = center;
         Render();
-        _window.ShowAt(center, scale);
+        _window.ShowAt(center, scale, size);
 
         void FirstFrame(object? s, EventArgs e)
         {
@@ -387,7 +388,25 @@ internal sealed class WheelController : IDropSink
 
     private void SetModels(IReadOnlyList<SelectedFile> files)
     {
-        _session.SetModel(WheelModel.Build(files, _matrix));
+        // Keep input, keyboard traversal and screen-reader order aligned with the website.
+        var model = WheelModel.Build(files, _matrix);
+        if (model.Items.FirstOrDefault()?.Target != null)
+        {
+            model = model with
+            {
+                Items = model.Items.OrderBy(item => item.Target switch
+                {
+                    ImageFormat.Png => 0,
+                    ImageFormat.Jpeg => 1,
+                    ImageFormat.WebP => 2,
+                    ImageFormat.Pdf => 3,
+                    ImageFormat.Tiff => 4,
+                    ImageFormat.Avif => 5,
+                    _ => 6,
+                }).ToArray(),
+            };
+        }
+        _session.SetModel(model);
         _toolSession.SetModel(ToolWheelModel.Build(files, _tools));
     }
 

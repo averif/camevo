@@ -42,6 +42,10 @@ internal static class Program
     public static int Main(string[] args)
     {
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        if (args is ["render-wheel", var selection, var directory])
+        {
+            return RenderWheel(selection, directory);
+        }
         var status = new TextBlock { Margin = new Thickness(8) };
         AutomationProperties.SetAutomationId(status, "Status");
 
@@ -184,6 +188,37 @@ internal static class Program
         };
         statusWindow.Closed += (_, _) => app.Shutdown();
         return app.Run();
+    }
+
+    // Render the real WPF overlay in isolation, without capturing any desktop content.
+    private static int RenderWheel(string selection, string directory)
+    {
+        var window = new WheelWindow();
+        var controller = new WheelController(window, DeclaredImageConverter.Matrix(),
+            Engines.Images.ImageToolDeclarations.Catalog(), new HeldButtonScreen(new Screen()),
+            new AppLog(directory), (_, _) => { }, (_, _) => { }, () => { });
+        var kind = selection switch
+        {
+            "actions" => WheelKind.Actions,
+            "tools" => WheelKind.Tools,
+            _ => WheelKind.Conversions,
+        };
+        controller.Open(new PixelPoint(480, 480), System.Diagnostics.Stopwatch.GetTimestamp(), kind);
+        controller.ShowSelection(Selection(selection));
+        controller.Navigate(1);
+        controller.Navigate(1);
+        window.UpdateLayout();
+        var visual = (FrameworkElement)window.Content;
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(600, 600, 128, 128, System.Windows.Media.PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+        Directory.CreateDirectory(directory);
+        using var output = File.Create(Path.Combine(directory, "wheel.png"));
+        encoder.Save(output);
+        controller.Cancel();
+        window.Close();
+        return 0;
     }
 
     private static void ShowWheel(string scenario, Action<string> report, System.Windows.Threading.Dispatcher ui, ChannelReader<InputEvent> keys, WheelKind kind, StackPanel panel, bool withSwitch = false)

@@ -22,9 +22,11 @@ namespace WheelConvt.App.Wheel;
 /// </summary>
 internal sealed partial class WheelWindow : Window
 {
-    public const double DipSize = 300;
+    public const double DipSize = 450;
     public const double OuterRadius = 140;
-    public const double InnerRadius = 54;
+    public const double InnerRadius = 64;
+    private const double FaceRadius = 135.5;
+    internal static readonly Brush Edge = Frozen(Color.FromArgb(40, 104, 80, 53));
     private const double Center = 150;
 
     private const double ToolOuterRadius = ToolWheelLayout.ToolOuterRadius;
@@ -36,6 +38,7 @@ internal sealed partial class WheelWindow : Window
     private bool _toolsShown;
     private string _toolsKey = string.Empty;
     private readonly TextBlock _hub = new();
+    private readonly Grid _hubBox = new();
     private Brush _fill = Brushes.Transparent;
     private Brush _highlight = Brushes.Transparent;
     private Brush _text = Brushes.White;
@@ -46,6 +49,7 @@ internal sealed partial class WheelWindow : Window
     public WheelWindow()
     {
         InitializeComponent();
+        _hubBox.Children.Add(_hub);
         Title = Strings.WheelName;
         AutomationProperties.SetName(this, Strings.WheelName);
         AutomationProperties.SetAutomationId(this, "Wheel");
@@ -149,15 +153,16 @@ internal sealed partial class WheelWindow : Window
     }
 
     /// <summary>Shows the wheel centered at a physical-pixel point without activating it.</summary>
-    public void ShowAt(PixelPoint center, double scale)
+    public void ShowAt(PixelPoint center, double scale, int size)
     {
+        Width = Height = size / scale;
         Opacity = 0;
         if (!IsVisible)
         {
             Show();
         }
 
-        OverlayWindow.CenterAt(Handle, center, (int)Math.Round(DipSize * scale));
+        OverlayWindow.CenterAt(Handle, center, size);
         Opacity = 1;
     }
 
@@ -167,7 +172,7 @@ internal sealed partial class WheelWindow : Window
         ArgumentNullException.ThrowIfNull(session);
         SetWheelName(session.Model?.Items.FirstOrDefault()?.Action != null ? Strings.ActionsName : Strings.WheelName);
         var itemCount = session.State is WheelSessionState.Ready or WheelSessionState.Applied ? session.ItemCount : 0;
-        if (_toolsShown || itemCount != _segments.Count || !SameItems(session))
+        if (Root.Children.Count == 0 || _toolsShown || itemCount != _segments.Count || !SameItems(session))
         {
             _toolsShown = false;
             Rebuild(session);
@@ -179,6 +184,8 @@ internal sealed partial class WheelWindow : Window
             _segments[i].SetFill(on ? _highlight : _fill, on);
         }
 
+        // Keep live announcements available without placing a preview or duplicate label in the well.
+        _hub.Opacity = itemCount > 0 && session.State == WheelSessionState.Ready && !SystemParameters.HighContrast ? 0 : 1;
         _hub.Text = HubTextFor(session);
     }
 
@@ -210,6 +217,7 @@ internal sealed partial class WheelWindow : Window
             _presetSegments[i].SetFill(on ? _highlight : _fill, on);
         }
 
+        _hub.Opacity = tools.Count > 0 && session.State == WheelSessionState.Ready && !SystemParameters.HighContrast ? 0 : 1;
         _hub.Text = session.State switch
         {
             WheelSessionState.Loading => Strings.WheelLoading,
@@ -261,10 +269,10 @@ internal sealed partial class WheelWindow : Window
         _segments.Clear();
         _presetSegments.Clear();
         _toolLayout = new ToolWheelLayout(tools.Count);
-        _geometry = new WheelGeometry(tools.Count, InnerRadius, ToolOuterRadius);
+        _geometry = new WheelGeometry(tools.Count, ToolWheelLayout.HubRadius, ToolOuterRadius);
 
         AddBacking();
-        AddRing(tools.Select(t => (t.Label, t.Label, "WheelTool_" + t.Id)).ToList(), _geometry, InnerRadius + 4, ToolOuterRadius, _segments, 11);
+        AddRing(tools.Select(t => (t.Label, t.Label, "WheelTool_" + t.Id)).ToList(), _geometry, ToolWheelLayout.HubRadius + 2, ToolOuterRadius, _segments, 9);
 
         // The highlighted tool's choices: a fan on the outer band centred on its slice (design A).
         if (ring is not null && ringTool >= 0)
@@ -275,14 +283,14 @@ internal sealed partial class WheelWindow : Window
             for (var j = 0; j < count; j++)
             {
                 var mid = _toolLayout.PresetCenter(ringTool, j, count);
-                var gap = 0.03;
-                var shape = Sector(mid - (sweep / 2) + gap, mid + (sweep / 2) - gap, PresetInnerRadius, OuterRadius);
-                var labelAt = OnCircle((PresetInnerRadius + OuterRadius) / 2, mid);
-                var maxWidth = Math.Max(30, Math.Min((OuterRadius - PresetInnerRadius) * 2.2, sweep * (PresetInnerRadius + OuterRadius) / 2 * 0.9));
+                var gap = 0.01;
+                var shape = Sector(mid - (sweep / 2) + gap, mid + (sweep / 2) - gap, PresetInnerRadius, FaceRadius);
+                var labelAt = OnCircle((PresetInnerRadius + FaceRadius) / 2, mid);
+                var maxWidth = Math.Min(74, sweep * PresetInnerRadius * 0.88);
                 var custom = ring.IsCustom(j);
                 var label = custom ? ToolLabels.Custom : ring.PresetLabel(j);
                 var id = "WheelPreset_" + (custom ? "custom" : ring.PresetId(j));
-                var segment = new WheelSegment(shape, _fill, _stroke, label, labelAt, _text, Strings.Format(Strings.WheelPresetItemName, toolName, label), id, 10, maxWidth);
+                var segment = new WheelSegment(shape, _fill, _stroke, label, labelAt, _text, Strings.Format(Strings.WheelPresetItemName, toolName, label), id, 9, maxWidth, rotation: Math.IEEERemainder(mid * 180 / Math.PI, 180));
                 _presetSegments.Add(segment);
                 Root.Children.Add(segment);
             }
@@ -292,22 +300,42 @@ internal sealed partial class WheelWindow : Window
     }
 
     /// <summary>
-    /// A faint disc behind the whole wheel. A layered window lets fully transparent pixels fall through
+    /// A solid disc behind the whole wheel. A layered window lets fully transparent pixels fall through
     /// to the window underneath, so without it the gaps between segments and rings make OLE report
     /// "drag left the wheel", which cleared the highlight (found with the owner's Crop bug, 2026-10-25).
     /// </summary>
     private void AddBacking()
     {
+        if (!SystemParameters.HighContrast)
+        {
+            // Keep the shadow within the transparent window margins, even at fractional DPI.
+            var shadow = new RadialGradientBrush();
+            shadow.GradientStops.Add(new GradientStop(Color.FromArgb(45, 83, 53, 30), 0.93));
+            shadow.GradientStops.Add(new GradientStop(Color.FromArgb(0, 83, 53, 30), 1));
+            shadow.Freeze();
+            AddDisc(147, shadow, 3);
+        }
+        AddDisc(OuterRadius, _fill, 0);
+        if (!SystemParameters.HighContrast)
+        {
+            var well = new LinearGradientBrush(Color.FromRgb(253, 251, 247), Color.FromRgb(238, 235, 229), 90);
+            well.Freeze();
+            AddDisc(FaceRadius, well, 0);
+        }
+    }
+
+    private void AddDisc(double radius, Brush brush, double offset)
+    {
         var backing = new System.Windows.Shapes.Ellipse
         {
-            Width = OuterRadius * 2,
-            Height = OuterRadius * 2,
-            Fill = SystemParameters.HighContrast ? SystemColors.WindowBrush : Frozen(Color.FromArgb(0x40, 0x1C, 0x26, 0x33)),
+            Width = radius * 2,
+            Height = radius * 2,
+            Fill = brush,
             Stroke = _stroke?.Brush,
             IsHitTestVisible = true,
         };
-        Canvas.SetLeft(backing, Center - OuterRadius);
-        Canvas.SetTop(backing, Center - OuterRadius);
+        Canvas.SetLeft(backing, Center - radius);
+        Canvas.SetTop(backing, Center - radius + offset);
         Root.Children.Add(backing);
     }
 
@@ -317,11 +345,11 @@ internal sealed partial class WheelWindow : Window
         for (var i = 0; i < items.Count; i++)
         {
             var mid = geometry.SegmentCenterRadians(i);
-            var gap = items.Count > 1 ? 0.03 : 0;
+            var gap = items.Count > 1 ? 0.014 : 0;
             var shape = items.Count == 1 ? Annulus(inner, outer) : Sector(mid - (sweep / 2) + gap, mid + (sweep / 2) - gap, inner, outer);
             var labelAt = OnCircle((inner + outer) / 2, mid);
-            var maxWidth = Math.Max(30, Math.Min((outer - inner) * 2.2, sweep * (inner + outer) / 2 * 0.9));
-            var segment = new WheelSegment(shape, _fill, _stroke, items[i].Label, labelAt, _text, items[i].Name, items[i].Id, fontSize, maxWidth);
+            var maxWidth = Math.Min(53, sweep * inner * 0.9);
+            var segment = new WheelSegment(shape, _fill, _stroke, items[i].Label, labelAt, _text, items[i].Name, items[i].Id, fontSize, maxWidth, WheelGlyph.For(items[i].Id, i), compact: true);
             into.Add(segment);
             Root.Children.Add(segment);
         }
@@ -371,25 +399,22 @@ internal sealed partial class WheelWindow : Window
 
         AddBacking();
 
-        // An empty ring (loading / message) still paints so it can receive the drag and show text.
-        if (items.Count == 0)
-        {
-            var ring = new System.Windows.Shapes.Ellipse { Width = OuterRadius * 2, Height = OuterRadius * 2, Fill = _fill, Stroke = _stroke?.Brush, IsHitTestVisible = true };
-            Canvas.SetLeft(ring, Center - OuterRadius);
-            Canvas.SetTop(ring, Center - OuterRadius);
-            Root.Children.Add(ring);
-        }
-
         var sweep = _geometry.SegmentSweepRadians;
         for (var i = 0; i < items.Count; i++)
         {
             var mid = _geometry.SegmentCenterRadians(i);
-            var gap = items.Count > 1 ? 0.03 : 0;
-            var a0 = mid - (sweep / 2) + gap;
-            var a1 = mid + (sweep / 2) - gap;
-            var geometry = items.Count == 1 ? Annulus(InnerRadius + 4, OuterRadius) : Sector(a0, a1, InnerRadius + 4, OuterRadius);
-            var labelAt = OnCircle((OuterRadius + InnerRadius) / 2, mid);
-            var segment = new WheelSegment(geometry, _fill, _stroke, items[i].Label, labelAt, _text, ItemName(items[i]), items[i].Action is { } action ? "WheelAction_" + action : "WheelItem_" + items[i].Label);
+            var shape = items.Count switch
+            {
+                1 => Annulus(InnerRadius, FaceRadius),
+                6 => LandingSector(i),
+                _ => Sector(mid - (sweep / 2) + 0.011, mid + (sweep / 2) - 0.011, InnerRadius, FaceRadius),
+            };
+            var item = items[i];
+            var id = item.Action is { } action ? "WheelAction_" + action : "WheelItem_" + item.Label;
+            var fontSize = items.Count > 9 ? 9 : 10.9;
+            var maxWidth = Math.Min(60, sweep * 78);
+            var segment = new WheelSegment(shape, _fill, _stroke, item.Label, OnCircle(FaceRadius * 0.74, mid),
+                _text, ItemName(item), id, fontSize, maxWidth, WheelGlyph.For(id, i));
             _segments.Add(segment);
             Root.Children.Add(segment);
         }
@@ -399,22 +424,21 @@ internal sealed partial class WheelWindow : Window
 
     private void AddHub()
     {
-        var hub = new System.Windows.Shapes.Ellipse { Width = InnerRadius * 2, Height = InnerRadius * 2, Fill = _fill, Stroke = _stroke?.Brush };
-        Canvas.SetLeft(hub, Center - InnerRadius);
-        Canvas.SetTop(hub, Center - InnerRadius);
-        Root.Children.Add(hub);
-
+        var radius = _toolsShown ? ToolWheelLayout.HubRadius : InnerRadius;
         _hub.Foreground = _text;
         _hub.FontSize = 13;
-        _hub.Width = (InnerRadius * 2) - 8;
+        _hub.Width = (radius * 2) - 8;
         _hub.TextAlignment = TextAlignment.Center;
         _hub.TextWrapping = TextWrapping.Wrap;
         _hub.IsHitTestVisible = false;
         AutomationProperties.SetAutomationId(_hub, "WheelHub");
         AutomationProperties.SetLiveSetting(_hub, AutomationLiveSetting.Polite);
-        Canvas.SetLeft(_hub, Center - InnerRadius + 4);
-        Canvas.SetTop(_hub, Center - 26);
-        Root.Children.Add(_hub);
+        _hubBox.Width = _hub.Width;
+        _hubBox.Height = radius * 2;
+        _hub.VerticalAlignment = VerticalAlignment.Center;
+        Canvas.SetLeft(_hubBox, Center - radius + 4);
+        Canvas.SetTop(_hubBox, Center - radius);
+        Root.Children.Add(_hubBox);
     }
 
     private void ApplyTheme()
@@ -429,9 +453,9 @@ internal sealed partial class WheelWindow : Window
         }
         else
         {
-            _fill = Frozen(Color.FromArgb(0xEB, 0x1C, 0x26, 0x33));
-            _highlight = Frozen(Color.FromArgb(0xF5, 0x2B, 0x8C, 0x7E));
-            _text = Brushes.White;
+            _fill = Brushes.White;
+            _highlight = Frozen(Color.FromRgb(244, 91, 37));
+            _text = Frozen(Color.FromRgb(32, 31, 29));
             _stroke = null;
         }
     }
@@ -446,13 +470,33 @@ internal sealed partial class WheelWindow : Window
     private static Point OnCircle(double radius, double angle) =>
         new(Center + (radius * Math.Sin(angle)), Center - (radius * Math.Cos(angle)));
 
+    // Same 400-unit rounded wedge and clockwise rotations as landing/main.tsx.
+    private static Geometry LandingSector(int index)
+    {
+        var shape = Geometry.Parse("M104 30 Q101 24 109 21 A201 201 0 0 1 291 21 Q299 24 296 30 L250 110 Q247 116 240 113 A96 96 0 0 0 160 113 Q153 116 150 110 Z").Clone();
+        var matrix = Matrix.Identity;
+        matrix.Translate(-200, -200);
+        matrix.Scale(FaceRadius / 200, FaceRadius / 200);
+        matrix.Rotate(index * 60);
+        matrix.Translate(Center, Center);
+        shape.Transform = new MatrixTransform(matrix);
+        shape.Freeze();
+        return shape;
+    }
+
     private static Geometry Sector(double a0, double a1, double inner, double outer)
     {
-        var figure = new PathFigure { StartPoint = OnCircle(outer, a0), IsClosed = true };
+        double corner = Math.Min(4.5, (a1 - a0) * inner / 5);
+        var figure = new PathFigure { StartPoint = OnCircle(outer, a0 + (corner / outer)), IsClosed = true };
         var large = a1 - a0 > Math.PI;
-        figure.Segments.Add(new ArcSegment(OnCircle(outer, a1), new Size(outer, outer), 0, large, SweepDirection.Clockwise, true));
-        figure.Segments.Add(new LineSegment(OnCircle(inner, a1), true));
-        figure.Segments.Add(new ArcSegment(OnCircle(inner, a0), new Size(inner, inner), 0, large, SweepDirection.Counterclockwise, true));
+        figure.Segments.Add(new ArcSegment(OnCircle(outer, a1 - (corner / outer)), new Size(outer, outer), 0, large, SweepDirection.Clockwise, true));
+        figure.Segments.Add(new QuadraticBezierSegment(OnCircle(outer, a1), OnCircle(outer - corner, a1), true));
+        figure.Segments.Add(new LineSegment(OnCircle(inner + corner, a1), true));
+        figure.Segments.Add(new QuadraticBezierSegment(OnCircle(inner, a1), OnCircle(inner, a1 - (corner / inner)), true));
+        figure.Segments.Add(new ArcSegment(OnCircle(inner, a0 + (corner / inner)), new Size(inner, inner), 0, large, SweepDirection.Counterclockwise, true));
+        figure.Segments.Add(new QuadraticBezierSegment(OnCircle(inner, a0), OnCircle(inner + corner, a0), true));
+        figure.Segments.Add(new LineSegment(OnCircle(outer - corner, a0), true));
+        figure.Segments.Add(new QuadraticBezierSegment(OnCircle(outer, a0), figure.StartPoint, true));
         var g = new PathGeometry([figure]);
         g.Freeze();
         return g;

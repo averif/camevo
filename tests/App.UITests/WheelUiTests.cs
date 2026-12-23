@@ -135,10 +135,17 @@ public class WheelUiTests
         using var host = new Host("wheel", "png");
         var wheel = Wheel(host);
         Assert.Equal(
-            ["Convert to JPG", "Convert to WEBP", "Convert to TIFF", "Convert to AVIF", "Convert to PDF"],
+            ["Convert to JPG", "Convert to WEBP", "Convert to PDF", "Convert to TIFF", "Convert to AVIF"],
             ItemNames(wheel));
         Assert.Equal("Conversion wheel", wheel.Name);
         Assert.Equal("1 file", Hub(wheel));
+    }
+
+    [Fact]
+    public void Heic_wheel_follows_the_landing_page_clockwise()
+    {
+        using var host = new Host("wheel", "heic");
+        Assert.Equal(["Convert to PNG", "Convert to JPG", "Convert to WEBP", "Convert to PDF", "Convert to TIFF", "Convert to AVIF"], ItemNames(Wheel(host)));
     }
 
     [Theory]
