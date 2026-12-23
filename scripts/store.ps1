@@ -30,22 +30,6 @@ $run = [guid]::NewGuid().ToString('N')
 $dir = Join-Path $root "artifacts/store/$run"
 & "$PSScriptRoot/publish.ps1" -StoreRun $run
 if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
-Add-Type -AssemblyName System.Drawing
-
-function Write-Logo([string]$file, [int]$size) {
-    $bitmap = [Drawing.Bitmap]::new($size, $size)
-    $g = [Drawing.Graphics]::FromImage($bitmap)
-    $pen = [Drawing.Pen]::new([Drawing.Color]::FromArgb(43,140,126), 5)
-    $dot = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(28,38,51))
-    try {
-        $g.SmoothingMode = 'AntiAlias'
-        $g.ScaleTransform($size/32, $size/32)
-        foreach ($i in 0..5) { $g.DrawArc($pen,4,4,24,24,(60*$i+5),50) }
-        $g.FillEllipse($dot,12,12,8,8)
-        $bitmap.Save($file,[Drawing.Imaging.ImageFormat]::Png)
-    } finally { $dot.Dispose(); $pen.Dispose(); $g.Dispose(); $bitmap.Dispose() }
-}
-
 function Test-LocalSignature([string]$file) {
     # Generate a disposable, untrusted code signing identity only for this test file.
     $key = [Security.Cryptography.RSA]::Create(2048)
@@ -77,9 +61,9 @@ function Test-LocalSignature([string]$file) {
 foreach ($arch in 'x64','arm64') {
     $layout = Join-Path $dir "win-$arch"
     $assets = New-Item -ItemType Directory -Path "$layout/Assets"
-    Write-Logo "$assets/StoreLogo.png" 50
-    Write-Logo "$assets/Tile.png" 150
-    Write-Logo "$assets/Icon.png" 44
+    foreach ($logo in 'StoreLogo.png','Tile.png','Icon.png') {
+        Copy-Item -LiteralPath (Join-Path $root "brand/$logo") -Destination $assets.FullName
+    }
     [xml]$xml = Get-Content -LiteralPath "$PSScriptRoot/StoreManifest.xml" -Raw
     $id = $xml.Package.Identity
     $id.ProcessorArchitecture = $arch

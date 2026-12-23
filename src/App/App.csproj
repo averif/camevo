@@ -12,6 +12,7 @@
     <AssemblyTitle>Camevo</AssemblyTitle>
     <AssemblyName>WheelConvt</AssemblyName>
     <RootNamespace>WheelConvt.App</RootNamespace>
+    <ApplicationIcon>../../brand/Camevo.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <InvariantGlobalization>false</InvariantGlobalization>
     <!-- WFAC010 (WFO0003 from .NET 10 on) asks WinForms apps to set DPI mode in code. This is a WPF app; per-monitor V2 comes
@@ -27,6 +28,8 @@
     <DefineConstants>$(DefineConstants);STORE_BUILD</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../../brand/Camevo.ico" LogicalName="WheelConvt.App.Tray.Camevo.ico" />
+    <Resource Include="../../brand/Icon.png" Link="Assets/Camevo.png" />
     <Content Include="../../landing/public/legal/*" Link="legal/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

@@ -75,6 +75,9 @@ versions), and keep `Magick.Native-*.dll` a separate, replaceable file.
 
 ## Build and test only (not shipped)
 
+The optional brand asset export uses @resvg/resvg-js 2.6.2 (MPL-2.0)
+from the separate brand directory. Only the rendered images ship.
+
 | Package | License | Approved for |
 |---|---|---|
 | `xunit`, `xunit.runner.visualstudio` | Apache-2.0 | all test projects |

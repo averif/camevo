@@ -1,5 +1,7 @@
 # Camevo
 
+[Logo and Windows icon assets](brand/README.md)
+
 Previously known as WheelConvt. Existing builds and executable names retain WheelConvt for compatibility.
 
 An offline drag-and-drop file converter for Windows. Drag files, tap Shift, and drop them on a
