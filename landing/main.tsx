@@ -2,7 +2,6 @@ import { useRef, useState, type CSSProperties } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Files, LockKeyhole, WifiOff, Undo2, ArrowDownToLine, ArrowUp, ChevronDown, FileText, FileSpreadsheet, Film, FolderArchive, Image, Music, Presentation, Subtitles, X } from 'lucide-react'
 import '@fontsource-variable/dm-sans'
-import '@fontsource/instrument-serif/400-italic.css'
 import { Playground, Segment } from './Playground'
 import './style.css'
 
@@ -18,7 +17,7 @@ const features = [
 ] as const
 
 const questions = [
-  ['What can I try on this page?', 'Drag a sample or drop one JPG, PNG or WebP up to 20 MB, 16 megapixels and 8,192 pixels per side. Click a wheel format and save the result on the right. Animated files use a still frame. PNG and WebP keep transparency. Other outputs use white behind transparent areas. PDF embeds a JPEG.'],
+  ['What can I try on this page?', 'Drag a sample or drop one JPG, PNG or WebP up to 20 MB, 16 megapixels and 8,192 pixels per side. Click a wheel format and save the result below the wheel. Animated files use a still frame. PNG and WebP keep transparency. Other outputs use white behind transparent areas. PDF embeds a JPEG.'],
   ['Do my files leave my device?', 'The playground runs in your browser without uploading your image. The Windows app also converts offline. Share opens the Windows share sheet so you can choose where to send a file.'],
   ['Can I convert a whole batch?', 'Yes. Drag a selection in Explorer and the wheel shows compatible options. Follow progress or cancel a running job. Conversions create separate files and number duplicate names. Undo sends the latest outputs to the Recycle Bin.'],
   ['Can I use the keyboard?', 'Select files in Explorer and press Ctrl + Alt + Space. Use the arrow keys to choose, Enter to apply or Esc to cancel. You can change the shortcut and all three wheel keys in Settings.'],
@@ -43,10 +42,30 @@ const demos = [
   ] }
 ]
 
+function Shortcuts() {
+  const [active, setActive] = useState(0)
+  const descriptions = [
+    'Drop a photo or an entire selection on a format. Camevo shows only the options that work for every file.',
+    'Use a crop preset, enter a custom size or combine photos into a PDF. The tools change with your selection.',
+    'Keep files on a floating shelf as you switch windows, share a folder or copy several paths at once.'
+  ]
+  return <section id="how" className="block shortcuts">
+    <div>
+      <h2>Three shortcuts for your files.</h2>
+      <p>Tap a key while dragging in File Explorer. Select a shortcut below to explore the wheel for photos.</p>
+      <div className="switches">{demos.map((demo, i) =>
+        <button key={demo.key} aria-pressed={active === i} onClick={() => setActive(i)}>
+          <kbd>{demo.key}</kbd>{demo.title}
+        </button>)}</div>
+      <p>{descriptions[active]}</p>
+    </div>
+    <WheelPreview key={active} demo={demos[active]}/>
+  </section>
+}
+
 function WheelPreview({ demo }: { demo: typeof demos[number] }) {
   const [index, setIndex] = useState(1)
   return <article>
-    <h3>{demo.title}</h3>
     <div className="wheel" role="group" aria-label={demo.title + ' preview'}>
       {demo.items.map(([label], i) => <button key={label} aria-pressed={i === index}
         className={i === index ? 'active' : ''} style={{ '--angle': i * 60 + 'deg' } as CSSProperties}
@@ -79,41 +98,33 @@ function App() {
   return <div id="top">
     <header><div className="wrap bar">
       <Brand/>
-      <nav><a href="#how">How it works</a><a href="#features">Features</a><a href="#faq">FAQ</a></nav>
-      <button className="btn" onClick={download}><span className="windows"/>Get Camevo</button>
+      <nav><a href="#how">How it works</a><a href="#features">Formats</a><a href="#privacy">Privacy</a><a href="#faq">FAQ</a></nav>
+      <button className="btn dark" onClick={download}><span className="windows"/>Get Camevo</button>
     </div></header>
     <main className="wrap">
       <section className="hero" id="playground">
-        <h1>Convert files. <em>Stay private.</em></h1>
-        <p className="intro">In File Explorer, drag a file, tap <kbd>Shift</kbd> and drop it on a format.{' '}<br/>
-          Camevo converts it offline, right on your PC.</p>
+        <h1>Convert files offline,<br/>right in File Explorer.</h1>
+        <p className="intro">Drag a file, tap <kbd>Shift</kbd> and drop it on the format you need.{' '}<br/>
+          Camevo saves a new copy on your Windows PC.</p>
         <Playground/>
       </section>
-      <div className="strip">{features.map(([Icon, label]) =>
-        <a key={label} onClick={() => document.getElementById(label.split(' ')[0])?.setAttribute('open', '')} href={'#' + label.split(' ')[0]}><Icon/>{label.split(' ')[0]}</a>)}</div>
       <section className="numbers" aria-label="Desktop features">
-        <article><strong>212</strong><h3>Conversion options</h3><p>127 format pairs, plus 85 in the private media preview.</p></article>
-        <article><strong>26</strong><h3>Editing tools</h3><p>15 for images, PDFs, archives and subtitles, plus 11 for media.</p></article>
+        <article><strong>212</strong><h3>Conversion options</h3><p>127 format pairs and 85 more in the private media preview.</p></article>
+        <article><strong>26</strong><h3>Editing tools</h3><p>Crop photos, merge PDFs and shift subtitles. Includes 11 private preview tools.</p></article>
         <article><strong>6</strong><h3>File actions</h3><p>Share, float, copy, move, copy paths or launch a terminal.</p></article>
       </section>
-      <section id="how" className="block">
-        <div className="eyebrow"><span className="windows"/>Camevo for Windows</div>
-        <h2>Three wheels in <em>File Explorer.</em></h2>
-        <p>While dragging, tap a key to open its wheel.</p>
-        <div className="keys">{demos.map(demo => <WheelPreview key={demo.key} demo={demo}/>)}</div>
-        <small>Hover or tap a segment to see what it does.</small>
-      </section>
+      <Shortcuts/>
       <section id="features" className="block split">
-        <h2>Inside the<br/><em>desktop app.</em></h2>
+        <div><h2>Supported formats</h2><p>Choose a file type to see what you can convert, edit and export.</p></div>
         <div>{features.map(([Icon, label, pair, description, preview]) =>
-          <details key={label} id={label.split(' ')[0]} open={label === 'Images'}>
+          <details key={label} id={label.split(' ')[0]}>
             <summary><Icon/>{label}<small>{preview ? 'Private preview' : pair}</small><ChevronDown/></summary>
             <p>{description}</p>
           </details>)}</div>
       </section>
-      <section className="block trust">
+      <section id="privacy" className="block trust">
         <div className="eyebrow"><LockKeyhole size={16}/>Privacy</div>
-        <h2>Your files stay <em>with you.</em></h2>
+        <h2>Your files stay on your device.</h2>
         <p>The demo runs in your browser. The Windows app works offline.</p>
         <div className="safety">
           <article><WifiOff/><h3>Local processing</h3><p>Your photos and documents stay on your device during conversion.</p></article>
@@ -122,17 +133,17 @@ function App() {
         </div>
       </section>
       <section id="faq" className="block split">
-        <h2>Common<br/><em>questions.</em></h2>
+        <h2>Common questions</h2>
         <div>{questions.map(([title,copy]) => <details key={title}><summary>{title}<ChevronDown/></summary><p>{copy}</p></details>)}</div>
       </section>
       <section className="block closing">
-        <h2>Give it a <em>spin.</em></h2>
+        <h2>Get Camevo for Windows</h2>
         <button className="btn dark" onClick={download}><span className="windows"/>Download for Windows</button>
       </section>
     </main>
     <footer><div className="wrap">
       <div className="footlinks">
-        <a href="#how">How it works</a><a href="#features">Features</a><a href="#playground">Playground</a>
+        <a href="#how">How it works</a><a href="#features">Formats</a>
         <a href="#faq">FAQ</a>
         <a href="./legal/privacy.html">Privacy</a><a href="./legal/terms.html">Terms</a><a href="./legal/refunds.html">Refunds</a>
         <a href="#top">Back to top <ArrowUp size={16}/></a>

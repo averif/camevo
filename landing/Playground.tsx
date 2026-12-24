@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from 'react'
-import { Download, FileImage, FileText, Grid2x2, Image, Layers, GripVertical } from 'lucide-react'
+import { Download, FileImage, FileText, Grid2x2, Image, Layers, RotateCcw, MousePointer2 } from 'lucide-react'
 import { convert, identify, type Format } from './convert'
 import lake from './lake.jpg'
 import coast from './coast.jpg'
 import summit from './summit.jpg'
 
 const choices = [
-  ['PNG', Image, '#6173ff'], ['WebP', Layers, '#00ac85'], ['BMP', Grid2x2, '#e69a00'],
-  ['PDF', FileText, '#fa4a19'], ['TIFF', FileImage, '#af41ef'], ['JPG', Image, '#248ee8']
+  ['PNG', Image], ['WebP', Layers], ['BMP', Grid2x2],
+  ['PDF', FileText], ['TIFF', FileImage], ['JPG', Image]
 ] as const
 type Source = { name: string, url: string, format: Format }
 const samples: Source[] = [
@@ -28,6 +28,7 @@ export function Segment() {
 }
 
 export function Playground() {
+  const [opened, setOpened] = useState(false)
   const [source, setSource] = useState<Source>(samples[0])
   const [format, setFormat] = useState<Format>('WebP')
   const [hover, setHover] = useState<Format>()
@@ -35,6 +36,8 @@ export function Playground() {
   const [result, setResult] = useState<{ url: string, size: number }>()
   const [error, setError] = useState('')
   const request = useRef(0)
+  const sampleButton = useRef<HTMLButtonElement>(null)
+  const firstChoice = useRef<HTMLButtonElement>(null)
   const name = source.name.replace(/\.[^.]+$/, '') + (format === source.format ? '-copy' : '') + '.' + format.toLowerCase()
 
   useEffect(() => () => {
@@ -42,6 +45,7 @@ export function Playground() {
   }, [source])
 
   useEffect(() => {
+    if (!opened) return
     const task = new AbortController()
     let url: string | undefined
     convert(source.url, format, task.signal).then(blob => {
@@ -55,11 +59,22 @@ export function Playground() {
       task.abort()
       if (url) URL.revokeObjectURL(url)
     }
-  }, [source, format])
+  }, [opened, source, format])
+
+  function reset() {
+    request.current++
+    setOpened(false)
+    requestAnimationFrame(() => sampleButton.current?.focus({ preventScroll: true }))
+    setSource(samples[0])
+    setFormat('WebP')
+    setError('')
+    setResult(undefined)
+  }
 
   function select(next: Format, file = source) {
     request.current++
-    if (next !== format || file !== source) {
+    setOpened(true)
+    if (!opened || next !== format || file !== source) {
       setResult(undefined)
       setError('')
       setSource(file)
@@ -89,6 +104,7 @@ export function Playground() {
       onDragStart(event: DragEvent) {
         event.dataTransfer.setData(sampleType, String(samples.indexOf(file)))
         event.dataTransfer.effectAllowed = 'copy'
+        setError('')
       },
       onDragEnd() {
         setDragging(false)
@@ -108,7 +124,9 @@ export function Playground() {
     } else void load(event.dataTransfer.files, target)
   }
 
-  return <div className={'playground' + (dragging ? ' dragging' : '')}
+  const showWheel = opened || dragging
+  return <div className={'playground' + (showWheel ? ' expanded' : '') + (dragging ? ' dragging' : '')}
+    onKeyDown={event => { if (event.key === 'Escape') reset() }}
     onDragOver={event => {
       event.preventDefault()
       event.dataTransfer.dropEffect = 'copy'
@@ -123,40 +141,37 @@ export function Playground() {
     }}
     onDrop={drop}>
     <div className="scene">
-      <div className="slot original">
-        <button className="photo" {...draggableFile(source)} aria-label="Next sample image"
-          onClick={() => select(format, samples[(samples.indexOf(source) + 1) % samples.length])}>
-          <img draggable={false} src={source.url} alt=""/>
-          <strong><GripVertical size={15}/><span>{source.name}</span></strong>
-        </button>
+      <div className="samples" role="group" aria-label="Sample images">
+        {samples.map(file => <button key={file.name} className="photo" {...draggableFile(file)}
+          ref={file === samples[0] ? sampleButton : undefined}
+          tabIndex={showWheel ? -1 : 0} onClick={event => {
+            select(format, file)
+            if (event.detail === 0) requestAnimationFrame(() => firstChoice.current?.focus())
+          }} aria-label={'Try ' + file.name}>
+          <img src={file.url} draggable={false} alt=""/>
+          {file === samples[0] && <strong>{file.name}</strong>}
+        </button>)}
+        <MousePointer2 className="cursor" aria-hidden/>
       </div>
-      <div className="wheel" role="group" aria-label="Choose an output format">
-        {choices.map(([label, Icon, color], i) => <button key={label} data-format={label}
-          style={{ '--angle': i * 60 + 'deg', '--icon': color } as CSSProperties}
+      {showWheel && <div className="wheel" role="group" aria-label="Choose an output format">
+        {choices.map(([label, Icon], i) => <button key={label} data-format={label} ref={i === 0 ? firstChoice : undefined}
+          style={{ '--angle': i * 60 + 'deg' } as CSSProperties}
           aria-pressed={format === label} className={(hover || format) === label ? 'active' : ''}
           onClick={() => select(label)}>
           <Segment/>
           <span><Icon/>{label}</span>
         </button>)}
         <div className="hub">{source.format}<b>→</b>{hover || format}</div>
-      </div>
-      <div className="slot output" aria-live="polite">
-        {result && !error ? <a className="photo" href={result.url} download={name}>
-          <img draggable={false} src={format === 'PDF' || format === 'TIFF' ? source.url : result.url} alt=""/>
-          <strong>{name}</strong>
-          <small><Download size={14}/>Save · {result.size >= 1048576 ? (result.size / 1048576).toFixed(1) + ' MB' : Math.ceil(result.size / 1024) + ' KB'}</small>
-        </a> : <span>{error ? 'No output' : 'Converting…'}</span>}
-      </div>
+      </div>}
     </div>
-    <div className="try">
-      <p role="status">{error || (dragging ? 'Drop on a format to convert.' : 'Try a sample')}</p>
-      <div className="samples" role="group" aria-label="Sample images">
-        {samples.map(file => <button key={file.name} title={file.name} {...draggableFile(file)}
-          aria-pressed={file === source} onClick={() => select(format, file)}>
-          <img src={file.url} draggable={false} alt={file.name}/>
-        </button>)}
-      </div>
-      {!dragging && !error && <p>or drop your own image</p>}
+    <div className="try" aria-live="polite">
+      {dragging ? <strong>Drop on a format</strong> : error ? <p role="alert">{error}</p> :
+        opened ? result ? <a className="save" href={result.url} download={name}>
+          <Download size={16}/><strong>Save {name}</strong>
+          <small>{result.size >= 1048576 ? (result.size / 1048576).toFixed(1) + ' MB' : Math.ceil(result.size / 1024) + ' KB'}</small>
+        </a> : <span>Converting…</span> :
+        <><strong>Drag or tap a sample to try it</strong><small>Or drop your own JPG, PNG or WebP here</small></>}
+      {!dragging && (opened || error) && <button onClick={reset}><RotateCcw size={13}/>Back to samples</button>}
     </div>
   </div>
 }
