@@ -1,5 +1,5 @@
 * {box-sizing:border-box}
-:root{font-family:'DM Sans Variable',sans-serif;color:#191a1d;background:#fff;--line:#e9e9eb;--gray:#64676e;scroll-behavior:smooth}
+:root{font-family:'DM Sans Variable',sans-serif;color:#191a1d;background:#fff;--line:#e9e9eb;--gray:#64676e;--orange:#ef602c;scroll-behavior:smooth}
 button,a{color:inherit;font:inherit;text-decoration:none;cursor:pointer}
 button{border:0;padding:0;background:none}
 .wrap{width:min(1060px,90%);margin:auto}
@@ -7,18 +7,18 @@ button{border:0;padding:0;background:none}
 .bar{height:84px;gap:38px}
 .brand{gap:8px;letter-spacing:-1.2px;font-size:24px;font-weight:780;margin-right:auto}
 .mark{width:36px;height:36px;position:relative;display:block}
-.mark i{position:absolute;width:9px;height:15px;left:13.5px;top:0;background:#ef602c;transform-origin:50% 18px;border-radius:6px 6px 2px 2px;border:1px solid white}
+.mark i{position:absolute;width:9px;height:15px;left:13.5px;top:0;background:var(--orange);transform-origin:50% 18px;border-radius:6px 6px 2px 2px;border:1px solid white}
 nav{gap:32px;font-size:14px;font-weight:550;color:#5a5d63}
-nav a:hover,summary:hover,.try button:hover{color:black;text-decoration:underline;text-underline-offset:4px}
-.btn,.save{justify-content:center;gap:10px;border-radius:50px;font-size:15px;font-weight:600;padding:14px 23px;background:#1c1d20;color:white;transition:background .2s}
+nav a:hover,summary:hover,.try button:hover{color:#191a1d;text-decoration:underline;text-underline-offset:4px}
+.btn,.save{justify-content:center;gap:10px;border-radius:50px;font-size:15px;font-weight:600;padding:14px 23px;background:var(--orange);color:#191a1d;transition:box-shadow .2s}
 .bar .btn{padding:11px 18px;font-size:14px}
-.btn:hover,.save:hover{background:#36383e}
+.btn:hover,.save:hover{box-shadow:0 3px 10px #191a1d24}
 .windows {display:inline-block;width:1.1em;aspect-ratio:1;background:currentColor;clip-path:polygon(0 0,46% 0,46% 46%,0 46%,0 0,54% 0,100% 0,100% 46%,54% 46%,54% 0,0 0,0 54%,46% 54%,46% 100%,0 100%,0 54%,54% 54%,100% 54%,100% 100%,54% 100%,54% 54%,0 54%)}
 h1,h2,h3,p{margin:0}
 h1,h2,h3{text-wrap:balance}
 .hero{text-align:center;padding-top:clamp(54px,8vh,94px)}
 h1{font-size:clamp(46px,6.45vw,86px);font-weight:650;line-height:1.025;letter-spacing:-.063em}
-.intro{font-size:clamp(17px,1.55vw,20px);line-height:1.55;color:#5e6168;letter-spacing:-.022em;margin:24px auto 0;text-wrap:balance}
+.intro{font-size:clamp(17px,1.55vw,20px);line-height:1.55;color:var(--gray);letter-spacing:-.022em;margin:24px auto 0;text-wrap:balance}
 kbd{display:inline-block;font:600 .79em/1.35 "DM Sans Variable",sans-serif;color:#34363b;background:#fafafa;border:1px solid #dedfe1;box-shadow:0 2px #e7e8e9;padding:1px 7px;border-radius:6px;vertical-align:2px}
 .playground{padding-bottom:clamp(44px,7vh,86px)}
 .scene{position:relative;height:clamp(308px,37vh,365px);display:grid;place-items:center}
@@ -41,20 +41,23 @@ kbd{display:inline-block;font:600 .79em/1.35 "DM Sans Variable",sans-serif;color
 .try button{display:flex;align-items:center;gap:6px;padding:5px 8px}
 .save{padding:10px 18px;max-width:100%}
 .save strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.save small{color:#d2d3d7;flex:none;font-size:13px}
-.wheel{width:min(292px,75vw);aspect-ratio:1;position:relative;border-radius:50%;background:#f3f4f6;border:4px solid white;box-shadow:0 14px 40px -8px #14213a26,0 1px 6px #14213a14,inset 0 0 45px #1525410f;container-type:inline-size}
-.wheel button{position:absolute;inset:0;transform:rotate(var(--angle));pointer-events:none}
-.wheel button>svg{position:absolute;inset:0;width:100%;overflow:visible;fill:white;filter:drop-shadow(0 1px 1px #14213a2d);transition:fill .2s}
-.wheel path{pointer-events:visiblePainted;cursor:pointer}
-.wheel button span{position:absolute;top:13%;left:50%;display:grid;justify-items:center;gap:1.6cqw;transform:translate(-50%,-50%) rotate(calc(-1 * var(--angle)));font-size:4.5cqw;font-weight:800;letter-spacing:-.04em;pointer-events:none}
-.wheel span svg{width:8cqw;height:8cqw;color:#5d626c;stroke-width:1.7}
-.wheel span path{pointer-events:none}
-.wheel .active>svg{fill:#24262a}
-.wheel .active span,.wheel .active span svg{color:white}
-.wheel button:hover>svg path,.wheel button:focus-visible>svg path{stroke:#838997;stroke-width:4px}
+.save small{color:inherit;flex:none;font-size:13px}
+.wheel{width:min(314px,75vw);aspect-ratio:1;position:relative;container-type:inline-size;border-radius:50%;background:radial-gradient(circle closest-side,#fff,#f2f4f6 96.7%,transparent 97%),linear-gradient(#f7f8f9,#e9ecee);box-shadow:0 2px 8px #53351e29;color:#201f1d;font-family:"Segoe UI Variable Display","Segoe UI","DM Sans Variable",sans-serif}
+.wheel button{position:absolute;inset:0;pointer-events:none}
+.wheel button>svg{position:absolute;inset:0;width:100%;overflow:visible}
+.wheel button>svg>path{pointer-events:visiblePainted;cursor:pointer;stroke:#636a7246;stroke-width:.7}
+.wheel button span,.hub{position:absolute;display:grid;place-items:center;pointer-events:none}
+.wheel button span{font-size:5.18cqw;font-weight:800;line-height:1.22;max-width:21.43cqw;gap:1.07cqw;text-align:center;text-transform:uppercase}
+.wheel span:has(svg){font-weight:700;text-transform:none}
+.wheel span svg{width:7.86cqw;height:7.86cqw;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.wheel button[aria-pressed=true]>svg>path{fill:#fa4e0a;stroke:none}
+.wheel button[aria-pressed=true] span{color:white}
+.wheel button:focus-visible>svg>path{stroke:#242528;stroke-width:2}
 .wheel button:focus-visible{outline:none}
-.hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:3cqw;border-radius:50px;display:flex;align-items:center;gap:1cqw;font-size:4cqw;font-weight:800;letter-spacing:-.04em;background:white;box-shadow:0 3px 14px #57341516}
-.hub b{color:var(--gray)}
+.hub{left:50%;top:50%;transform:translate(-50%,-50%);width:33.57cqw;min-height:12.86cqw;padding:1cqw;border-radius:9cqw;font-size:4.64cqw;font-weight:700;background:white;box-shadow:0 1px 9px #20262e1f;text-align:center}
+.wheel.tools span{font-size:3.21cqw;max-width:18.9cqw;font-weight:700;text-transform:none}
+.wheel.tools span svg{width:5cqw;height:5cqw}
+.wheel.tools .preset span{width:max-content;max-width:26cqw}
 .numbers,.safety{display:grid;grid-template-columns:repeat(3,1fr);gap:6%}
 .numbers,.block{border-top:1px solid var(--line)}
 .numbers{padding:54px 0 66px}
@@ -69,11 +72,9 @@ h2{font-size:clamp(36px,3.65vw,50px);letter-spacing:-.055em;font-weight:620;line
 .shortcuts{align-items:center}
 .shortcuts article{background:#f6f7f8;border-radius:30px;display:grid;justify-items:center;text-align:center;padding:46px 22px 28px;overflow:clip}
 .shortcuts article p{font-size:15px;margin-top:28px;min-height:3.1em}
-.shortcuts .wheel button span{font-size:4.5cqw;font-weight:680;white-space:nowrap}
-.shortcuts .wheel .hub{font-size:6cqw;border-radius:3cqw}
 .switches{gap:8px;margin:30px 0 12px}
 .switches button{flex:1;gap:8px;font-size:14px;justify-content:center;padding:11px 5px;border:1px solid var(--line);border-radius:12px;font-weight:600}
-.switches button[aria-pressed=true]{background:#212227;color:white}
+.switches button[aria-pressed=true]{background:var(--orange);color:#191a1d}
 .switches kbd{font-size:12px;padding:1px 5px;box-shadow:none}
 .split>div:first-child p{max-width:320px}
 summary{gap:12px;cursor:pointer;list-style:none;font-size:18px;font-weight:580;letter-spacing:-.025em;padding:19px 0}
@@ -120,7 +121,7 @@ footer .wrap{border:none}
   .intro{font-size:16px;max-width:420px;margin-top:20px}
   .intro br{display:none}
   .scene{height:clamp(254px,84vw,325px)}
-  .scene .wheel{width:min(268px,71vw)}
+  .scene .wheel{width:min(290px,74vw)}
   .try{font-size:15px}
   .try small{font-size:13px}
   .playground{padding-bottom:26px}

@@ -1,14 +1,13 @@
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from 'react'
-import { Download, FileImage, FileText, Grid2x2, Image, Layers, RotateCcw, MousePointer2 } from 'lucide-react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { Download, RotateCcw, MousePointer2 } from 'lucide-react'
 import { convert, identify, type Format } from './convert'
+import { Wheel } from './Wheel'
 import lake from './lake.jpg'
 import coast from './coast.jpg'
 import summit from './summit.jpg'
 
-const choices = [
-  ['PNG', Image], ['WebP', Layers], ['BMP', Grid2x2],
-  ['PDF', FileText], ['TIFF', FileImage], ['JPG', Image]
-] as const
+
+const choices: Format[] = ['PNG', 'WebP', 'BMP', 'PDF', 'TIFF', 'JPG']
 type Source = { name: string, url: string, format: Format }
 const samples: Source[] = [
   { name: 'Lake.jpg', url: lake, format: 'JPG' },
@@ -19,12 +18,6 @@ const sampleType = 'application/x-camevo-example'
 
 function targetOf(event: DragEvent) {
   return (event.target as Element).closest<HTMLElement>('[data-format]')?.dataset.format as Format | undefined
-}
-
-export function Segment() {
-  return <svg viewBox="0 0 400 400" aria-hidden>
-    <path d="M104 30 Q101 24 109 21 A201 201 0 0 1 291 21 Q299 24 296 30 L250 110 Q247 116 240 113 A96 96 0 0 0 160 113 Q153 116 150 110 Z"/>
-  </svg>
 }
 
 export function Playground() {
@@ -153,16 +146,10 @@ export function Playground() {
         </button>)}
         <MousePointer2 className="cursor" aria-hidden/>
       </div>
-      {showWheel && <div className="wheel" role="group" aria-label="Choose an output format">
-        {choices.map(([label, Icon], i) => <button key={label} data-format={label} ref={i === 0 ? firstChoice : undefined}
-          style={{ '--angle': i * 60 + 'deg' } as CSSProperties}
-          aria-pressed={format === label} className={(hover || format) === label ? 'active' : ''}
-          onClick={() => select(label)}>
-          <Segment/>
-          <span><Icon/>{label}</span>
-        </button>)}
-        <div className="hub">{source.format}<b>→</b>{hover || format}</div>
-      </div>}
+      {showWheel && <Wheel title="Choose an output format" labels={choices}
+        firstChoice={firstChoice} active={choices.indexOf(hover ?? format)}
+        hub={(source.format + ' → ' + (hover ?? format)).toUpperCase()}
+        onSelect={i => select(choices[i])} onPreview={i => setHover(i === undefined ? undefined : choices[i])}/>}
     </div>
     <div className="try" aria-live="polite">
       {dragging ? <strong>Drop on a format</strong> : error ? <p role="alert">{error}</p> :

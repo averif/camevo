@@ -1,8 +1,9 @@
-import { useRef, useState, type CSSProperties } from 'react'
+import { useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Files, LockKeyhole, WifiOff, Undo2, ArrowDownToLine, ArrowUp, ChevronDown, FileText, FileSpreadsheet, Film, FolderArchive, Image, Music, Presentation, Subtitles, X } from 'lucide-react'
 import '@fontsource-variable/dm-sans'
-import { Playground, Segment } from './Playground'
+import { Playground } from './Playground'
+import { Wheel } from './Wheel'
 import './style.css'
 
 const features = [
@@ -27,18 +28,20 @@ const questions = [
 const demos = [
   { key: 'Shift', title: 'Convert', items: [
     ['PNG', 'Keep transparency in a PNG.'], ['JPG', 'Turn HEIC photos into JPGs.'],
-    ['WebP', 'Make a WebP for your website.'], ['PDF', 'Save an image as a PDF page.'],
+    ['WEBP', 'Make a WebP for your website.'], ['PDF', 'Save an image as a PDF page.'],
     ['TIFF', 'Export a TIFF for editing.'], ['AVIF', 'Create a compact AVIF image.']
   ] },
   { key: 'Ctrl', title: 'Edit', items: [
-    ['Resize', 'Set dimensions or scale by percentage.'], ['Crop', 'Frame a photo with a preset or custom crop.'],
-    ['Rotate', 'Rotate or flip your selection.'], ['Metadata', 'Remove embedded image metadata.'],
-    ['Combine', 'Combine multiple photos into one PDF.'], ['Compress', 'Reduce image size with a preset or custom quality.']
+    ['Compress', 'Reduce image size with a preset or custom quality.'],
+    ['Resize', 'Set dimensions or scale by percentage.'],
+    ['Crop', 'Frame a photo with a preset or custom crop.'],
+    ['Rotate / Flip', 'Rotate or flip your selection.'],
+    ['Strip metadata', 'Remove embedded image metadata.']
   ] },
   { key: 'Alt', title: 'Organize', items: [
     ['Share', 'Choose a destination in Windows Share.'], ['Float', 'Keep files on a floating shelf between windows.'],
     ['Copy', 'Copy files to a destination folder.'], ['Move', 'Confirm a new location for the original files.'],
-    ['Copy path', 'Copy full paths, one per line.'], ['Terminal', 'Open a terminal in the selected folder.']
+    ['Copy Path', 'Copy full paths, one per line.'], ['Terminal', 'Open a terminal in the selected folder.']
   ] }
 ]
 
@@ -63,18 +66,24 @@ function Shortcuts() {
   </section>
 }
 
+const presets: Record<string, string[]> = {
+  Compress: ['Smaller', 'Smallest', 'Custom…'],
+  Resize: ['50%', '25%', '3840 px', '1920 px', '1280 px', '640 px', 'Custom…'],
+  Crop: ['1:1', '4:3', '3:2', '16:9', '9:16', 'Custom…'],
+  'Rotate / Flip': ['90° right', '90° left', '180°', 'Flip horizontal', 'Flip vertical'],
+  'Strip metadata': []
+}
+
 function WheelPreview({ demo }: { demo: typeof demos[number] }) {
   const [index, setIndex] = useState(1)
+  const [preset, setPreset] = useState<string>()
+  const [label, description] = demo.items[index]
+  const hub = demo.key === 'Shift' ? 'HEIC → ' + label : preset ?? label
   return <article>
-    <div className="wheel" role="group" aria-label={demo.title + ' preview'}>
-      {demo.items.map(([label], i) => <button key={label} aria-pressed={i === index}
-        className={i === index ? 'active' : ''} style={{ '--angle': i * 60 + 'deg' } as CSSProperties}
-        onMouseEnter={() => setIndex(i)} onClick={() => setIndex(i)}>
-        <Segment/><span>{label}</span>
-      </button>)}
-      <kbd className="hub">{demo.key}</kbd>
-    </div>
-    <p aria-live="polite">{demo.items[index][1]}</p>
+    <Wheel title={demo.title + ' preview'} labels={demo.items.map(item => item[0])}
+      active={index} hub={hub} presets={demo.key === 'Ctrl' ? presets[label] : undefined}
+      preset={preset} onPreset={setPreset} onSelect={i => { setIndex(i); setPreset(undefined) }}/>
+    <p aria-live="polite">{description}</p>
   </article>
 }
 
